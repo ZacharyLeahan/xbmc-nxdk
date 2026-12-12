@@ -10,6 +10,37 @@ Redux is the reference for controller navigation and launch behavior. Omega serv
 
 Kodi can serve Chorus2 to an authorized phone away from home while Kodi is the running title. Launching another XBE ends that session. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 
+## Matched movie and tagged album on the physical Xbox
+
+Both installed players used the same 128 MiB Xbox, LAN host, HTTP AVI and HDMI capture device. Redux identified itself as XBMC4Xbox 4.0 `80c44fdf-py2`, built August 19, 2026. The Omega test used the December 12 XODK build from the ordinary installation in a separate test profile. These results apply to the installed binaries. The later Redux master cache changes cited below still need a comparison build.
+
+### LAN movie startup, seeking and Stop
+
+The original uninterrupted Omega run reported 13 underruns across 11 decoder checkpoints. To check whether particular passages reproduced them, both dashboards streamed the same 1,087,476,578-byte MPEG-4 Part 2/MP3 AVI. Each sought to 12 seconds before each checkpoint, played for about 50 seconds and stopped after the last passage. Both requested the same byte offsets from an HTTP server supporting HEAD and byte ranges. Stereo HDMI audio was matched to the original soundtrack. This experiment measures repeatability at those positions. An uninterrupted, full-length Redux comparison remains open. [Original full-feature results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox)
+
+| Measurement | Installed Redux 4.0 | Omega XODK |
+| --- | --- | --- |
+| Startup in the 11-seek run | About 15 s | About 1 s |
+| Historical checkpoints reached in HDMI audio | 11 of 11 | 11 of 11 |
+| First picture after seeking | The retail log provided no first-picture timestamp. | All 11 first pictures were within 2–38 ms of the requested media position. |
+| Audio continuity | No comparable underrun counter in the retail log. | One counter increment, first reported at 40:49.8, outside the historical checkpoint neighborhoods. |
+| Stop | Returned to Redux Home. | Returned to Omega Home. |
+
+Startup is an estimate from the first HTTP GET to the start of the source timeline at HDMI, using the capture time and source offset of matched audio. In an earlier two-seek trial with the original LAN server, startup was about 3 s on Redux and 1 s on Omega. Redux also displayed a buffering indicator with silent HDMI after the first seek in that trial. It reached the corresponding passage on the 11-seek repeat. The two trials used different HTTP server implementations and slightly different seek targets. They do not establish a general startup ratio or the cause of the buffering.
+
+Around each of the 11 historical checkpoints, the capture analysis checked a ten-second interval for at least 40 ms of near-silent output (both channels below −85 dBFS) while the aligned source exceeded −45 dBFS. Neither dashboard showed a gap meeting that threshold. Shorter gaps, repeated sound and other distortions can escape this check. In the earlier two-seek Omega trial the underrun counter also advanced twice, first reported at 39:57.4. A useful next playback check is to record decoder queue depth and audio-device refill timing through minutes 39–41.
+
+### Tagged album in Music and Listen
+
+Both scanners received the same folder in a fresh music database. Its only files were two 18-second stereo MP3s tagged as *North Window* by Signal Trio. The ID3v2.3 track numbers and titles deliberately reversed the alphabetical order of the filenames. Both songs contained the same JPEG cover; the folder contained no separate cover image.
+
+| Physical test | Installed Redux | Omega |
+| --- | --- | --- |
+| Scan and browse Albums | One album, Signal Trio and two songs in the database. The Albums screen showed the artist and the embedded cover. | The scanner visited both paths and logged “No tag found” for each. The database contained zero albums and zero songs. The Albums screen had no entry to select. |
+| Track order | The album showed 01 Westbound, then 02 Eastbound. Selecting Play on the album sent 440 Hz followed by 880 Hz to HDMI, with 18 seconds detected for each. | Listen and the phone dashboard listed A signal.mp3 before Z signal.mp3. The phone returned empty artwork fields. Selecting the individual files from the phone produced both expected tones over Xbox HDMI. |
+
+Omega routes MP3 through the port’s TagLib loader, whose active implementation returns false. Fix tag and embedded-art reading first, then rerun the same album check on the console and phone. [Xbox tag loader](port/xbmc/music/tags/TagLoaderTagLib.cpp) · [Loader selection](port/xbmc/music/tags/MusicInfoTagLoaderFactory.cpp)
+
 ## December 11, 2026 tracker and hardware check
 
 The [Xodi 5.0 tracker](https://github.com/antonic901/xbmc4xbox-redux/issues/224) still lists navigation sounds during music, soundtrack management, FTP replacement, branding and additional visualizations/screensavers. The Redux tracker also includes a [WolfSSL certificate-loading hang](https://github.com/antonic901/xbmc4xbox-redux/issues/258) and [contribution policy](https://github.com/antonic901/xbmc4xbox-redux/issues/255). For Omega, stalled artwork or a stalled catalog fetch is a relevant user-visible symptom. The Redux ticket identifies a specific DLL-loader path, so diagnosing the same cause here requires evidence from Omega.
@@ -29,8 +60,8 @@ Redux master at `02649dca39` is 17 commits beyond this report’s earlier refere
 
 | Area | Remaining work |
 | --- | --- |
-| LAN movies and albums | Compare both dashboards on the same Xbox, file and share for start time, seek landing, underruns and Stop. Redux repaired its disk-backed cache and changed how much of a file it retains. Omega finished the 102-minute feature and 24 subsequent Stop and album cycles. The feature had 13 audio underruns. [Redux cache change](https://github.com/antonic901/xbmc4xbox-redux/commit/8aaad6e1500e55dcede5c37f2b227e2bf6dba828) · [Omega playback results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox) |
-| Listen | Add soundtrack creation, ripping, renaming and deletion. Check artist, album, track order and embedded artwork on a matched album following Redux’s TagLib update. Classic MilkDrop preset changes passed on physical Omega. Other visualizations, screensavers and legacy binary compatibility remain open. [Redux tag parser](https://github.com/antonic901/xbmc4xbox-redux/commit/b8ecde8dc8045bb25426f6504991ad71efa637b8) · [Omega music results](SCREENSAVERS.md#classic-milkdrop-memory-regression) |
+| LAN movies and albums | [The matched movie test](#lan-movie-startup-seeking-and-stop) covers startup, seek and Stop on the installed builds. Continuous-session underrun rates and the newer Redux cache implementation remain unmeasured head-to-head. Redux repaired its disk-backed cache and changed how much of a file it retains. Omega finished the 102-minute feature and 24 subsequent Stop and album cycles. The feature had 13 audio underruns. [Redux cache change](https://github.com/antonic901/xbmc4xbox-redux/commit/8aaad6e1500e55dcede5c37f2b227e2bf6dba828) · [Omega playback results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox) |
+| Listen | Add soundtrack creation, ripping, renaming and deletion. Restore tagged MP3 scanning and embedded cover support on Omega. [The matched album test](#tagged-album-in-music-and-listen) passed on installed Redux and exposed the missing reader on Omega. Classic MilkDrop preset changes passed on physical Omega. Other visualizations, screensavers and legacy binary compatibility remain open. [Redux tag parser](https://github.com/antonic901/xbmc4xbox-redux/commit/b8ecde8dc8045bb25426f6504991ad71efa637b8) · [Omega music results](SCREENSAVERS.md#classic-milkdrop-memory-regression) |
 | Games and Home | Per-game region and trainer options and copying saves to controller memory units are missing. Compare cold Home memory, trigger scrolling, filters and previews on matched libraries. Redux capped Home widget images at 256 × 256. Omega’s title-limited wall exhausts memory during list construction, before drawing covers. [Redux image change](https://github.com/antonic901/xbmc4xbox-redux/commit/b79108fcb02bd36b45a2ba2bfad4f07de19fa7f8) · [Omega memory results](tools/preview-memory/RESULTS.md) |
 | Console settings and networking | Fan controls remain open. Equivalent support for Redux’s Insignia DNS option and reporting on a protected drive need verification. Check concurrent HTTPS artwork and catalog requests with certificate verification enabled. [Redux DNS change](https://github.com/antonic901/xbmc4xbox-redux/commit/101a742faf1d8db5b5e432533a5e7cce27a6eaa0) · [Certificate-loading issue](https://github.com/antonic901/xbmc4xbox-redux/issues/258) |
 
