@@ -76,16 +76,15 @@ Json Screenshot()
       pitch < width * sizeof(*pixels) || pitch % sizeof(*pixels))
     throw std::runtime_error("Kodi has no readable display frame.");
 
-  // Snapshot the displayed frame on the GUI thread before compressing it.
+  // The GUI thread owns this front buffer until the next present.
   // SD scanout uses rectangular pixels. JPEG viewers assume square pixels.
   const auto mode = CServiceBroker::GetWinSystem()->GetGfxContext().GetResInfo();
   const unsigned h = height;
   const bool wide = mode.dwFlags & D3DPRESENTFLAG_WIDESCREEN;
   const unsigned w = height <= 576 ? (wide ? (height * 16 + 4) / 9 : (height * 4 + 1) / 3) : width;
-  std::vector<unsigned char> rgb(w * h * 3);
-  auto* dst = rgb.data();
-  for (unsigned y = 0; y < h; ++y)
-  {
+  std::vector<unsigned char> rgb(w * 3);
+  auto readRow = [&](unsigned y) {
+    auto* dst = rgb.data();
     const auto* row = pixels + y * (pitch / sizeof(*pixels));
     for (unsigned x = 0; x < w; ++x)
     {
@@ -107,11 +106,12 @@ Json Screenshot()
         *dst++ = (((left >> shift) & 255) * (256 - fraction) +
                   ((right >> shift) & 255) * fraction + 128) >> 8;
     }
-  }
+    return rgb.data();
+  };
   CJpegIO encoder;
   unsigned char* data = nullptr;
   unsigned size = 0;
-  if (!encoder.CreateThumbnailFromSurface(rgb.data(), w, h, XB_FMT_RGB8, w * 3, "", data, size))
+  if (!encoder.EncodeRGBRows(w, h, readRow, data, size))
     throw std::runtime_error("Kodi could not encode the screenshot.");
   return {{"type", "image"}, {"mimeType", "image/jpeg"},
           {"data", Base64::Encode(reinterpret_cast<const char*>(data), size)}};

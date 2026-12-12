@@ -26,6 +26,7 @@
 #pragma comment(lib, "turbojpeg-static.lib")
 #endif
 
+#include <functional>
 #include <jpeglib.h>
 #include "iimage.h"
 
@@ -46,6 +47,9 @@ public:
   virtual bool   LoadImageFromMemory(unsigned char* buffer, unsigned int bufSize, unsigned int width, unsigned int height);
   virtual bool   CreateThumbnailFromSurface(unsigned char* bufferin, unsigned int width, unsigned int height, unsigned int format, unsigned int pitch, const std::string& destFile,
                                             unsigned char* &bufferout, unsigned int &bufferoutSize);
+  bool EncodeRGBRows(unsigned width, unsigned height,
+                     const std::function<JSAMPROW(unsigned)>& readRow,
+                     unsigned char*& output, unsigned& outputSize);
   virtual void   ReleaseThumbnailBuffer();
 
 protected:

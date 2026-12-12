@@ -49,3 +49,9 @@ Two disposable 128 MiB xemu runs used the same disk snapshot, a 64 MiB title lim
 The previous policy's final Home reading was higher than the new policy's. Both runs include asynchronous artwork activity. These samples measure working headroom and do not isolate a leak. [Physical kernel memory probe](../xodk-hardware/RESULTS.md)
 
 The revised policy also completed eight visits to the same 966-entry wall at 1280×720 in a title-limited 128 MiB guest. The first Home had 4,752 KiB free, and the lowest post-scroll wall sample was 3,344 KiB.
+
+### Screenshot while music plays after a Games wall visit
+
+In a 128 MiB xemu guest with the 64 MiB title limit and a 1280×720 display, Kodi opened the 966-entry wall, returned to Home and played a WMA soundtrack. With about 2.2 MiB free at playback start, requesting a dashboard screenshot during classic MilkDrop returned the guest to its boot dashboard. The same route without screenshots completed three visualisation visits.
+
+The dashboard now passes RGB scanlines directly from the displayed front buffer to the JPEG encoder. At 720p this removes the 2,764,800-byte full RGB copy. The repeat started with 2,293,760 bytes free, captured five readable 1280×720 JPEGs, paused and resumed the track, and completed all three returns to Home with audio still playing.

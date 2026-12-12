@@ -28,6 +28,8 @@
 #include "utils/log.h"
 #include "XBTF.h"
 #include "JpegIO.h"
+
+#include <vector>
 #include "utils/StringUtils.h"
 #include <setjmp.h>
 
@@ -166,6 +168,7 @@ static boolean x_empty_mem_output_buffer (j_compress_ptr cinfo)
     free(dest->newbuffer);
 
   dest->newbuffer = nextbuffer;
+  *dest->outbuffer = nextbuffer;
 
   dest->pub.next_output_byte = nextbuffer + dest->bufsize;
   dest->pub.free_in_buffer = dest->bufsize;
@@ -444,102 +447,13 @@ bool CJpegIO::CreateThumbnailFromMemory(unsigned char* buffer, unsigned int bufS
 
 bool CJpegIO::CreateThumbnailFromSurface(unsigned char* buffer, unsigned int width, unsigned int height, unsigned int format, unsigned int pitch, const std::string& destFile)
 {
-  //Encode raw data from buffer, save to destFile
-  struct jpeg_compress_struct cinfo;
-  struct my_error_mgr jerr;
-  JSAMPROW row_pointer[1];
-  long unsigned int outBufSize = width * height;
-  unsigned char* result;
-  unsigned char* src = buffer;
-  unsigned char* rgbbuf;
-
-  if(buffer == NULL)
-  {
-    CLog::Log(LOGERROR, "JpegIO::CreateThumbnailFromSurface no buffer");
+  CJpegIO encoder;
+  unsigned char* encoded = nullptr;
+  unsigned size = 0;
+  if (!encoder.CreateThumbnailFromSurface(buffer, width, height, format, pitch, destFile, encoded, size))
     return false;
-  }
-
-  result = (unsigned char*) malloc(outBufSize); //Initial buffer. Grows as-needed.
-  if (result == NULL)
-  {
-    CLog::Log(LOGERROR, "JpegIO::CreateThumbnailFromSurface error allocating memory for image buffer");
-    return false;
-  }
-
-  if(format == XB_FMT_RGB8)
-  {
-    rgbbuf = buffer;
-  }
-  else if(format == XB_FMT_A8R8G8B8)
-  {
-    // create a copy for bgra -> rgb.
-    rgbbuf = new unsigned char [(width * height * 3)];
-    unsigned char* dst = rgbbuf;
-    for (unsigned int y = 0; y < height; y++)
-    {
-      unsigned char* dst2 = dst;
-      unsigned char* src2 = src;
-      for (unsigned int x = 0; x < width; x++, src2 += 4)
-      {
-        *dst2++ = src2[2];
-        *dst2++ = src2[1];
-        *dst2++ = src2[0];
-      }
-      dst += width * 3;
-      src += pitch;
-    }
-  }
-  else
-  {
-    CLog::Log(LOGWARNING, "JpegIO::CreateThumbnailFromSurface Unsupported format");
-    free(result);
-    return false;
-  }
-
-  cinfo.err = jpeg_std_error(&jerr.pub);
-  jerr.pub.error_exit = jpeg_error_exit;
-  jpeg_create_compress(&cinfo);
-
-  if (setjmp(jerr.setjmp_buffer))
-  {
-    jpeg_destroy_compress(&cinfo);
-    free(result);
-    if(format != XB_FMT_RGB8)
-      delete [] rgbbuf;
-    return false;
-  }
-  else
-  {
-#if JPEG_LIB_VERSION < 80
-    x_jpeg_mem_dest(&cinfo, &result, &outBufSize);
-#else
-    jpeg_mem_dest(&cinfo, &result, &outBufSize);
-#endif
-    cinfo.image_width = width;
-    cinfo.image_height = height;
-    cinfo.input_components = 3;
-    cinfo.in_color_space = JCS_RGB;
-    jpeg_set_defaults(&cinfo);
-    jpeg_set_quality(&cinfo, 90, TRUE);
-    jpeg_start_compress(&cinfo, TRUE);
-
-    while (cinfo.next_scanline < cinfo.image_height)
-    {
-      row_pointer[0] = &rgbbuf[cinfo.next_scanline * width * 3];
-      jpeg_write_scanlines(&cinfo, row_pointer, 1);
-    }
-
-    jpeg_finish_compress(&cinfo);
-    jpeg_destroy_compress(&cinfo);
-  }
-  if(format != XB_FMT_RGB8)
-    delete [] rgbbuf;
-
   XFILE::CFile file;
-  const bool ret = file.OpenForWrite(destFile, true) && file.Write(result, outBufSize) == static_cast<ssize_t>(outBufSize);
-  free(result);
-
-  return ret;
+  return file.OpenForWrite(destFile, true) && file.Write(encoded, size) == static_cast<ssize_t>(size);
 }
 
 // override libjpeg's error function to avoid an exit() call
@@ -688,100 +602,74 @@ bool CJpegIO::LoadImageFromMemory(unsigned char* buffer, unsigned int bufSize, u
 bool CJpegIO::CreateThumbnailFromSurface(unsigned char* bufferin, unsigned int width, unsigned int height, unsigned int format, unsigned int pitch, const std::string& destFile,
                                          unsigned char* &bufferout, unsigned int &bufferoutSize)
 {
-  //Encode raw data from buffer, save to destbuffer
-  struct jpeg_compress_struct cinfo;
-  struct my_error_mgr jerr;
-  JSAMPROW row_pointer[1];
-  long unsigned int outBufSize = width * height;
-  unsigned char* src = bufferin;
-  unsigned char* rgbbuf;
-
-  if(bufferin == NULL)
-  {
-    CLog::Log(LOGERROR, "JpegIO::CreateThumbnailFromSurface no buffer");
+  if (!bufferin || !width || !height)
     return false;
-  }
-
-  m_thumbnailbuffer = (unsigned char*) malloc(outBufSize); //Initial buffer. Grows as-needed.
-  if (m_thumbnailbuffer == NULL)
+  if (format == XB_FMT_RGB8)
   {
-    CLog::Log(LOGERROR, "JpegIO::CreateThumbnailFromSurface error allocating memory for image buffer");
+    const unsigned stride = pitch ? pitch : width * 3;
+    return EncodeRGBRows(width, height, [&](unsigned y) { return bufferin + y * stride; },
+                         bufferout, bufferoutSize);
+  }
+  if (format != XB_FMT_A8R8G8B8)
     return false;
-  }
 
-  if(format == XB_FMT_RGB8)
-  {
-    rgbbuf = bufferin;
-  }
-  else if(format == XB_FMT_A8R8G8B8)
-  {
-    // create a copy for bgra -> rgb.
-    rgbbuf = new unsigned char [(width * height * 3)];
-    unsigned char* dst = rgbbuf;
-    for (unsigned int y = 0; y < height; y++)
+  std::vector<unsigned char> rgb(width * 3);
+  return EncodeRGBRows(width, height, [&](unsigned y) {
+    const auto* src = bufferin + y * pitch;
+    auto* dst = rgb.data();
+    for (unsigned x = 0; x < width; ++x, src += 4)
     {
-
-      unsigned char* dst2 = dst;
-      unsigned char* src2 = src;
-      for (unsigned int x = 0; x < width; x++, src2 += 4)
-      {
-        *dst2++ = src2[2];
-        *dst2++ = src2[1];
-        *dst2++ = src2[0];
-      }
-      dst += width * 3;
-      src += pitch;
+      *dst++ = src[2];
+      *dst++ = src[1];
+      *dst++ = src[0];
     }
-  }
-  else
-  {
-    CLog::Log(LOGWARNING, "JpegIO::CreateThumbnailFromSurface Unsupported format");
-    ReleaseThumbnailBuffer();
-    return false;
-  }
+    return rgb.data();
+  }, bufferout, bufferoutSize);
+}
 
+bool CJpegIO::EncodeRGBRows(unsigned width, unsigned height,
+                            const std::function<JSAMPROW(unsigned)>& readRow,
+                            unsigned char*& output, unsigned& outputSize)
+{
+  ReleaseThumbnailBuffer();
+  output = nullptr;
+  outputSize = 0;
+  if (!width || !height || width > JPEG_MAX_DIMENSION || height > JPEG_MAX_DIMENSION)
+    return false;
+
+  jpeg_compress_struct cinfo{};
+  my_error_mgr jerr{};
   cinfo.err = jpeg_std_error(&jerr.pub);
   jerr.pub.error_exit = jpeg_error_exit;
-  jpeg_create_compress(&cinfo);
-
   if (setjmp(jerr.setjmp_buffer))
   {
     jpeg_destroy_compress(&cinfo);
     ReleaseThumbnailBuffer();
-    if(format != XB_FMT_RGB8)
-      delete [] rgbbuf;
     return false;
   }
-  else
-  {
+  jpeg_create_compress(&cinfo);
+  unsigned long bytes = 0;
 #if JPEG_LIB_VERSION < 80
-    x_jpeg_mem_dest(&cinfo, &m_thumbnailbuffer, &outBufSize);
+  x_jpeg_mem_dest(&cinfo, &m_thumbnailbuffer, &bytes);
 #else
-    jpeg_mem_dest(&cinfo, &m_thumbnailbuffer, &outBufSize);
+  jpeg_mem_dest(&cinfo, &m_thumbnailbuffer, &bytes);
 #endif
-    cinfo.image_width = width;
-    cinfo.image_height = height;
-    cinfo.input_components = 3;
-    cinfo.in_color_space = JCS_RGB;
-    jpeg_set_defaults(&cinfo);
-    jpeg_set_quality(&cinfo, 90, TRUE);
-    jpeg_start_compress(&cinfo, TRUE);
-
-    while (cinfo.next_scanline < cinfo.image_height)
-    {
-      row_pointer[0] = &rgbbuf[cinfo.next_scanline * width * 3];
-      jpeg_write_scanlines(&cinfo, row_pointer, 1);
-    }
-
-    jpeg_finish_compress(&cinfo);
-    jpeg_destroy_compress(&cinfo);
+  cinfo.image_width = width;
+  cinfo.image_height = height;
+  cinfo.input_components = 3;
+  cinfo.in_color_space = JCS_RGB;
+  jpeg_set_defaults(&cinfo);
+  jpeg_set_quality(&cinfo, 90, TRUE);
+  jpeg_start_compress(&cinfo, TRUE);
+  while (cinfo.next_scanline < height)
+  {
+    JSAMPROW row = readRow(cinfo.next_scanline);
+    jpeg_write_scanlines(&cinfo, &row, 1);
   }
-  if(format != XB_FMT_RGB8)
-    delete [] rgbbuf;
-
-  bufferout = m_thumbnailbuffer;
-  bufferoutSize = outBufSize;
-
+  jpeg_finish_compress(&cinfo);
+  jpeg_destroy_compress(&cinfo);
+  output = m_thumbnailbuffer;
+  outputSize = static_cast<unsigned>(bytes);
   return true;
 }
 
