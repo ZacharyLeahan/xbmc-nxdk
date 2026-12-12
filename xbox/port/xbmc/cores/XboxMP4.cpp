@@ -395,6 +395,9 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
   }
 #endif
   auto lastProgress = began;
+  auto lastAudioSubmit = began;
+  unsigned previousQueue = 0;
+  unsigned diagnostics = 0;
   double lastMedia = -1;
   // The audio device supplies the master clock while it has samples. A video
   // stream can legally continue for seconds after the final audio packet.
@@ -423,7 +426,9 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
         rc = Decode(p, true, m_packet, start);
         videoTime += Clock::now() - beforeDecode;
       } else if (m_packet->stream_index == m_audioIndex) {
+        const auto beforeSamples = p.m_audioSamples;
         rc = Decode(p, false, m_packet, start);
+        if (p.m_audioSamples != beforeSamples) lastAudioSubmit = Clock::now();
         audioTime += Clock::now() - beforeDecode;
       }
       av_packet_unref(m_packet);
@@ -464,6 +469,9 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
       finalHandoff = {};
 #endif
       eof = running = false;
+      emptyBefore = false;
+      previousQueue = 0;
+      lastAudioSubmit = Clock::now();
       began = Clock::now();
 #ifdef KODI_XODK_PLAYER_PROBE
       p.SetPosition(requested);
@@ -515,7 +523,17 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
     const double submittedEnd = m_audio ? start + p.m_audioSamples / static_cast<double>(p.m_rate) : start;
     const bool allAudioSubmitted = audioEnd >= 0 && submittedEnd + 0.001 >= audioEnd;
     const bool empty = running && m_audio && queued == 0 && !eof && !allAudioSubmitted;
-    if (empty && !emptyBefore) ++underruns;
+    if (empty && !emptyBefore)
+    {
+      ++underruns;
+      if (diagnostics++ < 8)
+        CLog::Log(LOGDEBUG, "Movie audio queue empty at {}ms: last queue {} samples, "
+                  "{}ms since audio submission, {} of {} pictures buffered",
+                  static_cast<int64_t>(submittedEnd * 1000), previousQueue,
+                  std::chrono::duration_cast<std::chrono::milliseconds>(
+                      Clock::now() - lastAudioSubmit).count(), m_pictures.size(), m_pictureLimit);
+    }
+    previousQueue = queued;
     emptyBefore = empty;
     double now = start;
     if (running) {
