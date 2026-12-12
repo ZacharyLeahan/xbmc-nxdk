@@ -5,6 +5,9 @@
 +    m_activePreset2.reset();
 @@ -93,0 +96 @@
 +    delete timeKeeper;
+@@ -353 +356 @@
+-			selectNext(false);
++			selectNext(true); // Cut directly to the next preset on the Xbox GLES renderer.
 @@ -393 +395,0 @@
 -            assert(_matcher);
 @@ -396,2 +398 @@
