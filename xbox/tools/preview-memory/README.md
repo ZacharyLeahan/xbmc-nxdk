@@ -17,3 +17,9 @@ This diagnostic runs the Estuary Games wall on a 64 MiB xemu guest. It opens All
 Each cycle samples the selected tile twice, around 700 guest milliseconds apart, and samples Home after the Programs window closes. The hook reads the displayed SD framebuffer at one pixel in four on both axes. The first five cycles are warm-up. The audit compares the first and last five-cycle medians within cycles 6–30. Available physical RAM includes the whole guest. Texture bytes sum allocated OpenGL texture storage and exclude other GPU allocations. These are checkpoint measurements, so brief peaks between samples can be higher.
 
 For each tile the audit checks two crops inside the preview, away from selection borders and the clock. At least eight of 195 pixels must change by more than 40 in one channel and both frames must have the expected color. A cover-only pass requires a static crop in both frames. For different wall geometry or fixture colors, recalibrate the audit against a full scanout first.
+
+## Large Play library on a physical Xbox
+
+Run `python check_game_pages.py http://XBOX:8080/jsonrpc` against a populated library. It measures remote page requests, checks every launch ID, exercises both play-history orders and repeats the dashboard-to-Home route six times.
+
+Also exercise the first two cover pages with the controller. Focus the last game on page one and let its preview start. Select **More games**, let the second page settle, then select **Previous games** and wait for its covers before returning Home. Confirm the highlighted folder before pressing A. Repeat six times and sample available RAM after each page and after returning Home. This catches artwork and decoder peaks that the last-game route can miss.

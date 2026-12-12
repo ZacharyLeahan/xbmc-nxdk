@@ -119,8 +119,10 @@ bool CImageLoader::DoWork()
       {
         // A wall holds several rows in memory. libjpeg rounds its decode up
         // to a supported scale, and the Xbox renderer pads to powers of two.
-        width = 80;
-        height = 112;
+        // Leave room for the Home widget to come back while the wall's
+        // textures and the selected game's decoder are being released.
+        width = 48;
+        height = 64;
       }
     }
     m_texture = CTexture::LoadFromFile(loadPath, width, height);

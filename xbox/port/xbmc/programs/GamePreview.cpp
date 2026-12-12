@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GamePreview.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 
 #include "FileItem.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
@@ -154,6 +155,16 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
     if (m_worker.valid() && m_worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
       return;
     m_frames = std::make_shared<Frames>();
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    if (!immediate && KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024 &&
+        memory.availPhys < 3 * 1024 * 1024)
+    {
+      // Leave the cover visible for this selection. A decoder, its conversion
+      // buffers and the next screen must fit in the same physical title budget.
+      m_frames->ended = true;
+      return;
+    }
     // Keep the active preview independent of the library thumbnail job queue.
     std::vector<std::string> versions{m_path};
     const auto& others = item->GetProperty("game.other");

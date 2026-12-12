@@ -15,7 +15,7 @@ Kodi can serve Chorus2 to an authorized phone away from home while Kodi is the r
 | Priority | Open work | What would close it |
 | --- | --- | --- |
 | 1. LAN movie audio | Both players reached all 11 historical checkpoints and returned Home after Stop. Omega still reported underruns around minutes 39–41. | Use the queue diagnostics on an uninterrupted run and compare against a Redux build containing its newer cache changes. The short instrumented replay completed without an underrun. [Movie evidence](#lan-movie-startup-seeking-and-stop) |
-| 2. Large Games libraries | A paged build opened the 6,780-game wall and launched a game on the title-limited physical Xbox. The 64 MiB guest completed the global paging and search checks. | Repeat final-build paging, sort, return and memory measurements on the physical Xbox. [Memory evidence](tools/preview-memory/RESULTS.md#full-library-on-the-physical-xbox-under-the-64-mib-title-limit) |
+| 2. Large Games libraries | The final build served all 6,780 games with 140 ms median remote page latency, passed both history sorts and six returns Home, and launched a game on the title-limited physical Xbox. | The revised build completed six artwork-heavy forward/backward page and Home cycles. Profile the remaining startup texture allocation and test longer sessions. [Memory evidence](tools/preview-memory/RESULTS.md#full-library-on-the-physical-xbox-under-the-64-mib-title-limit) |
 
 The remaining Redux feature gaps and hardware checks are listed in the [dashboard comparison](#december-12-parity-review).
 

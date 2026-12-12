@@ -60,7 +60,7 @@ The ordinary 128 MiB test above passed all 16 cycles with the same collection. T
 
 The 64 MiB path stores merged launch records and filter fields in a profile-local SQLite index. The dashboard displays up to 48 games plus page controls. The phone requests 24 games at a time. Both use the full index for searching. The current launch history is joined to stored game and variant paths. Expanded consoles retain their in-memory game wall.
 
-On the physical 128 MiB Xbox with the 64 MiB XBE title limit, an early paged build indexed the existing 6,780 titles across 28 platforms in 12.7 seconds. HDMI showed the populated first wall and a subsequent game launch. The remote returned the last 12 games at offset 6,768. Only 376,832 bytes were free in one wall sample. The console stayed on its firmware splash after returning from the game. Final-build physical measurements remain open.
+On the physical 128 MiB Xbox with the 64 MiB XBE title limit, an early paged build indexed the existing 6,780 titles across 28 platforms in 12.7 seconds. HDMI showed the populated first wall and a subsequent game launch. The remote returned the last 12 games at offset 6,768. Only 376,832 bytes were free in one wall sample. The console stayed on its firmware splash after returning from the game. The final-build retest follows below.
 
 A separate 64 MiB xemu guest ran the revised artwork and paging policies at 720p with 966 fixture entries and 5,814 generated catalog entries. The test counted distinct launch IDs across all pages, combined title and platform, paged by play count and last played, focused the final game on the TV and returned Home. Timings measure LAN API replies or the logged directory setup as indicated. For a repeat on a populated dashboard, run [check_game_pages.py](check_game_pages.py) with the console's JSON-RPC URL.
 
@@ -75,6 +75,23 @@ A separate 64 MiB xemu guest ran the revised artwork and paging policies at 720p
 | Logged Games window setup on the six measured visits | 149–165 ms |
 
 The guest selected More games with Right and Select. A captured dashboard frame showed the first game of the next page selected beside Previous games. All game and dashboard images stayed in the private test workspace.
+
+### Physical Xbox paging and artwork retest
+
+The 128 MiB Xbox ran the guest-tested paged executable with the 64 MiB title flag at 720p. The first remote All games request took 37.0 seconds, including 36.8 seconds building the index. The next 283 requests returned all 6,780 distinct launch IDs. Median page latency was 140 ms and the 95th percentile was 157 ms. Search suggestions for 6,780 titles and 28 platforms took 235 ms. Combining Nintendo 64 with the Snowboard Kids 2 title filter returned one game in 218 ms. Fetching the last result by play count and by last played passed.
+
+Six visits opened All games, focused the final game, scrolled and returned Home. The first show-results call took 828 ms. The next five took 328–437 ms (375 ms median). Wall checkpoints had 1,424–1,432 KiB free. These samples preceded a separate controller test with artwork and previews active. HDMI showed More games selected at 49/49 and the first game of the next page selected at 2/50. Free memory on the second page reached 652 KiB. A subsequent selection launched the NES game from that page and reached its title screen. A second launch reused the saved index and served the first page in 125 ms. Previous games returned to the first page on HDMI. A subsequent Home request returned the console to Redux. The log ended without an allocation exception on that transition.
+
+The revised low-memory build asks the image decoder for 48 × 64 game thumbnails and keeps the cover on screen when an automatic preview would start with less than 3 MiB free. An explicit gameplay preview keeps its original behavior. Decoder rounding and GPU padding can increase the actual texture dimensions.
+
+| Revised build on the title-limited Xbox | Observed result |
+| --- | --- |
+| Full remote traversal | 6,780 unique IDs, 283 pages, 140 ms median, 172 ms at the 95th percentile |
+| Last-game focus, scroll and Home | Six completed cycles, 328 ms median warm show-results call on visits 2–6 |
+| More games → Previous games → Home, with artwork settled | Six completed cycles after full traversal. The second page had 812–2,876 KiB free and Home had 2,876–3,392 KiB free |
+| Preview decoding | The Xbox log recorded rendering both pages' selected game previews |
+
+HDMI confirmed the page controls and highlighted games in each direction. The revised build still logged a 64 KiB texture allocation failure, repeated twice, at startup before the wall checks. The six settled runs used LAN inputs and the log showed no controller registrations at startup. Longer sessions and an Xbox with 64 MiB physically installed remain untested.
 
 ### Screenshot while music plays after a Games wall visit
 
