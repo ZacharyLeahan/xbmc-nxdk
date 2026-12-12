@@ -6,7 +6,9 @@
  *  See LICENSES/README.md for more information.
  */
 
-#include "utils/MemUtils.h"
+#include "XboxMemoryBudget.h"
+
+#include <algorithm>
 
 #include <malloc.h>
 #include <windows.h>
@@ -24,6 +26,15 @@ void* AlignedMalloc(size_t s, size_t alignTo)
 void AlignedFree(void* p)
 {
   _aligned_free(p);
+}
+
+uint64_t TitleMemoryBudget(const MemoryStatus& memory)
+{
+  constexpr uint64_t retailBytes = 64ULL * 1024 * 1024;
+  constexpr unsigned limit64MiB = 1U << 2;
+  if (CURRENT_XBE_HEADER->InitFlags & limit64MiB)
+    return std::min(memory.totalPhys, retailBytes);
+  return memory.totalPhys;
 }
 
 void GetMemoryStatus(MemoryStatus* buffer)

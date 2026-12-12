@@ -29,6 +29,7 @@
 #elif defined(_XBOX)
 #include "platform/xbox/filesystem/XboxDirectory.h"
 #include "platform/xbox/filesystem/SnesLibrary.h"
+#include "platform/xbox/filesystem/XboxSoundtrackDirectory.h"
 #endif
 #include "PluginDirectory.h"
 #include "ZipDirectory.h"
@@ -81,6 +82,7 @@ IDirectory* CDirectoryFactory::Create(const CURL& url)
 #elif defined(TARGET_WINDOWS)
   if (url.GetProtocol().empty() || url.IsProtocol("file")) return new CWin32Directory();
 #elif defined(_XBOX)
+  if (url.IsProtocol("soundtracks")) return new CXboxSoundtrackDirectory();
   if (url.IsProtocol("consoles")) return new CConsoleDirectory();
   if (url.IsProtocol("xboxgames")) return new CXboxGamesDirectory();
   if (url.GetProtocol().empty() || url.IsProtocol("file")) return new CXboxDirectory();

@@ -62,7 +62,7 @@ On the physical Xbox’s Visualisation screen, controller A paused and resumed t
 
 **Listen on Xbox and phone.** Listen appears between Watch and Photos. It opens the music library when populated and the music file browser otherwise. The master profile can browse an existing `F:\Music` when it has no configured music sources. The phone browses configured music folders and starts MP3s on the Xbox. Controller selection and phone play, pause, resume and Stop were verified with Kimiko Ishizaka’s CC0 recording of Bach’s *Aria*. The track is in the console’s Open Goldberg Variations folder. A mobile-size Chromium session opened Listen on the installed dashboard and used Show on TV to open Now playing. Both level meters rendered during the track. The same session returned to the parent folder and opened Photos, Watch and Play. [Recording and licence](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_01_Aria.ogg)
 
-**Visualisations.** The physical HDMI tests cover Stereo levels, None, pause/resume, stereo channel separation and navigation sounds while music plays. MilkDrop and MilkDrop 2 still require an Xbox implementation for this fork. [Test results](SCREENSAVERS.md#physical-music-visualisation-checks)
+**Visualisations.** The physical HDMI tests cover Stereo levels, None, pause/resume, stereo channel separation and navigation sounds while music plays. The XODK build also renders classic MilkDrop presets through projectM. In 64 and 128 MiB xemu, a WMA soundtrack kept playing across three visits to Now playing. MilkDrop 2 shader support remains open. [Test results](SCREENSAVERS.md#physical-music-visualisation-checks)
 
 ## Startup
 

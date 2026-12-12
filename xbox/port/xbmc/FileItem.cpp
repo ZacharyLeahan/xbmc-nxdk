@@ -1125,7 +1125,7 @@ bool CFileItem::IsRemovable() const
 
 bool CFileItem::IsReadOnly() const
 {
-  if (IsParentFolder())
+  if (IsParentFolder() || GetProperty("xbox.soundtrack").asBoolean())
     return true;
 
   if (m_bIsShareOrDrive)

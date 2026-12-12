@@ -14,6 +14,9 @@ The XODK development build served Chorus2 over Tailscale on a physical Xbox. Por
 
 **LAN movies and music on XODK.** A physical 128 MiB Xbox streamed a 102-minute movie to natural EOF and marked it watched. It then played local and LAN MP3 albums between movie sessions. The first overnight run completed 21 movie Stop and album cycles before freezing during the 22nd Stop. A separate instrumented build completed 142 accelerated seeks and stops in one hour. The revised player completed two Stop and album cycles after the feature before the operator ended the repeat. Subsequent short checks passed 30/30 movie transitions and 26/26 movie-to-album cycles on the physical Xbox. Long-session stability remains open. [Retail playback and Stop results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox)
 
+**Listen and original Xbox soundtracks.** The XODK build reads the system dashboard’s album and song records and decodes Windows Media Audio v2. The phone and console use the same paths. A generated two-track soundtrack exercised album browsing, track selection, track duration and playback to natural EOF in xemu. The classic MilkDrop renderer changed with the PCM while a track played and gave its memory back after repeated returns to the browser. [Music visualisation results](SCREENSAVERS.md#classic-milkdrop-memory-regression) · [Disposable soundtrack fixture](tools/music-parity/make-soundtrack.py)
+
+
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
 | **➕ Fork addition** | Control Kodi from a browser or agent | The XODK build played, paused and resumed a movie from Chorus2 and answered a Games query through a console-initiated SSH tunnel. Both ran on the physical Xbox. [Browser test](OMEGA-PARITY.md#chorus2-movie-control) · [Tunnel test](OMEGA-PARITY.md#public-mcp-from-the-xbox) |

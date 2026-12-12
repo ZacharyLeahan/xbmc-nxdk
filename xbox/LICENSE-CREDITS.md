@@ -56,3 +56,7 @@ When crediting another project, record which files, assets or behavior were used
 ## Local music playback
 
 The Xbox MP3 player uses David Reid’s [dr_mp3](https://github.com/mackron/dr_libs/blob/dfbebc36e7a17a0f9511798c1bd77d96f0e74413/dr_mp3.h), which offers the Unlicense or MIT No Attribution (MIT-0). The bundled minimp3 decoder carries a CC0 dedication. The [vendored header](port/lib/dr_mp3.h) contains both notices.
+
+## projectM classic music visualisation
+
+The XODK application links projectM 2.0.0 from revision `51d5e1720b83b77e2ca9d5781bcd871971aa8566`. The pinned archive and Xbox changes are in `xodk/application/projectm`. The package includes the upstream license alongside the three presets authored for this port. [projectM source](https://github.com/projectM-visualizer/projectm/tree/51d5e1720b83b77e2ca9d5781bcd871971aa8566) · [Xbox adapter and patch](xodk/application/projectm)

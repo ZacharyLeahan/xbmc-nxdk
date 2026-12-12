@@ -1386,7 +1386,7 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
     CLog::Log(LOGERROR, "Playback failed: {}", item.GetPath());
 #ifndef KODI_XBOX_TEST_MOVIE
     if (item.IsAudio())
-      HELPERS::ShowOKDialogText(CVariant{"Music playback unavailable"}, CVariant{"Check that the MP3 file or its network source is available."});
+      HELPERS::ShowOKDialogText(CVariant{"Music playback unavailable"}, CVariant{"Check the music file format and that its source is available."});
     else HELPERS::ShowOKDialogText(CVariant{"Playback unavailable"},
 #ifdef KODI_XBOX_FFMPEG
         CVariant{"Choose a local MPEG-1 or MPEG-2 program stream with MP2 audio, an H.264/AAC MP4, or an Xvid/MP3 AVI. "

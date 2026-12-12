@@ -1,0 +1,14 @@
+[preset00]
+fRating=3
+fDecay=0.94
+nWaveMode=0
+fWaveAlpha=1
+fWaveScale=1.8
+fWaveSmoothing=0.55
+wave_x=0.5
+wave_y=0.5
+wave_r=0.18
+wave_g=0.95
+wave_b=0.68
+per_frame_1=rot=0.008*sin(time*0.7);
+per_pixel_1=zoom=1.012+0.009*rad;

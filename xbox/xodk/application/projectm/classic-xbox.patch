@@ -1,0 +1,64 @@
+--- a/projectM.cpp
++++ b/projectM.cpp
+@@ -92,0 +93,2 @@
++    m_activePreset.reset();
++    m_activePreset2.reset();
+@@ -93,0 +96 @@
++    delete timeKeeper;
+@@ -393 +395,0 @@
+-            assert(_matcher);
+@@ -396,2 +398 @@
+-					    _matcher->matchResults(),
+-                                            *_merger, timeKeeper->SmoothRatio());
++					    timeKeeper->SmoothRatio());
+@@ -434 +435 @@
+-        #ifndef WIN32
++        #if !defined(WIN32) && !defined(XODK)
+@@ -616,12 +616,0 @@
+-
+-        _matcher = new RenderItemMatcher();
+-        _merger = new MasterRenderItemMerge();
+-        //_merger->add(new WaveFormMergeFunction());
+-        _merger->add(new ShapeMerge());
+-        _merger->add(new BorderMerge());
+-        //_merger->add(new BorderMergeFunction());
+-
+-        /// @bug These should be requested by the preset factories.
+-        _matcher->distanceFunction().addMetric(new ShapeXYDistance());
+-
+-        //std::cerr << "[projectM] Idle preset allocated." << std::endl;
+--- a/PipelineMerger.cpp
++++ b/PipelineMerger.cpp
+@@ -8 +8 @@
+-void PipelineMerger::mergePipelines(const Pipeline & a, const Pipeline & b, Pipeline & out, RenderItemMatcher::MatchResults & results, RenderItemMergeFunction & mergeFunction, float ratio)
++void PipelineMerger::mergePipelines(const Pipeline & a, const Pipeline & b, Pipeline & out, float ratio)
+--- a/PipelineMerger.hpp
++++ b/PipelineMerger.hpp
+@@ -18 +18 @@
+-	RenderItemMatcher::MatchResults & matching, RenderItemMergeFunction & merger, float ratio);
++	float ratio);
+--- a/Renderer/FBO.cpp
++++ b/Renderer/FBO.cpp
+@@ -162 +162 @@
+-    this->texsize = nearestPower2( mindim, SCALE_MINIFY );
++    this->texsize = nearestPower2(mindim < 256 ? mindim : 256, SCALE_MINIFY);
+@@ -190 +190 @@
+-    this->texsize = nearestPower2( mindim, SCALE_MINIFY );
++    this->texsize = nearestPower2(mindim < 256 ? mindim : 256, SCALE_MINIFY);
+@@ -195,9 +195 @@
+-    /* Create the texture that will be bound to the render this */
+-    /*
+-
+-        if ( this->texsize != origtexsize ) {
+-
+-            glDeleteTextures( 1, &this->textureID[0] );
+-          }
+-    */
+-
++    glDeleteTextures(1, &textureID[0]);
+--- a/Renderer/TextureManager.cpp
++++ b/Renderer/TextureManager.cpp
+@@ -49,2 +49 @@
+- Preload();
+- loadTextureDir();
++ // The packaged Xbox presets draw procedural geometry.

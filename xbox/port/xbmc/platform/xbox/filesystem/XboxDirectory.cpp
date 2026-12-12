@@ -22,7 +22,7 @@
 #include "settings/MediaSourceSettings.h"
 #include "URL.h"
 #include "utils/CharsetConverter.h"
-#include "utils/MemUtils.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/log.h"
@@ -290,7 +290,7 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
   }
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
-  const bool preferFullCover = memory.totalPhys > 64 * 1024 * 1024;
+  const bool preferFullCover = KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024;
   for (const auto& candidate : candidates)
   {
     const auto& launcher = candidate.launcher;

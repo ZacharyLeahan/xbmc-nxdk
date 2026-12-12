@@ -22,7 +22,7 @@
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/log.h"
-#include "utils/MemUtils.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #include <mutex>
 #include <chrono>
 #include "utils/XBMCTinyXML.h"
@@ -567,7 +567,7 @@ void LeaveGameCollection(bool returningHome)
     KODI::MEMORY::MemoryStatus memory{};
     KODI::MEMORY::GetMemoryStatus(&memory);
     std::lock_guard<std::mutex> lock(wallMutex);
-    if (collectionItems && memory.totalPhys > 64 * 1024 * 1024 &&
+    if (collectionItems && KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024 &&
         memory.availPhys > 24 * 1024 * 1024)
     {
       nextHomeMemoryCheck = std::chrono::steady_clock::now();

@@ -37,7 +37,7 @@
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/URIUtils.h"
 #include "utils/JobManager.h"
-#include "utils/MemUtils.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #include <windows.h>
 #include "utils/log.h"
 #include "platform/xbox/XBOXUtil.h"
@@ -76,7 +76,7 @@ CGUIWindowPrograms::CGUIWindowPrograms(void)
 #ifdef KODI_XODK_APPLICATION
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
-  if (memory.totalPhys > 64 * 1024 * 1024) SetLoadType(LOAD_ON_GUI_INIT);
+  if (KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024) SetLoadType(LOAD_ON_GUI_INIT);
 #endif
   m_thumbLoader.SetObserver(this);
   m_dlgProgress = NULL;

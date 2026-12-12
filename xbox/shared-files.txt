@@ -2821,7 +2821,6 @@ xbmc/music/windows/GUIWindowMusicPlaylist.cpp
 xbmc/music/windows/GUIWindowMusicPlaylist.h
 xbmc/music/windows/GUIWindowMusicPlaylistEditor.cpp
 xbmc/music/windows/GUIWindowMusicPlaylistEditor.h
-xbmc/music/windows/GUIWindowVisualisation.h
 xbmc/music/windows/MusicFileItemListModifier.cpp
 xbmc/music/windows/MusicFileItemListModifier.h
 xbmc/network/DNSNameCache.h

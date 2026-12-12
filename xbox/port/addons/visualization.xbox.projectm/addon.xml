@@ -1,0 +1,8 @@
+<addon id="visualization.xbox.projectm" name="MilkDrop (classic)" version="1.0.0" provider-name="projectM contributors and xbmc-nxdk contributors">
+  <extension point="xbmc.player.musicviz" library="builtin" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Classic MilkDrop presets rendered by projectM during music playback</summary>
+    <license>LGPL-2.1-or-later (projectM), GPL-2.0-or-later (Kodi integration)</license>
+    <platform>all</platform>
+  </extension>
+</addon>

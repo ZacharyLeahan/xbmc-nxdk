@@ -9,6 +9,13 @@
 #include "GUIWindowVisualisation.h"
 
 #include "cores/XboxMusic.h"
+#ifdef KODI_XODK_APPLICATION
+#include "XboxProjectM.h"
+#include "filesystem/SpecialProtocol.h"
+#include "windowing/GraphicContext.h"
+#include "windowing/WinSystem.h"
+#include "utils/log.h"
+#endif
 #include "GUIInfoManager.h"
 #include "GUIUserMessages.h"
 #include "ServiceBroker.h"
@@ -39,6 +46,17 @@ CGUIWindowVisualisation::CGUIWindowVisualisation(void)
 
 bool CGUIWindowVisualisation::OnAction(const CAction &action)
 {
+#ifdef KODI_XODK_APPLICATION
+  if (m_projectM)
+  {
+    switch (action.GetID())
+    {
+      case ACTION_VIS_PRESET_NEXT: m_projectM->ChangePreset(1); return true;
+      case ACTION_VIS_PRESET_PREV: m_projectM->ChangePreset(-1); return true;
+      case ACTION_VIS_PRESET_LOCK: m_projectM->ToggleLock(); return true;
+    }
+  }
+#endif
   bool passToVis = false;
   switch (action.GetID())
   {
@@ -218,8 +236,23 @@ void CGUIWindowVisualisation::FrameMove()
   {
     m_lockedTimer.Stop();
   }
-  const bool levels = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
-      CSettings::SETTING_MUSICPLAYER_VISUALISATION) == "visualization.xbox.levels";
+  const auto selected = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
+      CSettings::SETTING_MUSICPLAYER_VISUALISATION);
+  bool levels = selected == "visualization.xbox.levels";
+#ifdef KODI_XODK_APPLICATION
+  const bool classic = selected == "visualization.xbox.projectm";
+  if (classic != m_classicSelected)
+  {
+    m_classicSelected = classic;
+    m_startClassic = classic;
+    CXboxMusic::EnableWaveform(classic);
+    if (!classic) m_projectM.reset();
+  }
+  if (m_projectM || m_startClassic)
+    MarkDirtyRegion();
+  else if (classic)
+    levels = true; // Keep the level meters available if the renderer failed to initialize.
+#endif
   const auto peaks = CXboxMusic::Levels();
   for (int channel = 0; channel < 2; ++channel)
   {
@@ -232,3 +265,44 @@ void CGUIWindowVisualisation::FrameMove()
   }
   CGUIWindow::FrameMove();
 }
+
+#ifdef KODI_XODK_APPLICATION
+CGUIWindowVisualisation::~CGUIWindowVisualisation() = default;
+
+void CGUIWindowVisualisation::OnDeinitWindow(int nextWindow)
+{
+  CXboxMusic::EnableWaveform(false);
+  m_classicSelected = m_startClassic = false;
+  m_projectM.reset();
+  CGUIWindow::OnDeinitWindow(nextWindow);
+}
+
+void CGUIWindowVisualisation::Render()
+{
+  if (m_startClassic || m_projectM)
+  {
+    auto& context = CServiceBroker::GetWinSystem()->GetGfxContext();
+    context.CaptureStateBlock();
+    try
+    {
+      if (m_startClassic)
+      {
+        m_startClassic = false;
+        const auto path = CSpecialProtocol::TranslatePath("special://xbmc/addons/visualization.xbox.projectm/presets");
+        m_projectM = std::make_unique<XboxProjectM>(context.GetWidth(), context.GetHeight(), path);
+      }
+      short pcm[2][512];
+      CXboxMusic::GetWaveform(pcm);
+      m_projectM->Render(pcm);
+    }
+    catch (const std::exception& error)
+    {
+      CLog::Log(LOGERROR, "Classic music visualisation failed: {}", error.what());
+      m_projectM.reset();
+      CXboxMusic::EnableWaveform(false);
+    }
+    context.ApplyStateBlock();
+  }
+  CGUIWindow::Render();
+}
+#endif

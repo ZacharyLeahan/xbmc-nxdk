@@ -18,7 +18,7 @@
 #ifndef KODI_XODK_PLAYER_PROBE
 #include "XboxAudio.h"
 #ifdef XODK
-#include "utils/MemUtils.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #endif
 #ifndef XODK
 #include <pbkit/pbkit.h>
@@ -33,30 +33,8 @@ extern "C" {
 #endif
 }
 
-namespace
-{
-int Read(void* file, uint8_t* data, int size)
-{
-  const auto n = static_cast<XFILE::CFile*>(file)->Read(data, size);
-  return n > 0 ? static_cast<int>(n) : (n == 0 ? AVERROR_EOF : AVERROR(EIO));
-}
-int64_t Seek(void* file, int64_t offset, int origin)
-{
-  auto& input = *static_cast<XFILE::CFile*>(file);
-  if (origin == AVSEEK_SIZE) return input.GetLength();
-  const auto pos = input.Seek(offset, origin & ~AVSEEK_FORCE);
-  return pos < 0 ? AVERROR(EIO) : pos;
-}
-bool OpenDecoder(AVStream* stream, AVCodecID id, AVCodecContext*& context)
-{
-  if (stream->codecpar->codec_id != id) return false;
-  const AVCodec* codec = id == AV_CODEC_ID_MP3 ? avcodec_find_decoder_by_name("mp3float") : avcodec_find_decoder(id);
-  if (!codec) return false;
-  context = avcodec_alloc_context3(codec);
-  return context && avcodec_parameters_to_context(context, stream->codecpar) == 0 &&
-         avcodec_open2(context, codec, nullptr) == 0;
-}
-}
+#include "XboxFFmpegIO.h"
+using namespace XboxFFmpeg;
 
 void CXboxMP4::ClearPictures()
 {
@@ -108,7 +86,7 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
 #if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
-  if (memory.totalPhys < 96 * 1024 * 1024)
+  if (KODI::MEMORY::TitleMemoryBudget(memory) < 96 * 1024 * 1024)
     av_dict_set(&options, "compact_mp3_index", "1", 0);
 #endif
   const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, &options);
@@ -390,7 +368,7 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
     const unsigned stride = (p.m_width + 127) & ~63u;
     const unsigned height = (p.m_height + 63) & ~31u;
     const unsigned frameBytes = stride * height * 3 / 2;
-    if (memory.totalPhys < 96 * 1024 * 1024 && memory.availPhys < 8 * 1024 * 1024)
+    if (KODI::MEMORY::TitleMemoryBudget(memory) < 96 * 1024 * 1024 && memory.availPhys < 8 * 1024 * 1024)
     {
       // Keep space for the renderer, reference frames and audio while the
       // library window is handing off the screen to the player.
@@ -400,7 +378,7 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
       highWater = std::min(highWater, audioLimit);
       prebuffer = std::min(prebuffer, highWater);
     }
-    else if (p.m_width >= 960 && memory.totalPhys >= 96 * 1024 * 1024)
+    else if (p.m_width >= 960 && KODI::MEMORY::TitleMemoryBudget(memory) >= 96 * 1024 * 1024)
     {
       const auto limit = std::min<uint64_t>(32, memory.availPhys / 2 / frameBytes);
       if (limit > m_pictureLimit)

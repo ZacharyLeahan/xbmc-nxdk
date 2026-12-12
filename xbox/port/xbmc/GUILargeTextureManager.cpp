@@ -19,7 +19,7 @@
 #include "guilib/GUIComponent.h"
 #include "guilib/Texture.h"
 #include "utils/JobManager.h"
-#include "utils/MemUtils.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #include "utils/StringUtils.h"
 #include "utils/TimeUtils.h"
 #include "utils/URIUtils.h"
@@ -115,7 +115,7 @@ bool CImageLoader::DoWork()
     {
       KODI::MEMORY::MemoryStatus memory{};
       KODI::MEMORY::GetMemoryStatus(&memory);
-      if (memory.totalPhys && memory.totalPhys <= 64 * 1024 * 1024)
+      if (memory.totalPhys && KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024)
       {
         // A wall holds several rows in memory. libjpeg rounds its decode up
         // to a supported scale, and the Xbox renderer pads to powers of two.

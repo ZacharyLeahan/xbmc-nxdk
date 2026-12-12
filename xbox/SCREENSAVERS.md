@@ -6,7 +6,7 @@ Open **Settings → Interface → Screensaver → Screensaver mode**. Choose an 
 
 ## Idle screensavers and music
 
-Omega calls the idle setting **Screensaver mode**. For music playback, its English (UK) interface uses **Visualisation** and **Switch to visualisation on playback**. [Omega interface strings](../addons/resource.language.en_gb/resources/strings.po) Omega has a separate **Disable screensaver when playing audio** setting. Active video playback inhibits idle activation. MilkDrop and MilkDrop 2 are music visualizations. This Xbox package ships neither visualization. [Omega power handling](port/xbmc/application/ApplicationPowerHandling.cpp) · [Kodi screensaver settings](https://kodi.wiki/view/Settings/Interface/Screensaver) · [MilkDrop](https://github.com/xbmc/visualization.milkdrop) · [MilkDrop 2](https://github.com/xbmc/visualization.milkdrop2)
+Omega calls the idle setting **Screensaver mode**. For music playback, its English (UK) interface uses **Visualisation** and **Switch to visualisation on playback**. [Omega interface strings](../addons/resource.language.en_gb/resources/strings.po) Omega has a separate **Disable screensaver when playing audio** setting. Active video playback inhibits idle activation. MilkDrop and MilkDrop 2 are music visualizations. The XODK package includes three classic MilkDrop presets through projectM. MilkDrop 2 shader presets remain outside this implementation. [Omega power handling](port/xbmc/application/ApplicationPowerHandling.cpp) · [Kodi screensaver settings](https://kodi.wiki/view/Settings/Interface/Screensaver) · [MilkDrop](https://github.com/xbmc/visualization.milkdrop) · [MilkDrop 2](https://github.com/xbmc/visualization.milkdrop2)
 
 ### Play an MP3 with Stereo levels
 
@@ -48,3 +48,15 @@ The following Omega sources credit Team Kodi and the original authors listed in 
 On a physical original Xbox, the screensaver picker exposed Gameplay previews and Preview started a clip. Back returned to the selected Preview row. In a second run, the controller opened all nine standalone graphical effects through the picker. Two Cam Link frames taken during each preview showed the expected scene changing. For each of the three Really Slick adaptations, a separate xemu run reached the screensaver window from Home after the one-minute idle timer. These runs checked window activation. Their appearance on a physical Xbox is still unverified. A separate 320-frame test exercised each of the twelve simulations on the development PC.
 
 ShaderToy requires an executable fragment-shader pipeline. The Xbox effects window currently draws a software-generated surface. The remaining 20 effects in the reviewed Really Slick collection have no Xbox adaptation in this build. [ShaderToy renderer](https://github.com/xbmc/screensaver.shadertoy/blob/354af77253fa0aa93fa61e267c9c736900b20147/src/main.cpp) · [Really Slick source inventory](https://github.com/xbmc/screensavers.rsxs/tree/293dccf853a9d9e2c765440c9e78b088561033aa/src)
+
+## Classic MilkDrop memory regression
+
+In Listen, select **MilkDrop (classic)** under the music player’s visualisation setting. Open Now playing while a song plays. Back returns to the browser and leaves the song playing. The engine receives stereo PCM and ships Circles, Orbits and Stereo lines.
+
+Three visits to Now playing in 128 MiB xemu exposed a leak. Free memory at Home fell to 66,711,552, 58,658,816 and 50,601,984 bytes. Removing an unused preset-transition matcher and releasing the engine’s transition resources changed those three readings to 74,653,696 bytes each. In 64 MiB xemu, the three readings were 8,462,336 bytes each. Both guests played a generated WMA soundtrack during the test. The waveform changed on pause and resumed with playback.
+
+A separate 64 MiB guest played a 155-second generated stereo WMA. During 115 seconds on Now playing the renderer changed from Circles to Orbits to Stereo lines and back to Circles. The transport progressed from six seconds to 1:58. Captures showed a green circular waveform, amber orbits, and two blue traces. A second pass checked the revised Orbits shapes at 50 and 55 seconds.
+
+The CC0 *Aria* by Kimiko Ishizaka also played to natural EOF with classic presets in 64 MiB xemu. At two points Back returned to browsing while audio continued, and Show on TV reopened the visualisation. The player finished at PCM frame 13,209,984 and returned to Home.
+
+The [soundtrack fixture generator](tools/music-parity/make-soundtrack.py) creates two WMAv2 tones and an ST.DB in a new local directory. Copy those files to the system music directory of a disposable test disk to exercise Listen → Xbox soundtracks → Piano étude. The second track is in a later slot after several empty slots. Verify both track labels, their 20-second durations and natural endings. On a console with existing soundtracks, use the installed album for the read-only check.

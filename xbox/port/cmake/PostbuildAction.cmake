@@ -39,6 +39,8 @@ function(add_xbox_build_steps TARGET_NAME XBE_TITLE XBOX_ISO_DIR)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
                 "${CMAKE_SOURCE_DIR}/addons"
                 "${XBOX_ISO_DIR}/addons"
+        # The fixed-function projectM renderer is linked only in the XODK application.
+        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${XBOX_ISO_DIR}/addons/visualization.xbox.projectm"
         COMMAND "${CMAKE_COMMAND}" -E env
                 ${NXDK_DIR}/tools/extract-xiso/build/extract-xiso
                 -c "${xiso_input}"

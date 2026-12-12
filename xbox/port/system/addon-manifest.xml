@@ -39,4 +39,5 @@
   <addon>xbmc.python</addon>
   <addon>xbmc.webinterface</addon>
   <addon optional="true">visualization.xbox.levels</addon>
+  <addon optional="true">visualization.xbox.projectm</addon>
 </addons>

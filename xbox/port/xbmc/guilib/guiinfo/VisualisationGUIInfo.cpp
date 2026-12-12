@@ -60,8 +60,12 @@ bool CVisualisationGUIInfo::GetBool(bool& value, const CGUIListItem *gitem, int 
 {
   if (info.m_info == VISUALISATION_ENABLED)
   {
-    value = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
-        CSettings::SETTING_MUSICPLAYER_VISUALISATION) == "visualization.xbox.levels";
+    const auto selected = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
+        CSettings::SETTING_MUSICPLAYER_VISUALISATION);
+    value = selected == "visualization.xbox.levels";
+#ifdef KODI_XODK_APPLICATION
+    value |= selected == "visualization.xbox.projectm";
+#endif
     return true;
   }
 

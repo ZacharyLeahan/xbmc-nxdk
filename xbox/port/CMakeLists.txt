@@ -559,6 +559,7 @@ add_executable(xbmc
   xbmc/platform/xbox/MessagePrinter.cpp
   xbmc/platform/xbox/XBOXUtil.cpp
   xbmc/platform/xbox/filesystem/SnesLibrary.cpp
+  xbmc/platform/xbox/filesystem/XboxSoundtrackDirectory.cpp
   xbmc/platform/xbox/filesystem/XboxGameLibrary.cpp
   xbmc/platform/xbox/filesystem/XboxDirectory.cpp
   xbmc/platform/xbox/filesystem/XboxFile.cpp
@@ -780,6 +781,10 @@ if(KODI_XODK)
     endif()
   endif()
   target_sources(xbmc PRIVATE "${XBOX_FTP_DIR}/ftp_server.cpp" "${XBOX_FTP_DIR}/file_system.cpp" "${XBOX_FTP_DIR}/disk_transfers.cpp")
+  set(PROJECTM_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/projectm")
+  add_subdirectory("${PROJECTM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/projectm")
+  target_link_libraries(xbmc PRIVATE xbox_classic_visualizer)
+  set_property(SOURCE xbmc/music/windows/GUIWindowVisualisation.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${PROJECTM_DIR}")
   set(XBOX_WEB_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/web")
   target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/../movies/MovieArt.cpp" "${XBOX_WEB_DIR}/server.cpp" "${XBOX_WEB_DIR}/rpc.cpp"
                       "${XBOX_WEB_DIR}/Notifications.cpp" "${XBOX_WEB_DIR}/ChorusSettings.cpp" "${XBOX_WEB_DIR}/QRCode.cpp" "${XBOX_WEB_DIR}/qrcodegen/qrcodegen.c")

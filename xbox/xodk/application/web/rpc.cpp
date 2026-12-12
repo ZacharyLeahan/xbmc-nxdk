@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "cores/XboxMusic.h"
 #include "FileItem.h"
 #include "GUIInfoManager.h"
 #include "URL.h"
@@ -312,7 +313,7 @@ Json HomeMediaFiles(const Json& args, bool music)
     if (it == items.end()) throw -32602;
     const auto path = (*it)->GetPath();
     items.Clear();
-    if (!XFILE::CDirectory::GetDirectory(path, items, music ? ".mp3" : ".jpg|.jpeg|.png|.gif|.webp",
+    if (!XFILE::CDirectory::GetDirectory(path, items, music ? ".mp3|.wma" : ".jpg|.jpeg|.png|.gif|.webp",
                                          XFILE::DIR_FLAG_NO_FILE_DIRS)) throw -32603;
   }
   items.Sort(SortByLabel, SortOrderAscending);
@@ -322,7 +323,7 @@ Json HomeMediaFiles(const Json& args, bool music)
   for (const auto& item : items)
   {
     if (item->IsParentFolder()) continue;
-    if (!item->m_bIsFolder && !(music ? StringUtils::EndsWithNoCase(item->GetPath(), ".mp3") : item->IsPicture()))
+    if (!item->m_bIsFolder && !(music ? CXboxMusic::Supports(item->GetPath()) : item->IsPicture()))
       continue;
     if (!play.empty())
     {

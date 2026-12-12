@@ -32,3 +32,20 @@ Two fresh 64 MiB xemu guests ran the same XODK application, 966-entry library, s
 The revised player released 256 KiB of texture storage after EOF in every cycle. It also relinquishes its 256 × 192 × 4-byte CPU frame on worker exit and skips allocating a conversion buffer when probing a file. The two savings use different allocators. The corrected build showed the expected colour and motion for 20/20 selections. The previous build passed 19/20; its first sample of the second tile still showed cover art. Both builds returned to cover art after EOF and displayed the Home navigation panel ten times.
 
 On the 128 MiB physical Xbox, each of 16 cycles opened the 6,780-entry All games wall, alternated six half-second trigger holds and returned Home. All 96 holds and 16 returns completed. Post-scroll wall samples ranged from 28,664 to 35,664 KiB free. Median Home RAM was 36,242 KiB in the first four cycles and 35,760 KiB in the last four. The two-second Home samples varied with artwork and background activity. These retail readings do not isolate an allocation owner. Physical 64 MiB behaviour still needs a stock console.
+
+## Title-limited XBE on a 128 MiB configuration
+
+The XBE header can restrict a title to 64 MiB while the kernel continues to report 128 MiB installed. The Xbox port now uses the title budget for Games window preload, cover size, the retained collection and movie buffering. System Information still reports installed RAM.
+
+Two disposable 128 MiB xemu runs used the same disk snapshot, a 64 MiB title limit and a populated 966-entry collection. Each visit opened All games through the phone dashboard API, confirmed the result count, scrolled and returned to Home. The table shows free KiB. Each arm completed eight visits.
+
+| Point sampled | Previous policy | Title-budget policy |
+| --- | ---: | ---: |
+| Initial Home | 6,492 | 10,016 |
+| Lowest wall sample | 2,112 | 3,084 |
+| Median wall sample | 3,314 | 4,346 |
+| Median Home sample after returning | 4,022 | 4,346 |
+
+The previous policy's final Home reading was higher than the new policy's. Both runs include asynchronous artwork activity. These samples measure working headroom and do not isolate a leak. [Physical kernel memory probe](../xodk-hardware/RESULTS.md)
+
+The revised policy also completed eight visits to the same 966-entry wall at 1280×720 in a title-limited 128 MiB guest. The first Home had 4,752 KiB free, and the lowest post-scroll wall sample was 3,344 KiB.

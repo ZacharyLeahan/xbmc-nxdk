@@ -12,6 +12,7 @@
 #include "URL.h"
 #include "Util.h"
 #include "filesystem/Directory.h"
+#include "platform/xbox/filesystem/XboxSoundtrackDirectory.h"
 #include "media/MediaLockState.h"
 #include "profiles/ProfileManager.h"
 #include "settings/SettingsComponent.h"
@@ -72,13 +73,20 @@ bool CMediaSourceSettings::Load()
   const bool loaded = Load(file);
   // Older dashboards keep albums here even when this profile has no music sources.
   if (m_musicSources.empty() && CServiceBroker::GetSettingsComponent()->GetProfileManager()->IsMasterProfile() &&
-      (loaded || !CFileUtils::Exists(file)) &&
-      XFILE::CDirectory::Exists("F:\\Music\\"))
+      (loaded || !CFileUtils::Exists(file)))
   {
-    CMediaSource music;
-    music.FromNameAndPaths("music", "F:\\Music", {"F:\\Music\\"});
-    music.m_ignore = true;
-    m_musicSources.push_back(music);
+    auto addMusicSource = [this](const std::string& label, const std::string& path) {
+      CMediaSource music;
+      music.FromNameAndPaths("music", label, {path});
+      music.m_ignore = true;
+      m_musicSources.push_back(music);
+    };
+    if (XFILE::CDirectory::Exists("F:\\Music\\"))
+      addMusicSource("F:\\Music", "F:\\Music\\");
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+    if (XFILE::CXboxSoundtrackDirectory::HasAlbums())
+      addMusicSource("Xbox soundtracks", XFILE::CXboxSoundtrackDirectory::Root);
+#endif
   }
   return loaded;
 }
