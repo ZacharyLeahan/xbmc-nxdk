@@ -9,33 +9,15 @@
 #include "MusicInfoTagLoaderFFmpeg.h"
 
 #include "MusicInfoTag.h"
-#if 0
-#include "cores/FFmpeg.h"
-#endif
-#include "filesystem/File.h"
+#include "utils/EmbeddedArt.h"
 #include "utils/StringUtils.h"
+
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+#include "cores/XboxFFmpegIO.h"
+#endif
 
 using namespace MUSIC_INFO;
 using namespace XFILE;
-
-static int vfs_file_read(void *h, uint8_t* buf, int size)
-{
-  CFile* pFile = static_cast<CFile*>(h);
-  return pFile->Read(buf, size);
-}
-
-static int64_t vfs_file_seek(void *h, int64_t pos, int whence)
-{
-#if 0
-  CFile* pFile = static_cast<CFile*>(h);
-  if (whence == AVSEEK_SIZE)
-    return pFile->GetLength();
-  else
-    return pFile->Seek(pos, whence & ~AVSEEK_FORCE);
-#else
-  return -1;
-#endif
-}
 
 CMusicInfoTagLoaderFFmpeg::CMusicInfoTagLoaderFFmpeg(void) = default;
 
@@ -43,37 +25,36 @@ CMusicInfoTagLoaderFFmpeg::~CMusicInfoTagLoaderFFmpeg() = default;
 
 bool CMusicInfoTagLoaderFFmpeg::Load(const std::string& strFileName, CMusicInfoTag& tag, EmbeddedArt *art)
 {
-#if 0
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
   tag.SetLoaded(false);
-
+  const auto* format = av_find_input_format("mp3");
+  if (!format || !StringUtils::EndsWithNoCase(strFileName, ".mp3"))
+    return false;
   CFile file;
   if (!file.Open(strFileName))
     return false;
 
-  int bufferSize = 4096;
-  int blockSize = file.GetChunkSize();
-  if (blockSize > 1)
-    bufferSize = blockSize;
-  uint8_t* buffer = (uint8_t*)av_malloc(bufferSize);
-  AVIOContext* ioctx = avio_alloc_context(buffer, bufferSize, 0,
-                                          &file, vfs_file_read, NULL,
-                                          vfs_file_seek);
-
-  AVFormatContext* fctx = avformat_alloc_context();
-  fctx->pb = ioctx;
-
-  if (file.IoControl(IOCTRL_SEEK_POSSIBLE, NULL) != 1)
-    ioctx->seekable = 0;
-
-  const AVInputFormat* iformat = nullptr;
-  av_probe_input_buffer(ioctx, &iformat, strFileName.c_str(), NULL, 0, 0);
-
-  if (avformat_open_input(&fctx, strFileName.c_str(), iformat, NULL) < 0)
+  constexpr int bufferSize = 4096;
+  auto* buffer = static_cast<uint8_t*>(av_malloc(bufferSize));
+  if (!buffer)
+    return false;
+  auto* ioctx = avio_alloc_context(buffer, bufferSize, 0, &file, XboxFFmpeg::Read, nullptr,
+                                   XboxFFmpeg::Seek);
+  if (!ioctx)
   {
-    if (fctx)
-      avformat_close_input(&fctx);
-    av_free(ioctx->buffer);
-    av_free(ioctx);
+    av_free(buffer);
+    return false;
+  }
+  auto* fctx = avformat_alloc_context();
+  if (fctx)
+  {
+    fctx->pb = ioctx;
+    fctx->flags |= AVFMT_FLAG_CUSTOM_IO;
+  }
+  if (!fctx || avformat_open_input(&fctx, nullptr, format, nullptr) < 0)
+  {
+    av_freep(&ioctx->buffer);
+    avio_context_free(&ioctx);
     return false;
   }
 
@@ -159,19 +140,29 @@ bool CMusicInfoTagLoaderFFmpeg::Load(const std::string& strFileName, CMusicInfoT
   while ((avtag = av_dict_get(fctx->metadata, "", avtag, AV_DICT_IGNORE_SUFFIX)))
     ParseTag(avtag);
 
-  const AVStream* st = fctx->streams[0];
-  if (st)
-    while ((avtag = av_dict_get(st->metadata, "", avtag, AV_DICT_IGNORE_SUFFIX)))
-      ParseTag(avtag);
-
-  if (!tag.GetTitle().empty())
-    tag.SetLoaded(true);
-
+  for (unsigned int i = 0; i < fctx->nb_streams; ++i)
+  {
+    const auto* st = fctx->streams[i];
+    if (st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && st->duration > 0)
+      tag.SetDuration(static_cast<int>(st->duration * av_q2d(st->time_base)));
+    if (!(st->disposition & AV_DISPOSITION_ATTACHED_PIC))
+      continue;
+    const auto codec = st->codecpar->codec_id;
+    const char* mime = codec == AV_CODEC_ID_MJPEG ? "image/jpeg" :
+                       codec == AV_CODEC_ID_PNG ? "image/png" : nullptr;
+    if (mime && st->attached_pic.size > 0 && tag.GetCoverArtInfo().m_size == 0)
+    {
+      tag.SetCoverArtInfo(st->attached_pic.size, mime);
+      if (art)
+        art->Set(st->attached_pic.data, st->attached_pic.size, mime);
+    }
+  }
+  tag.SetURL(strFileName);
+  tag.SetLoaded(!tag.GetTitle().empty() || !tag.GetAlbum().empty() || !tag.GetArtist().empty());
   avformat_close_input(&fctx);
-  av_free(ioctx->buffer);
-  av_free(ioctx);
-
-  return true;
+  av_freep(&ioctx->buffer);
+  avio_context_free(&ioctx);
+  return tag.Loaded();
 #else
   return false;
 #endif

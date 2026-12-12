@@ -5,7 +5,6 @@ add_library(sqlite sqlite3.c sqlite_win32.c lockfile.cpp)
 
 add_definitions(
   -DSQLITE_THREADSAFE=1
-  -DSQLITE_OMIT_DATETIME_FUNCS=1
   -DSQLITE_OMIT_AUTHORIZATION=1
   -DSQLITE_OMIT_AUTOVACUUM=1
   -DSQLITE_OMIT_MEMORYDB=1
@@ -22,5 +21,9 @@ add_definitions(
   -DSQLITE_OMIT_SEH=1
   -DSQLITE_OS_OTHER=1
 )
+
+if(NOT KODI_XODK)
+  target_compile_definitions(sqlite PRIVATE SQLITE_OMIT_DATETIME_FUNCS=1)
+endif()
 
 target_include_directories(sqlite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

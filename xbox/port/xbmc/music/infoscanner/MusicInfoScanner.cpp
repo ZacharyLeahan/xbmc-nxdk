@@ -1261,6 +1261,10 @@ int CMusicInfoScanner::GetPathHash(const CFileItemList &items, std::string &hash
   // Create a hash based on the filenames, filesize and filedate.  Also count the number of files
   if (0 == items.Size()) return 0;
   CDigest digest{CDigest::Type::MD5};
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+  // Rescan directories previously visited with the disabled tag reader.
+  digest.Update("xbox-music-tags-v1");
+#endif
   int count = 0;
   for (int i = 0; i < items.Size(); ++i)
   {

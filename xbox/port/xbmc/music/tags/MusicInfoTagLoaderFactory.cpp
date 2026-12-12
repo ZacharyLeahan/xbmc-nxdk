@@ -59,6 +59,11 @@ IMusicInfoTagLoader* CMusicInfoTagLoaderFactory::CreateLoader(const CFileItem& i
   }
 #endif
 
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+  if (strExtension == "mp3")
+    return new CMusicInfoTagLoaderFFmpeg();
+#endif
+
   if (strExtension == "aac" || strExtension == "ape" || strExtension == "mac" ||
       strExtension == "mp3" || strExtension == "wma" || strExtension == "flac" ||
       strExtension == "m4a" || strExtension == "mp4" || strExtension == "m4b" ||

@@ -2764,6 +2764,8 @@ xbmc/music/MusicInfoLoader.cpp
 xbmc/music/MusicInfoLoader.h
 xbmc/music/MusicLibraryQueue.cpp
 xbmc/music/MusicLibraryQueue.h
+xbmc/music/MusicEmbeddedImageFileLoader.cpp
+xbmc/music/MusicEmbeddedImageFileLoader.h
 xbmc/music/MusicThumbLoader.cpp
 xbmc/music/MusicThumbLoader.h
 xbmc/music/MusicUtils.cpp

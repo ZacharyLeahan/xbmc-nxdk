@@ -145,7 +145,7 @@ async function page(offset, version) {
   for (const row of rows) {
     if (pictures || music) {
       const section=active;
-      const tile=card(row.label,row.art,section,row.folder?"Folder":"",async()=>{
+      const tile=card(row.label,row.art,section,row.detail || (row.folder?"Folder":""),async()=>{
         if (row.folder) location.hash="home/"+section+"/"+[...folders,row.id].join("/");
         else if (music) {
           status("Opening "+row.label+" on the Xbox\u2026");
@@ -163,7 +163,7 @@ async function page(offset, version) {
     byId("grid").append(movies ? card(row.label,row.thumbnail,"movies","",null,"/chorus.html#movie/"+row.movieid) :
       card(row.label,row.art,"games",row.badge,event=>play(row,event.currentTarget)));
   }
-  status(total ? "" : music ? (folders.length?"This folder has no MP3 tracks.":"Add a music source in Listen on your Xbox.") : pictures ? (folders.length?"This folder has no pictures.":"No picture sources are configured on this Xbox.") : movies ? "Your movie library is empty." : collection==="recent" ?
+  status(total ? "" : music ? (folders.length?"No playable tracks in this folder.":"Add a music source in Listen on your Xbox.") : pictures ? (folders.length?"This folder has no pictures.":"No picture sources are configured on this Xbox.") : movies ? "Your movie library is empty." : collection==="recent" ?
     "Games you play on this Xbox will appear here." : collection==="get" ?
     "No catalog games are available for this Xbox library." : collection==="search" ? "No matching games on this Xbox." : "Your game library is empty.");
   byId("actions").replaceChildren();

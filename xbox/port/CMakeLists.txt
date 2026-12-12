@@ -494,6 +494,7 @@ add_executable(xbmc
   xbmc/music/MusicDbUrl.cpp
   xbmc/music/MusicInfoLoader.cpp
   xbmc/music/MusicLibraryQueue.cpp
+  xbmc/music/MusicEmbeddedImageFileLoader.cpp
   xbmc/music/MusicThumbLoader.cpp
   xbmc/music/MusicUtils.cpp
   xbmc/music/Song.cpp

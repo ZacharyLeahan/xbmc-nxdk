@@ -50,6 +50,9 @@
 #include "runtime/kernel/kernel.h"
 #include "utils/JSONVariantWriter.h"
 #include "utils/Variant.h"
+#include "music/MusicDatabase.h"
+#include "music/tags/MusicInfoTag.h"
+#include <charconv>
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoTag.h"
 
@@ -293,6 +296,60 @@ Json HomeFavourites(const Json& args)
   return rows;
 }
 
+Json HomeAlbums(CMusicDatabase& db, const std::vector<std::string>& folders, int offset,
+                const std::string& play)
+{
+  CFileItemList items;
+  SortDescription sort;
+  sort.sortOrder = SortOrderAscending;
+  Json rows = Json::array();
+  if (folders.size() == 1)
+  {
+    if (!play.empty()) throw -32602;
+    sort.sortBy = SortByAlbum;
+    sort.limitStart = offset;
+    sort.limitEnd = offset + 24;
+    if (!db.GetAlbumsNav("musicdb://albums/", items, -1, -1, {}, sort)) throw -32603;
+    for (const auto& item : items)
+    {
+      const auto& tag = *item->GetMusicInfoTag();
+      const int id = tag.GetDatabaseId();
+      rows.push_back({{"id",std::to_string(id)}, {"folder",true}, {"label",item->GetLabel()},
+                      {"detail",tag.GetAlbumArtistString()}, {"art",ArtToken(db.GetArtForItem(id,"album","thumb"))}});
+    }
+    return {{"items",rows},{"total",items.GetProperty("total").asInteger()}};
+  }
+
+  if (folders.size() != 2) throw -32602;
+  int id = 0;
+  const auto& key = folders.back();
+  const auto end = key.data() + key.size();
+  const auto parsed = std::from_chars(key.data(), end, id);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || id <= 0) throw -32602;
+  sort.sortBy = SortByTrackNumber;
+  if (!db.GetSongsNav("musicdb://songs/", items, -1, -1, id, sort)) throw -32603;
+  const auto art = ArtToken(db.GetArtForItem(id, "album", "thumb"));
+  auto queue = std::make_unique<CFileItemList>();
+  int start = -1;
+  for (const auto& item : items)
+  {
+    const auto& tag = *item->GetMusicInfoTag();
+    if (!CXboxMusic::Supports(tag.GetURL())) continue;
+    const auto song = std::to_string(tag.GetDatabaseId());
+    const int index = queue->Size();
+    item->SetPath(tag.GetURL());
+    queue->Add(item);
+    if (song == play) start = index;
+    if (index >= offset && rows.size() < 24)
+      rows.push_back({{"id",song}, {"folder",false}, {"label",tag.GetTitle()},
+                      {"detail",tag.GetArtistString()}, {"art",art}});
+  }
+  if (play.empty()) return {{"items",rows},{"total",queue->Size()}};
+  if (start < 0) throw -32602;
+  CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_PLAY, start, 1, queue.release());
+  return "OK";
+}
+
 Json HomeMediaFiles(const Json& args, bool music)
 {
   const auto folders = args.value("folders", std::vector<std::string>{});
@@ -303,6 +360,29 @@ Json HomeMediaFiles(const Json& args, bool music)
   if (sources)
     for (const auto& source : *sources)
       if (source.m_iHasLock != LOCK_STATE_LOCKED) items.Add(std::make_shared<CFileItem>(source));
+  const bool albums = !folders.empty() && folders.front() == "albums";
+  if (music && (albums || folders.empty()))
+  {
+    // A library album may span sources. Use the existing unlocked folder view
+    // when a profile has locked music sources.
+    const bool unlocked = sources && !sources->empty() &&
+        std::none_of(sources->begin(), sources->end(), [](const auto& source) {
+          return source.m_iHasLock == LOCK_STATE_LOCKED;
+        });
+    CMusicDatabase db;
+    if (unlocked && db.Open() && db.GetSongsCount() > 0)
+    {
+      if (albums)
+      {
+        if (offset > INT_MAX - 24) throw -32602;
+        return HomeAlbums(db, folders, offset, args.value("play", std::string{}));
+      }
+      auto entry = std::make_shared<CFileItem>("musicdb://albums/", true);
+      entry->SetLabel("Albums");
+      items.Add(entry);
+    }
+    else if (albums) throw -32602;
+  }
   for (const auto& folder : folders)
   {
     // Each component must identify a folder in the previous listing.
@@ -335,7 +415,7 @@ Json HomeMediaFiles(const Json& args, bool music)
       continue;
     }
     if (count++ < offset || rows.size() >= 24) continue;
-    rows.push_back({{"id",std::to_string(Crc32::Compute(item->GetPath()))},{"label",item->GetLabel()},
+    rows.push_back({{"id",item->GetPath() == "musicdb://albums/" ? "albums" : std::to_string(Crc32::Compute(item->GetPath()))},{"label",item->GetLabel()},
                     {"folder",item->m_bIsFolder},{"art",(music || item->m_bIsFolder) ? "" : ArtToken(item->GetPath())}});
   }
   if (!play.empty()) throw -32602;
@@ -760,7 +840,11 @@ std::string Artwork(const std::string& token)
     }
     if (art.rfind("image://", 0) != 0) return art;
     bool recache = false;
-    return CServiceBroker::GetTextureCache()->CheckCachedImage(art, recache);
+    auto cache = CServiceBroker::GetTextureCache();
+    auto cached = cache->CheckCachedImage(art, recache);
+    if (cached.empty() && art.rfind("image://music@", 0) == 0)
+      return cache->CacheImage(art);
+    return cached;
   }
   auto split = token.find('-');
   if (split == 0 || split > 9 ||
