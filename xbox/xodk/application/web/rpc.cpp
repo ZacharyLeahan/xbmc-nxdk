@@ -11,6 +11,7 @@
 #include "addons/Skin.h"
 #include "guilib/guiinfo/GUIInfoLabel.h"
 #include "platform/xbox/filesystem/SnesLibrary.h"
+#include "platform/xbox/filesystem/GameWallIndex.h"
 #include "utils/XBMCTinyXML.h"
 #include "utils/Crc32.h"
 #include "utils/StringUtils.h"
@@ -435,12 +436,29 @@ Json HomeGames(const Json& args, bool launch)
   if (collection == "recent") path = "consoles://library/recent/";
   else if (collection == "all" || collection == "get") path = "consoles://platforms/" + collection + "/";
   else throw -32602;
-  CFileItemList games;
-  if (!XFILE::CConsoleDirectory().GetDirectory(CURL(path), games)) throw -32603;
-  if (collection != "recent" && !launch) games.Sort(SortByLabel, SortOrderAscending);
-  const auto offset = args.value("offset", 0);
+  const int offset = args.value("offset", 0);
   if (offset < 0) throw -32602;
   const auto wanted = launch ? args.at("id").get<std::string>() : "";
+  int pageTotal = -1;
+  CFileItemList games;
+  if (collection == "all" && UsePagedGameWall())
+  {
+    auto db = XFILE::CConsoleDirectory().OpenWallIndex();
+    if (launch)
+    {
+      if (auto game = db->ByPath(wanted)) games.Add(game);
+    }
+    else
+    {
+      pageTotal = db->Count({}, false);
+      ReadWallPage(*db, games, {}, false, offset, 24, {});
+    }
+  }
+  else
+  {
+    if (!XFILE::CConsoleDirectory().GetDirectory(CURL(path), games)) throw -32603;
+    if (collection != "recent" && !launch) games.Sort(SortByLabel, SortOrderAscending);
+  }
   Json rows = Json::array();
   int count = 0;
   for (const auto& item : games)
@@ -455,11 +473,11 @@ Json HomeGames(const Json& args, bool launch)
       manager.SendThreadMessage(msg, WINDOW_PROGRAMS);
       return "OK";
     }
-    if (count++ < offset || rows.size() >= 24 || launch) continue;
+    if (count++ < (pageTotal < 0 ? offset : 0) || rows.size() >= 24 || launch) continue;
     rows.push_back(HomeGameRow(*item));
   }
   if (launch) throw -32602;
-  Json result = {{"items", std::move(rows)}, {"total", count}};
+  Json result = {{"items", std::move(rows)}, {"total", pageTotal < 0 ? count : pageTotal}};
   if (collection == "recent" && args.value("includeAllPreview", false))
   {
     CFileItemList preview;

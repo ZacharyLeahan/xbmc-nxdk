@@ -9,6 +9,7 @@
 #pragma once
 
 #include "filesystem/IDirectory.h"
+#include "FileItem.h"
 
 namespace XFILE
 {
@@ -16,8 +17,9 @@ namespace XFILE
   {
   public:
     bool GetDirectory(const CURL& url, CFileItemList& items) override;
+    bool ReadGames(const CURL& url, CFileItemList& items, const CFileItemList::ItemVisitor& visit);
     static std::vector<std::string> GameRoots();
-    static std::string CacheContext();
+    static std::string CacheContext(bool persistent = false);
     static void InvalidateCache();
   };
 

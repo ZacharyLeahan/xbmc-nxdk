@@ -10,6 +10,7 @@
 
 #include "ServiceBroker.h"
 #include "Texture.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #include "URL.h"
 #include "commons/ilog.h"
 #include "filesystem/Directory.h"
@@ -564,7 +565,17 @@ const CTextureArray& CGUITextureManager::Load(const std::string& strTextureName,
     bool isThumbnail = URIUtils::GetExtension(strPath).Equals(".tbn");
     pTexture = CTexture::LoadFromFile(strPath, isThumbnail ? CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->GetThumbSize() : 0, isThumbnail ? CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->GetThumbSize() : 0);
 #else
-    pTexture = CTexture::LoadFromFile(strPath);
+    // Estuary shares these static images across Home, the side menu and the wall.
+    // Some menu panels alone occupy two MiB at their original dimensions.
+    unsigned int bound = 0;
+    if (!CURL::IsFullPath(strTextureName) || StringUtils::StartsWith(strTextureName, "special://skin/"))
+    {
+      KODI::MEMORY::MemoryStatus memory{};
+      KODI::MEMORY::GetMemoryStatus(&memory);
+      if (memory.totalPhys && KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024)
+        bound = 96;
+    }
+    pTexture = CTexture::LoadFromFile(strPath, bound, bound);
 #endif
     if (!pTexture)
       return emptyTexture;
@@ -622,6 +633,12 @@ void CGUITextureManager::ReleaseTexture(const std::string& strTextureName, bool 
 void CGUITextureManager::FreeUnusedTextures(unsigned int timeDelay)
 {
   std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
+  if (!m_unusedTextures.empty() && timeDelay)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    if (memory.availPhys < 6 * 1024 * 1024) timeDelay = 0;
+  }
   for (auto i = m_unusedTextures.begin(); i != m_unusedTextures.end();)
   {
     auto now = std::chrono::steady_clock::now();

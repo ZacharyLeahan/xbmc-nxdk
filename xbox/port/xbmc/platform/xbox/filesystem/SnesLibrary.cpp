@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SnesLibrary.h"
+#include "GameWallIndex.h"
 
 #include "guilib/WindowIDs.h"
 #include <atomic>
@@ -8,6 +9,9 @@
 #include "TextureDatabase.h"
 #include "GUILargeTextureManager.h"
 #include "ServiceBroker.h"
+#include "LangInfo.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
 #include "guilib/GUIComponent.h"
 #include "XboxDirectory.h"
 #include "XboxGameLibrary.h"
@@ -176,7 +180,10 @@ std::map<std::string, Cartridge> CartridgeNames(const std::string& ini)
   return names;
 }
 
-using GameMap = std::map<std::string, CFileItemPtr>;
+struct GameMap : std::map<std::string, CFileItemPtr>
+{
+  GameWallIndex* index{};
+};
 using History = std::map<std::string, std::string>;
 
 struct PortOrigin
@@ -232,7 +239,7 @@ Files ReadPathIndex(const std::string& name)
   return result;
 }
 
-void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item,
+void MergeVersion(GameMap& games, const std::string& key, const CFileItemPtr& item,
                 const std::string& platform, const std::string& method, const History& history)
 {
   if (!item->HasArt("boxfront") && !item->HasArt("poster"))
@@ -306,6 +313,36 @@ void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item
     tile->SetProperty("game.lastplayed", played);
 }
 
+void ApplyWallArt(const CFileItemPtr& game, const Files& repaired)
+{
+  const auto cover = repaired.find(StringUtils::ToLower(game->GetPath()));
+  if (cover != repaired.end() && XFILE::CFile::Exists(cover->second))
+  {
+    for (const char* type : {"boxfront", "poster", "thumb", "icon"})
+      game->SetArt(type, cover->second);
+    game->SetArt("wall", CTextureUtils::GetWrappedImageURL(cover->second, "gamewall"));
+  }
+  const auto icon = game->GetArt("icon");
+  if (!game->HasArt("wall") && URIUtils::IsDOSPath(icon) &&
+      URIUtils::HasExtension(icon, ".png|.jpg|.jpeg"))
+    game->SetArt("wall", CTextureUtils::GetWrappedImageURL(icon, "gamewall"));
+}
+
+void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item,
+                const std::string& platform, const std::string& method, const History& history)
+{
+  if (!games.index)
+  {
+    MergeVersion(games, key, item, platform, method, history);
+    return;
+  }
+  GameMap one;
+  if (auto existing = games.index->Find(key))
+    one.emplace(key, existing);
+  MergeVersion(one, key, item, platform, method, history);
+  games.index->Store(key, *one.begin()->second);
+}
+
 constexpr char NesPlatform[] = "Nintendo (NES)";
 
 std::string NesTitle(const std::string& path, const std::string& filename)
@@ -337,7 +374,7 @@ std::string NesTitle(const std::string& path, const std::string& filename)
   return title;
 }
 
-void ReadNesGames(CFileItemList& items)
+void ReadNesGames(CFileItemList& items, const CFileItemList::ItemVisitor& visit = {})
 {
   items.SetPath("consoles://library/nes/");
   const auto covers = CSpecialProtocol::TranslatePath("special://profile/nes-covers/");
@@ -358,7 +395,8 @@ void ReadNesGames(CFileItemList& items)
       break;
     }
   };
-  if (items.Load(NesIndexCache))
+  if (visit && items.VisitCache(NesIndexCache, [&](const auto& item) { applyCover(*item); visit(item); })) return;
+  if (!visit && items.Load(NesIndexCache))
   {
     for (const auto& item : items) applyCover(*item);
     return;
@@ -390,55 +428,101 @@ void ReadNesGames(CFileItemList& items)
           item->SetProperty("snes.emulator", emulator);
           item->SetArt("icon", "DefaultProgram.png");
           applyCover(*item);
-          items.Add(item);
+          if (visit) visit(item); else items.Add(item);
         }
       }
     } while (FindNextFileA(search, &directory));
     FindClose(search);
   }
-  items.Save(NesIndexCache);
+  if (!visit) items.Save(NesIndexCache);
+}
+bool ReadSnesGames(CFileItemList& items, const CFileItemList::ItemVisitor& visit)
+{
+  items.SetPath("consoles://library/snes/");
+  items.SetCacheToDisc(CFileItemList::CACHE_NEVER);
+  if (visit && items.VisitCache(SnesIndexCache, visit)) return true;
+  if (!visit && items.Load(SnesIndexCache))
+    return true;
+  items.SetLabel("Super Nintendo");
+  items.SetContent("games");
+  for (const char drive : {'E','F','G'})
+  {
+    const auto base = std::string(1, drive) + ":\\Emulators\\Snes\\";
+    const auto exe = base + "default.xbe";
+    if (!XFILE::CFile::Exists(exe))
+      continue;
+    auto covers = Assets(base + "artwork\\boxart", ".png|.jpg|.jpeg");
+    auto notes = Assets(base + "synopsis", ".txt");
+    for (const auto& entry : DirectoryFiles(base + "snesroms", ".sfc|.smc|.zip|.fig|.swc"))
+    {
+      const auto name = Stem(entry.second);
+      auto key = Key(name);
+      // Some artwork sets explicitly number the first installment, e.g. ActRaiser I.
+      if (!covers.count(key) && !notes.count(key) && covers.count(key + "1") && notes.count(key + "1"))
+        key += "1";
+      auto item = std::make_shared<CFileItem>(base + "snesroms\\" + entry.second, false);
+      item->SetLabel(name);
+      item->SetLabelPreformatted(true);
+      item->SetProperty("snes.emulator", exe);
+      item->SetArt("icon", "DefaultProgram.png");
+      if (!covers[key].empty())
+        for (const auto* art : {"icon", "thumb", "boxfront"})
+          item->SetArt(art, covers[key]);
+      if (!notes[key].empty())
+      {
+        item->SetProperty("snes.synopsis", notes[key]);
+        LoadFields(*item, notes[key]);
+      }
+      if (visit) visit(item); else items.Add(item);
+    }
+  }
+  if (!visit) CLog::Log(LOGDEBUG, "Super Nintendo indexed {} ROMs", items.Size());
+  if (!visit) items.Save(SnesIndexCache);
+  return true;
 }
 void AddCartridges(GameMap& games, const History& history, bool recent)
 {
   CFileItemList cartridges("consoles://library/n64/");
-  if (!cartridges.Load(N64IndexCache))
-  {
-  for (char drive : {'E','F','G'})
-  {
-    const auto base = std::string(1, drive) + ":\\Emulators\\Surreal64CE B6.0\\";
-    if (!XFILE::CFile::Exists(base + "default.xbe")) continue;
-    const auto names = CartridgeNames(base + "Surreal.ini");
-    const auto covers = DirectoryFiles(base + "Media\\Cbagys3DArt", ".png");
-    for (const auto& entry : DirectoryFiles(base + "Roms", ".zip|.n64|.z64|.v64"))
-    {
-      const auto path = base + "Roms\\" + entry.second;
-      auto name = Stem(entry.second);
-      const auto it = names.find(StringUtils::ToLower(std::as_const(name)));
-      const std::string crc = it == names.end() ? "" : it->second.crc;
-
-      if (it != names.end() && !it->second.title.empty()) name = it->second.title;
-      auto item = std::make_shared<CFileItem>(path, false);
-      item->SetLabel(name);
-      item->SetLabelPreformatted(true);
-      item->SetProperty("snes.emulator", base + "default.xbe");
-      item->SetProperty("n64.crc", crc);
-      if (!crc.empty()) item->SetProperty("snes.synopsis", base + "Media\\Synopsis\\" + crc + ".txt");
-      const auto cover = covers.find(StringUtils::ToLower(crc) + ".png");
-      if (!crc.empty()) item->SetProperty("game.preview", base + "Media\\Movies\\" + crc + ".xmv");
-      if (cover != covers.end())
-        for (const char* art : {"thumb","icon","boxfront","poster"})
-          item->SetArt(art, base + "Media\\Cbagys3DArt\\" + cover->second);
-      cartridges.Add(item);
-    }
-  }
-  cartridges.Save(N64IndexCache);
-  }
-  for (const auto& item : cartridges)
-  {
+  auto accept = [&](const CFileItemPtr& item) {
     if (recent && item->GetProperty("n64.crc").asString() != "DDF460CC" &&
-        !history.count(StringUtils::ToLower(item->GetPath()))) continue;
+        !history.count(StringUtils::ToLower(item->GetPath()))) return;
     AddVersion(games, TitleKey("Nintendo 64", item->GetLabel()), item, "Nintendo 64", "Emulated", history);
+  };
+  const bool stream = recent || games.index;
+  if (stream && cartridges.VisitCache(N64IndexCache, accept)) return;
+  if (stream || !cartridges.Load(N64IndexCache))
+  {
+    for (char drive : {'E','F','G'})
+    {
+      const auto base = std::string(1, drive) + ":\\Emulators\\Surreal64CE B6.0\\";
+      if (!XFILE::CFile::Exists(base + "default.xbe")) continue;
+      const auto names = CartridgeNames(base + "Surreal.ini");
+      const auto covers = DirectoryFiles(base + "Media\\Cbagys3DArt", ".png");
+      for (const auto& entry : DirectoryFiles(base + "Roms", ".zip|.n64|.z64|.v64"))
+      {
+        const auto path = base + "Roms\\" + entry.second;
+        auto name = Stem(entry.second);
+        const auto it = names.find(StringUtils::ToLower(std::as_const(name)));
+        const std::string crc = it == names.end() ? "" : it->second.crc;
+
+        if (it != names.end() && !it->second.title.empty()) name = it->second.title;
+        auto item = std::make_shared<CFileItem>(path, false);
+        item->SetLabel(name);
+        item->SetLabelPreformatted(true);
+        item->SetProperty("snes.emulator", base + "default.xbe");
+        item->SetProperty("n64.crc", crc);
+        if (!crc.empty()) item->SetProperty("snes.synopsis", base + "Media\\Synopsis\\" + crc + ".txt");
+        const auto cover = covers.find(StringUtils::ToLower(crc) + ".png");
+        if (!crc.empty()) item->SetProperty("game.preview", base + "Media\\Movies\\" + crc + ".xmv");
+        if (cover != covers.end())
+          for (const char* art : {"thumb","icon","boxfront","poster"})
+            item->SetArt(art, base + "Media\\Cbagys3DArt\\" + cover->second);
+        if (stream) accept(item); else cartridges.Add(item);
+      }
+    }
+    if (!stream) cartridges.Save(N64IndexCache);
   }
+  for (const auto& item : cartridges) accept(item);
 }
 
 // Import the compact catalog in a sequential read. Enumerating thousands of
@@ -548,6 +632,14 @@ void ClearGameCollectionSnapshot()
 
 bool ReadPreparedGamePage(CFileItemList& items, int& total)
 {
+  if (UsePagedGameWall())
+  {
+    auto index = XFILE::CConsoleDirectory().OpenWallIndex(false);
+    if (!index) return false;
+    total = index->Count({}, false);
+    ReadWallPage(*index, items, {}, false, 0, 24, {});
+    return true;
+  }
   const auto context = CollectionContext();
   std::lock_guard<std::mutex> lock(wallMutex);
   if (firstGamePage.empty() || firstPageContext != context ||
@@ -655,13 +747,77 @@ std::string GameReturnFolder()
   return "consoles://library/";
 }
 
-bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& items)
+void ReadWallPage(GameWallIndex& db, CFileItemList& items, const std::string& platform,
+                  bool descending, int offset, int limit, const WallFilters& filters)
 {
-  return ReadDirectory(url, items, {});
+  const auto repaired = ReadGameCoverChoices();
+  db.Visit(platform, false, descending, offset, limit, [&](const auto& game) {
+    ApplyWallArt(game, repaired);
+    items.Add(game);
+    return true;
+  }, filters);
 }
 
-bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted)
+bool UsePagedGameWall()
 {
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  return KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024;
+}
+
+std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(bool buildIfMissing)
+{
+  static std::mutex buildMutex;
+  std::lock_guard lock(buildMutex);
+  auto generation = CXboxGamesDirectory::CacheContext(true);
+  for (const char* path : {"special://profile/emulators.tsv", "special://profile/cartridge-art.tsv",
+                           "special://profile/game-previews.tsv", "special://profile/game-ports.xml",
+                           "special://database/XboxGameMetadata.db", "special://database/MyPrograms1.db",
+                           "special://profile/native-releases.json", "E:\\Homebrew", "F:\\Homebrew", "G:\\Homebrew"})
+  {
+    struct __stat64 st{};
+    if (XFILE::CFile::Stat(path, &st) == 0)
+      generation += StringUtils::Format("|{}:{}:{}", path, st.st_size, st.st_mtime);
+  }
+  const bool ignoreArticles = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+      CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING);
+  generation += ignoreArticles ? "|articles:" + g_langInfo.GetEnglishLanguageName() : "|titles";
+#ifdef KODI_XODK_APPLICATION
+  generation += KODI::Xbox::NativePorts::LibraryContext();
+#endif
+  auto db = std::make_unique<GameWallIndex>(ignoreArticles);
+  if (!db->Current(generation))
+  {
+    if (!buildIfMissing) return {};
+    CLog::Log(LOGNOTICE, "Building the paged Games index");
+    db->Begin();
+    CFileItemList unused;
+    if (!ReadDirectory(CURL("consoles://library/"), unused, {}, db.get()))
+      throw std::runtime_error("Cannot index the Games library");
+    db->Finish(generation);
+    CLog::Log(LOGNOTICE, "Paged Games index ready");
+  }
+  return db;
+}
+
+bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& items)
+{
+  try { return ReadDirectory(url, items, {}); }
+  catch (const std::exception& e)
+  {
+    CLog::Log(LOGERROR, "Games directory {}: {}", url.GetRedacted(), e.what());
+    return false;
+  }
+}
+
+bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted, GameWallIndex* index)
+{
+  if (!index && wanted.empty() && url.Get() == "consoles://library/" && UsePagedGameWall())
+  {
+    if (!ReadDirectory(CURL("consoles://platforms/all/"), items, {})) return false;
+    items.SetPath(url.Get());
+    return true;
+  }
   if (url.GetHostName() == "platforms")
   {
     items.SetPath(url.Get());
@@ -685,7 +841,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     }
     bool reuse = false;
     std::string context;
-    if (!picker)
+    if (!picker && !UsePagedGameWall())
     {
       collectionOnHome = false;
       context = CollectionContext();
@@ -701,7 +857,29 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         collectionPath.clear();
       }
     }
-    if (!reuse && (!picker || platforms.empty()))
+    if (UsePagedGameWall())
+    {
+      auto db = OpenWallIndex();
+      if (picker)
+      {
+        auto names = db->Platforms();
+        platforms.insert(names.begin(), names.end());
+      }
+      else
+      {
+        const auto repaired = ReadGameCoverChoices();
+        items.SetProperty("wall.paged", !discovery);
+        items.SetProperty("wall.platform", platform);
+        items.SetProperty("wall.total", db->Count(platform, discovery));
+        db->Visit(platform, discovery, false, 0, discovery ? -1 : GameWallPageSize, [&](const auto& game) {
+          ApplyWallArt(game, repaired);
+          if (discovery) game->SetProperty("native.discovery", true);
+          items.Add(game);
+          return true;
+        });
+      }
+    }
+    else if (!reuse && (!picker || platforms.empty()))
     {
       CFileItemList library;
       if (!ReadDirectory(CURL("consoles://library/"), library, platform)) return false;
@@ -787,14 +965,28 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     items.SetContent("games");
     KODI::MEMORY::MemoryStatus memory{};
     KODI::MEMORY::GetMemoryStatus(&memory);
+    if (recent && UsePagedGameWall())
+    {
+      if (auto db = OpenWallIndex(false))
+      {
+        const auto repaired = ReadGameCoverChoices();
+        db->VisitHistory({}, true, false, 0, 25, [&](const auto& item, const auto& history) {
+          item->SetProperty("game.lastplayed", history.lastPlayed);
+          ApplyWallArt(item, repaired);
+          if (item->HasArt("wall")) item->SetArt("icon", item->GetArt("wall"));
+          items.Add(item);
+        });
+        return true;
+      }
+    }
     bool prepareWall = false;
-    if (recent && memory.availPhys > 32 * 1024 * 1024)
+    if (recent && !UsePagedGameWall() && memory.availPhys > 32 * 1024 * 1024)
     {
       std::lock_guard<std::mutex> lock(wallMutex);
       prepareWall = activeLibraryItem.expired() && preparedWall.empty();
     }
     const bool previewOnly = recent && !prepareWall;
-    if (!recent)
+    if (!recent && !index)
     {
       std::vector<CFileItemPtr> prepared;
       std::string context;
@@ -820,6 +1012,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     }
     const auto history = ReadGameLaunchTimes();
     GameMap games;
+    games.index = index;
     if (wanted.empty() || wanted == "Nintendo 64")
       AddCartridges(games, history, previewOnly);
     if ((wanted.empty() || wanted == NesPlatform) && (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& launch) {
@@ -827,26 +1020,29 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     })))
     {
       CFileItemList nes;
-      ReadNesGames(nes);
-      for (const auto& item : nes)
-        AddVersion(games, TitleKey(NesPlatform, item->GetLabel()), item, NesPlatform, "Emulated", history);
+      auto add = [&](const auto& item) {
+        if (!previewOnly || history.count(StringUtils::ToLower(item->GetPath())))
+          AddVersion(games, TitleKey(NesPlatform, item->GetLabel()), item, NesPlatform, "Emulated", history);
+      };
+      if (index || previewOnly) ReadNesGames(nes, add);
+      else { ReadNesGames(nes); for (const auto& item : nes) add(item); }
     }
     if ((wanted.empty() || wanted == "Super Nintendo") && (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& entry) {
       return entry.first.find("\\snesroms\\") != std::string::npos;
     })))
     {
       CFileItemList snes;
-      GetDirectory(CURL("consoles://library/snes/"), snes);
-      for (const auto& item : snes)
-      {
-        if (previewOnly && !history.count(StringUtils::ToLower(item->GetPath()))) continue;
+      auto add = [&](const auto& item) {
+        if (previewOnly && !history.count(StringUtils::ToLower(item->GetPath()))) return;
         if (item->HasArt("boxfront")) item->SetArt("poster", item->GetArt("boxfront"));
         AddVersion(games, "snes/" + Key(item->GetLabel()), item, "Super Nintendo", "Emulated", history);
-      }
+      };
+      if (index || previewOnly) ReadSnesGames(snes, add);
+      else { ReadSnesGames(snes, {}); for (const auto& item : snes) add(item); }
     }
     AddIndexedEmulators(games, history, previewOnly, wanted);
     CFileItemList native;
-    CXboxGamesDirectory().GetDirectory(CURL(previewOnly ? "xboxgames://preview/" : "xboxgames://installed/"), native);
+
     const auto ports = InstalledPorts();
     std::set<std::string> installed;
     auto addNative = [&](const CFileItemPtr& item) {
@@ -867,7 +1063,21 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       }
     };
     CFileItemList candidates;
-    candidates.Append(native);
+    if (index)
+    {
+      CXboxGamesDirectory().ReadGames(CURL("xboxgames://installed/"), native, [&](const auto& game) {
+#ifdef KODI_XODK_APPLICATION
+        if (KODI::Xbox::NativePorts::CouldBeStandalone(*game)) candidates.Add(game);
+        else
+#endif
+          addNative(game);
+      });
+    }
+    else
+    {
+      CXboxGamesDirectory().GetDirectory(CURL(previewOnly ? "xboxgames://preview/" : "xboxgames://installed/"), native);
+      candidates.Append(native);
+    }
     // A recent ROM still offers its port even if that installation has never been launched.
     for (const auto& [path, origin] : ports)
     {
@@ -910,20 +1120,8 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       if (!item->GetProperty("native.standalone").asBoolean()) addNative(item);
     const auto repaired = ReadGameCoverChoices();
     for (auto& entry : games)
-    {
-      auto& game = entry.second;
-      const auto cover = repaired.find(StringUtils::ToLower(game->GetPath()));
-      if (cover != repaired.end() && XFILE::CFile::Exists(cover->second))
-      {
-        for (const char* type : {"boxfront", "poster", "thumb", "icon"})
-          game->SetArt(type, cover->second);
-        game->SetArt("wall", CTextureUtils::GetWrappedImageURL(cover->second, "gamewall"));
-      }
-      const auto icon = game->GetArt("icon");
-      if (!game->HasArt("wall") && URIUtils::IsDOSPath(icon) &&
-          URIUtils::HasExtension(icon, ".png|.jpg|.jpeg"))
-        game->SetArt("wall", CTextureUtils::GetWrappedImageURL(icon, "gamewall"));
-    }
+      ApplyWallArt(entry.second, repaired);
+    if (index) return true;
     if (prepareWall)
     {
       CFileItemList sorted("consoles://library/");
@@ -974,7 +1172,12 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       std::lock_guard<std::mutex> lock(wallMutex);
       activeLibraryItem = shown.front();
     }
-    for (const auto& item : shown) items.Add(prepareWall ? std::make_shared<CFileItem>(*item) : item);
+    for (const auto& item : shown)
+    {
+      if (previewOnly && UsePagedGameWall() && item->HasArt("wall"))
+        item->SetArt("icon", item->GetArt("wall"));
+      items.Add(prepareWall ? std::make_shared<CFileItem>(*item) : item);
+    }
     const auto perfect = games.find("n64/perfect dark");
     if (!recent && perfect != games.end())
       CLog::Log(LOGNOTICE, "Mixed Games: {} titles; Perfect Dark primary {} and {} alternate versions",
@@ -983,46 +1186,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
   }
   if (url.GetFileName() != "snes/" && url.GetFileName() != "snes")
     return false;
-  items.SetPath("consoles://library/snes/");
-  items.SetCacheToDisc(CFileItemList::CACHE_NEVER);
-  if (items.Load(SnesIndexCache))
-    return true;
-  items.SetLabel("Super Nintendo");
-  items.SetContent("games");
-  for (const char drive : {'E','F','G'})
-  {
-    const auto base = std::string(1, drive) + ":\\Emulators\\Snes\\";
-    const auto exe = base + "default.xbe";
-    if (!XFILE::CFile::Exists(exe))
-      continue;
-    auto covers = Assets(base + "artwork\\boxart", ".png|.jpg|.jpeg");
-    auto notes = Assets(base + "synopsis", ".txt");
-    for (const auto& entry : DirectoryFiles(base + "snesroms", ".sfc|.smc|.zip|.fig|.swc"))
-    {
-      const auto name = Stem(entry.second);
-      auto key = Key(name);
-      // Some artwork sets explicitly number the first installment, e.g. ActRaiser I.
-      if (!covers.count(key) && !notes.count(key) && covers.count(key + "1") && notes.count(key + "1"))
-        key += "1";
-      auto item = std::make_shared<CFileItem>(base + "snesroms\\" + entry.second, false);
-      item->SetLabel(name);
-      item->SetLabelPreformatted(true);
-      item->SetProperty("snes.emulator", exe);
-      item->SetArt("icon", "DefaultProgram.png");
-      if (!covers[key].empty())
-        for (const auto* art : {"icon", "thumb", "boxfront"})
-          item->SetArt(art, covers[key]);
-      if (!notes[key].empty())
-      {
-        item->SetProperty("snes.synopsis", notes[key]);
-        LoadFields(*item, notes[key]);
-      }
-      items.Add(item);
-    }
-  }
-  CLog::Log(LOGNOTICE, "Super Nintendo indexed {} ROMs", items.Size());
-  items.Save(SnesIndexCache);
-  return true;
+  return ReadSnesGames(items, {});
 }
 
 std::string ReadSnesOverview(const std::string& path)

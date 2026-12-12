@@ -6,6 +6,7 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "platform/xbox/filesystem/GameWallIndex.h"
 #include "GUIWindowPrograms.h"
 
 #include "Autorun.h"
@@ -335,13 +336,8 @@ void CGUIWindowPrograms::FrameMove()
 
 namespace
 {
-enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FEATURE, AVAILABILITY, FIELD_COUNT };
+using namespace GameWallFields;
 constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39322, 0};
-constexpr const char* fieldProperties[] = {"", "game.genre", "game.publisher", "game.developer",
-                                           "game.year", "game.platform", "game.method", "game.year", "game.year", "game.features", "native.availability"};
-// An empty string represents any value. This internal key represents missing metadata.
-const std::string missing = "\x01";
-
 bool IsYearRange(int field)
 {
   return field == FROM_YEAR || field == TO_YEAR;
@@ -353,30 +349,6 @@ std::string GameFilterLabel(int field)
   if (field == AVAILABILITY) return "Availability";
   if (field == METHOD) return "Version type";
   return g_localizeStrings.Get(fieldLabels[field]);
-}
-
-std::vector<std::string> Values(const CFileItem& item, int field)
-{
-  if (field == AVAILABILITY)
-  {
-    auto value = item.GetProperty("native.availability").asString();
-    if (value.empty()) return {"Installed"};
-    if (value == "Update available" || (item.HasProperty("native.rom") && value != "Installed"))
-      return {"Installed", value};
-    return {value};
-  }
-  if (field == TITLE)
-    return {item.GetLabel()};
-  auto raw = item.GetProperty(fieldProperties[field]).asString();
-  if (field == GENRE || field == FEATURE)
-    StringUtils::Replace(raw, " / ", ",");
-  auto values = StringUtils::Split(raw, (field == GENRE || field == FEATURE) ? "," : " / ");
-  for (auto& value : values)
-    StringUtils::Trim(value);
-  values.erase(std::remove(values.begin(), values.end(), std::string{}), values.end());
-  if (values.empty())
-    values.push_back(missing);
-  return values;
 }
 
 using Selections = std::vector<std::string>;
@@ -433,17 +405,14 @@ std::string Describe(const Selections& choices)
 
 // Each list holds installation indices, with at most one occurrence per game.
 // Only games passing all the other fields enter this table.
-void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileItemList& games)
+void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileItemList& games,
+               GameWallIndex* disk, const std::string& platform)
 {
   std::map<std::string, std::vector<size_t>, sortstringbyname> members;
   auto selected = draft[field];
   std::vector<Selections> rows;
   size_t rowCount = 0, defaultCount = 0;
-  for (const auto& item : games)
-  {
-    if (item->m_bIsFolder || !Matches(*item, draft, field))
-      continue;
-    auto values = Values(*item, field);
+  auto add = [&](Selections values, bool installed) {
     if (field != TITLE)
       for (const auto& value : values)
       {
@@ -453,9 +422,18 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
       }
     if (field == TITLE || IsYearRange(field))
       rows.push_back(std::move(values));
-    if (field != AVAILABILITY || !item->GetProperty("native.catalogonly").asBoolean()) ++defaultCount;
+    if (field != AVAILABILITY || installed) ++defaultCount;
     ++rowCount;
+  };
+  if (disk)
+  {
+    auto others = draft;
+    others[field].clear();
+    disk->FacetRows(field, platform, others, add);
   }
+  else for (const auto& item : games)
+    if (!item->m_bIsFolder && Matches(*item, draft, field))
+      add(Values(*item, field), !item->GetProperty("native.catalogonly").asBoolean());
   auto indexChoice = [&](const std::string& choice) {
     auto& ids = members[choice];
     ids.clear();
@@ -589,10 +567,63 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   auto onWall = [&] {
     return manager.GetActiveWindow() == WINDOW_PROGRAMS && m_vecItems->IsPath(allGames);
   };
+  std::unique_ptr<GameWallIndex> disk;
+  if (UsePagedGameWall()) disk = XFILE::CConsoleDirectory().OpenWallIndex();
+  if (disk && action == "search_index")
+  {
+    Json result;
+    for (const auto field : {TITLE, PLATFORM, YEAR, PUBLISHER, DEVELOPER, GENRE})
+    {
+      Json values = Json::array();
+      std::set<std::string, sortstringbyname> choices;
+      disk->Values(field, {}, filters, [&](const auto& value) {
+        if (field == TITLE) values.push_back(value);
+        else if (value != missing) choices.insert(value);
+      });
+      result[keys[field]] = field == TITLE ? std::move(values) : Json(choices);
+    }
+    return result;
+  }
+  if (disk && action == "filter_values")
+  {
+    const int field = fieldIndex(args.at("field").get<std::string>());
+    auto draft = filters;
+    draft[field].clear();
+    std::set<std::string, sortstringbyname> choices;
+    disk->Values(field, {}, draft, [&](const auto& value) { choices.insert(value); });
+    choices.insert(filters[field].begin(), filters[field].end());
+    Json values = Json::array();
+    int i = 0;
+    for (const auto& choice : choices)
+    {
+      if (i++ < offset) continue;
+      draft[field] = filters[field];
+      auto& options = draft[field];
+      auto it = std::find_if(options.begin(), options.end(), [&](const auto& value) {
+        return StringUtils::EqualsNoCase(choice, value);
+      });
+      const bool selected = it != options.end();
+      if (selected) options.erase(it);
+      else if (IsYearRange(field)) options = {choice};
+      else options.push_back(choice);
+      values.push_back({{"value",choice == missing ? Json(nullptr) : Json(choice)}, {"selected",selected},
+                        {"predicted_count",disk->Count({}, false, draft)}});
+      if (values.size() == static_cast<size_t>(limit)) break;
+    }
+    return {{"values",values},{"total_values",choices.size()}};
+  }
   if (action == "focus")
   {
     const auto id = args.at("game_id").get<std::string>();
     if (!onWall()) throw std::runtime_error("Show results on the Games wall before focusing a game");
+    if (disk)
+    {
+      const int index = disk->Position(id, {}, m_gameFilters,
+                                       m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
+      if (index < 0) throw std::runtime_error("Game ID is not on the current wall");
+      m_gamePageOffset = (index / GameWallPageSize) * GameWallPageSize;
+      OnFilterItems("");
+    }
     for (int i = 0; i < m_vecItems->Size(); ++i)
     {
       const auto& item = (*m_vecItems)[i];
@@ -611,6 +642,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     if (manager.GetActiveWindow() != WINDOW_PROGRAMS)
       manager.ActivateWindow(WINDOW_PROGRAMS, allGames);
     if (!onWall() && !Update(allGames)) throw std::runtime_error("Cannot open All games");
+    m_gamePageOffset = 0;
     m_gameFilters = filters;
     m_confirmedMatches.reset();
     OnFilterItems("");
@@ -618,7 +650,22 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   }
   CFileItemList loaded;
   const CFileItemList* library;
-  if (onWall())
+  int diskTotal = -1;
+  if (disk)
+  {
+    if (action == "details")
+    {
+      if (auto item = disk->ByPath(args.at("game_id").get<std::string>())) loaded.Add(item);
+    }
+    else if (sort.empty())
+    {
+      diskTotal = disk->Count({}, false, filters);
+      ReadWallPage(*disk, loaded, {}, action == "show_results" && m_guiState &&
+                   m_guiState->GetSortOrder() == SortOrderDescending, offset, limit, filters);
+    }
+    library = &loaded;
+  }
+  else if (onWall())
     library = action == "show_results" ? m_vecItems : m_unfilteredItems;
   else
   {
@@ -682,7 +729,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   const bool details = action == "details";
   const auto id = details ? args.at("game_id").get<std::string>() : std::string{};
   if (!details && action != "search" && action != "show_results") throw -32602;
-  const auto history = ReadXboxPlayHistory();
+  const auto history = disk && !sort.empty() ? decltype(ReadXboxPlayHistory()){} : ReadXboxPlayHistory();
   auto playsFor = [&](const CFileItem& item) {
     XboxPlayHistory result;
     auto add = [&](const std::string& path) {
@@ -712,6 +759,13 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   };
   struct RankedGame { const CFileItem* item; XboxPlayHistory plays; };
   std::vector<RankedGame> ranked;
+  if (disk && !sort.empty())
+  {
+    total = disk->Count({}, false, filters);
+    disk->VisitHistory(filters, false, sort == "play_count", offset, limit,
+                       [&](const auto& item, const auto& plays) { results.push_back(row(*item, plays)); });
+    return {{"total",total},{"offset",offset},{"games",results}};
+  }
   for (const auto& item : *library)
   {
     if (item->m_bIsFolder) continue;
@@ -737,7 +791,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     if (action != "show_results" && !Matches(*item, filters)) continue;
     if (!sort.empty())
       ranked.push_back({item.get(), playsFor(*item)});
-    else if (total >= offset && results.size() < static_cast<size_t>(limit))
+    else if ((diskTotal >= 0 || total >= offset) && results.size() < static_cast<size_t>(limit))
     {
       auto result = row(*item, playsFor(*item));
       if (action == "show_results") result["icon"] = item->GetArt("icon");
@@ -758,7 +812,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
       results.push_back(row(*ranked[i].item, ranked[i].plays));
   }
   if (details) throw std::runtime_error("Game ID not found");
-  return {{"total", total}, {"offset", offset}, {"games", results}};
+  return {{"total", diskTotal >= 0 ? diskTotal : total}, {"offset", offset}, {"games", results}};
 }
 #endif
 
@@ -776,6 +830,48 @@ void CGUIWindowPrograms::FormatItemLabels(CFileItemList& items, const LABEL_MASK
 bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemList& items)
 {
   const auto& filters = items.IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
+  if (items.GetProperty("wall.paged").asBoolean())
+  {
+    const auto platform = items.GetProperty("wall.platform").asString();
+    auto query = filters;
+    if (!filter.empty() && query[TITLE].empty()) query[TITLE] = {filter};
+    const bool descending = m_guiState && m_guiState->GetSortOrder() == SortOrderDescending;
+    const bool firstPage = !m_gamePageOffset && !descending && m_unfilteredItems->HasProperty("wall.total") &&
+        std::all_of(query.begin(), query.end(), [](const auto& choices) { return choices.empty(); });
+    auto db = firstPage ? nullptr : XFILE::CConsoleDirectory().OpenWallIndex();
+    const int count = firstPage ? m_unfilteredItems->GetProperty("wall.total").asInteger() :
+                                  db->Count(platform, false, query);
+    m_gamePageOffset = std::min(m_gamePageOffset, count ? ((count - 1) / GameWallPageSize) * GameWallPageSize : 0);
+    items.ClearItems();
+    auto pageLink = [&](int offset, bool previous) {
+      auto item = std::make_shared<CFileItem>(items.GetPath() + "?offset=" + std::to_string(offset), true);
+      item->SetLabel(previous ? "Previous games" : "More games");
+      item->SetProperty("wall.offset", offset);
+      item->SetLabelPreformatted(true);
+      item->SetSpecialSort(previous ? SortSpecialOnTop : SortSpecialOnBottom);
+      item->SetArt("icon", "DefaultFolder.png");
+      items.Add(item);
+    };
+    if (m_gamePageOffset) pageLink(m_gamePageOffset - GameWallPageSize, true);
+    if (firstPage)
+    {
+      for (const auto& item : *m_unfilteredItems)
+        if (!item->m_bIsFolder) items.Add(item);
+    }
+    else
+      ReadWallPage(*db, items, platform, descending, m_gamePageOffset, GameWallPageSize, query);
+    if (count > m_gamePageOffset + GameWallPageSize) pageLink(m_gamePageOffset + GameWallPageSize, false);
+    if (!count && firstPage && items.IsPath("consoles://platforms/all/"))
+    {
+      auto get = std::make_shared<CFileItem>("consoles://platforms/get/", true);
+      get->SetLabel("Get games");
+      get->SetArt("icon", "DefaultAddonGame.png");
+      items.Add(get);
+    }
+    m_vecItems->SetProperty("wall.total", count);
+    m_vecItems->SetProperty("XboxMixedPlatforms", platform.empty() ? "true" : "false");
+    return true;
+  }
   const bool baseFiltered = CGUIMediaWindow::GetFilteredItems(filter, items);
   if (items.IsPath("consoles://platforms/get/"))
     return baseFiltered;
@@ -828,14 +924,17 @@ void CGUIWindowPrograms::EditGameFilters()
     return;
   auto& filters = m_vecItems->IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   auto draft = filters;
+  const auto platform = m_vecItems->GetProperty("wall.platform").asString();
+  auto disk = m_vecItems->GetProperty("wall.paged").asBoolean() ? XFILE::CConsoleDirectory().OpenWallIndex() : nullptr;
   int focus = TITLE;
   for (;;)
   {
     const auto revision = m_libraryRevision;
     CFileItemList matches;
     int count = 0;
-    const bool prepareCovers = draft != filters && m_guiState && m_viewControl.GetCurrentControl() == 500;
-    for (const auto& item : *m_unfilteredItems)
+    const bool prepareCovers = !disk && draft != filters && m_guiState && m_viewControl.GetCurrentControl() == 500;
+    if (disk) count = disk->Count(platform, false, draft);
+    else for (const auto& item : *m_unfilteredItems)
       if (!item->m_bIsFolder && Matches(*item, draft))
       {
         ++count;
@@ -870,6 +969,7 @@ void CGUIWindowPrograms::EditGameFilters()
     focus = dialog->GetSelectedItem();
     if (focus == FIELD_COUNT)
     {
+      m_gamePageOffset = 0;
       filters = draft;
       if (prepareCovers && revision == m_libraryRevision)
       {
@@ -889,7 +989,7 @@ void CGUIWindowPrograms::EditGameFilters()
     }
     if (focus < TITLE || focus >= FIELD_COUNT)
       return;
-    EditField(*dialog, focus, draft, *m_unfilteredItems);
+    EditField(*dialog, focus, draft, *m_unfilteredItems, disk.get(), platform);
   }
 }
 
@@ -957,6 +1057,13 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         return true;
       }
 #endif
+      if (message.GetSenderId() == CONTROL_BTNSORTASC && m_vecItems->GetProperty("wall.paged").asBoolean() && m_guiState)
+      {
+        m_guiState->SetNextSortOrder();
+        m_gamePageOffset = 0;
+        OnFilterItems(GetProperty("filter").asString());
+        return true;
+      }
       if (message.GetSenderId() == 19 && (m_vecItems->IsPath("xboxgames://installed/") || URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles")))
       {
         EditGameFilters();
@@ -983,6 +1090,21 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
           if (i == m_viewControl.GetSelectedItem())
             current = initial;
         }
+        const bool paged = m_vecItems->GetProperty("wall.paged").asBoolean();
+        if (paged)
+        {
+          firstItem.clear();
+          int pos = 0;
+          auto disk = XFILE::CConsoleDirectory().OpenWallIndex();
+          disk->OrderedTitles(m_vecItems->GetProperty("wall.platform").asString(), m_gameFilters,
+                              m_guiState && m_guiState->GetSortOrder() == SortOrderDescending,
+                              [&](const auto& title, const auto&) {
+            char c = title.empty() ? '#' : title.front();
+            if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+            firstItem.emplace(c >= 'A' && c <= 'Z' ? c : '#', pos++);
+            return true;
+          });
+        }
         if (firstItem.empty())
           return true;
         dialog->Reset();
@@ -999,7 +1121,14 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         if (dialog->IsConfirmed() && selected >= 0 && static_cast<size_t>(selected) < targets.size())
         {
           SET_CONTROL_FOCUS(500, 0);
-          m_viewControl.SetSelectedItem(targets[selected]);
+          int target = targets[selected];
+          if (paged)
+          {
+            m_gamePageOffset = (target / GameWallPageSize) * GameWallPageSize;
+            OnFilterItems("");
+            target = target % GameWallPageSize + (m_gamePageOffset ? 1 : 0);
+          }
+          m_viewControl.SetSelectedItem(target);
         }
         return true;
       }
@@ -1276,6 +1405,7 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   if (!m_gameplayOrder.empty())
     StopGameplayBrowser();
 #endif
+  m_gamePageOffset = 0;
   ++m_libraryRevision;
   m_confirmedMatches.reset();
   if (!m_vecItems->IsPath(GameSystemsPath) || !IsGameCollection(strDirectory))
@@ -1333,6 +1463,17 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
 
   if (!restore.empty())
   {
+    if (m_vecItems->GetProperty("wall.paged").asBoolean())
+    {
+      auto db = XFILE::CConsoleDirectory().OpenWallIndex();
+      const int index = db->Position(restore, m_vecItems->GetProperty("wall.platform").asString(),
+          m_gameFilters, m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
+      if (index >= GameWallPageSize)
+      {
+        m_gamePageOffset = index / GameWallPageSize * GameWallPageSize;
+        OnFilterItems("");
+      }
+    }
     m_restoreSelection = restore;
     m_viewControl.SetSelectedItem(restore);
     XFILE::CFile::Delete(SnesReturnFile);
@@ -1347,6 +1488,20 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
 #endif
     m_thumbLoader.Load(*m_vecItems);
   return true;
+}
+
+bool CGUIWindowPrograms::OnClick(int iItem, const std::string& player)
+{
+  if (iItem >= 0 && iItem < m_vecItems->Size() && (*m_vecItems)[iItem]->HasProperty("wall.offset"))
+  {
+    const int offset = (*m_vecItems)[iItem]->GetProperty("wall.offset").asInteger();
+    const bool forward = offset > m_gamePageOffset;
+    m_gamePageOffset = offset;
+    OnFilterItems(GetProperty("filter").asString());
+    m_viewControl.SetSelectedItem(forward ? 1 : std::max(0, m_vecItems->Size() - 2));
+    return true;
+  }
+  return CGUIMediaWindow::OnClick(iItem, player);
 }
 
 bool CGUIWindowPrograms::OnPlayMedia(int iItem, const std::string&)

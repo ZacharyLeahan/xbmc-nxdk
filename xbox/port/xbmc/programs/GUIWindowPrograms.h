@@ -51,6 +51,7 @@ public:
 protected:
   void OnItemLoaded(CFileItem* pItem) override {};
   bool Update(const std::string& strDirectory, bool updateFilterPath = true) override;
+  bool OnClick(int iItem, const std::string& player = "") override;
   bool OnPlayMedia(int iItem, const std::string& = "") override;
   void GetContextButtons(int itemNumber, CContextButtons &buttons) override;
   bool OnContextButton(int itemNumber, CONTEXT_BUTTON button) override;
@@ -76,6 +77,7 @@ private:
   CGamePreview m_preview;
 #endif
   using GameFilters = std::array<std::vector<std::string>, 11>;
+  int m_gamePageOffset{};
   unsigned int m_libraryRevision{};
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};

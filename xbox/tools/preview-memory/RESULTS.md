@@ -54,7 +54,27 @@ The revised policy also completed eight visits to the same 966-entry wall at 128
 
 The same 128 MiB Xbox booted its ordinary profile with the XBE title limit enabled. The kernel still reported 134,217,728 bytes installed. At 720p, Home reported 1,499,136 bytes free. Opening the 6,780-game All games wall failed before the first scroll. Kodi logged a directory exception and failed texture allocations from 256 KiB to 2 MiB. The console returned to Redux. A separate 480-line build with the same title limit had 2,813,952 bytes free at Home. The wall request again failed before returning a game count. HDMI went black and the Xbox stopped answering FTP. Neither limited run completed a wall cycle.
 
-The ordinary 128 MiB test above passed all 16 cycles with the same collection. The 966-entry guest results establish a smaller working case. To localize the failure, a 720p title-limited guest added 5,814 generated emulator records to the 966-entry fixture. Instrumentation sampled free memory during mixed-library construction. At 1,280 titles it had 4,083,712 bytes free, at 3,072 it had 1,593,344, and at 4,096 it had 212,992. The request failed before returning the list or scrolling. This reproduces exhaustion while constructing game items, independently of rendering their covers. The next change should let the wall materialize a visible page from a lightweight index, while searching and sorting across the full collection. No stock 64 MiB console was available.
+The ordinary 128 MiB test above passed all 16 cycles with the same collection. The 966-entry guest results establish a smaller working case. To localize the failure, a 720p title-limited guest added 5,814 generated emulator records to the 966-entry fixture. Instrumentation sampled free memory during mixed-library construction. At 1,280 titles it had 4,083,712 bytes free, at 3,072 it had 1,593,344, and at 4,096 it had 212,992. The request failed before returning the list or scrolling. This reproduces exhaustion while constructing game items, independently of rendering their covers. No stock 64 MiB console was available.
+
+### Paged Play library at 720p
+
+The 64 MiB path stores merged launch records and filter fields in a profile-local SQLite index. The dashboard displays up to 48 games plus page controls. The phone requests 24 games at a time. Both use the full index for searching. The current launch history is joined to stored game and variant paths. Expanded consoles retain their in-memory game wall.
+
+On the physical 128 MiB Xbox with the 64 MiB XBE title limit, an early paged build indexed the existing 6,780 titles across 28 platforms in 12.7 seconds. HDMI showed the populated first wall and a subsequent game launch. The remote returned the last 12 games at offset 6,768. Only 376,832 bytes were free in one wall sample. The console stayed on its firmware splash after returning from the game. Final-build physical measurements remain open.
+
+A separate 64 MiB xemu guest ran the revised artwork and paging policies at 720p with 966 fixture entries and 5,814 generated catalog entries. The test counted distinct launch IDs across all pages, combined title and platform, paged by play count and last played, focused the final game on the TV and returned Home. Timings measure LAN API replies or the logged directory setup as indicated. For a repeat on a populated dashboard, run [check_game_pages.py](check_game_pages.py) with the console's JSON-RPC URL.
+
+| Final 64 MiB guest measurement | Result |
+| --- | --- |
+| First All games request, including index construction | 30.9 s |
+| All 283 warm remote pages | 188 ms median, 250 ms at the 95th percentile |
+| Full title and metadata suggestion response | 172 ms |
+| Recently played response including the first All games page | 343 ms |
+| Six Home → All games → last game → Home cycles | 5.07–6.21 MiB free at the wall checkpoints |
+| Warm show-results call on visits 2–6 | 719 ms median |
+| Logged Games window setup on the six measured visits | 149–165 ms |
+
+The guest selected More games with Right and Select. A captured dashboard frame showed the first game of the next page selected beside Previous games. All game and dashboard images stayed in the private test workspace.
 
 ### Screenshot while music plays after a Games wall visit
 

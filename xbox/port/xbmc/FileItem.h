@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <functional>
+
 /*!
  \file FileItem.h
  \brief
@@ -723,7 +725,9 @@ public:
    \return true if we loaded from the cache, false otherwise.
    \sa Save,RemoveDiscCache
    */
+  using ItemVisitor = std::function<void(const CFileItemPtr&)>;
   bool Load(int windowID = 0);
+  bool VisitCache(int windowID, const ItemVisitor& visit);
 
   /*! \brief save a CFileItemList to the cache
 
@@ -792,6 +796,7 @@ public:
   std::reverse_iterator<VECFILEITEMS::const_iterator> rend() const { return m_items.rend(); }
 
 private:
+  void ArchiveItems(CArchive& ar, const ItemVisitor& visit);
   void Sort(FILEITEMLISTCOMPARISONFUNC func);
   void FillSortFields(FILEITEMFILLFUNC func);
   std::string GetDiscFileCache(int windowID) const;

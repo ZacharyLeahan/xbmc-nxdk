@@ -560,6 +560,7 @@ add_executable(xbmc
   xbmc/platform/xbox/MessagePrinter.cpp
   xbmc/platform/xbox/XBOXUtil.cpp
   xbmc/platform/xbox/filesystem/SnesLibrary.cpp
+  xbmc/platform/xbox/filesystem/GameWallIndex.cpp
   xbmc/platform/xbox/filesystem/XboxSoundtrackDirectory.cpp
   xbmc/platform/xbox/filesystem/XboxGameLibrary.cpp
   xbmc/platform/xbox/filesystem/XboxDirectory.cpp

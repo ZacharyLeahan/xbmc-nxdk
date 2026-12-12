@@ -111,7 +111,7 @@ bool CImageLoader::DoWork()
       width = 256;
       height = 384;
     }
-    else if (smallGamePoster)
+    if (smallGamePoster || fullGamePoster || poster == GamePoster::Wall)
     {
       KODI::MEMORY::MemoryStatus memory{};
       KODI::MEMORY::GetMemoryStatus(&memory);
@@ -143,7 +143,7 @@ bool CImageLoader::DoWork()
     CLog::Log(LOGERROR, "{} - Direct texture file loading failed for {}", __FUNCTION__, loadPath);
   }
 
-  if (!m_use_cache)
+  if (!m_use_cache || poster != GamePoster::None)
     return false; // We're done
 
   // not in our texture cache or it failed to load from it, so try and load directly and then cache the result
@@ -212,6 +212,12 @@ CGUILargeTextureManager::~CGUILargeTextureManager() = default;
 void CGUILargeTextureManager::CleanupUnusedImages(bool immediately)
 {
   std::unique_lock<CCriticalSection> lock(m_listSection);
+  if (!immediately && !m_allocated.empty())
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    immediately = memory.availPhys < 6 * 1024 * 1024;
+  }
   // check for items to remove from allocated list, and remove
   listIterator it = m_allocated.begin();
   while (it != m_allocated.end())

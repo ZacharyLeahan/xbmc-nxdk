@@ -2280,6 +2280,11 @@ void CFileItemList::Randomize()
 
 void CFileItemList::Archive(CArchive& ar)
 {
+  ArchiveItems(ar, {});
+}
+
+void CFileItemList::ArchiveItems(CArchive& ar, const ItemVisitor& visit)
+{
   std::unique_lock<CCriticalSection> lock(m_lock);
   if (ar.IsStoring())
   {
@@ -2349,7 +2354,7 @@ void CFileItemList::Archive(CArchive& ar)
       m_items.reserve(iSize + 1);
       m_items.push_back(pParent);
     }
-    else
+    else if (!visit)
       m_items.reserve(iSize);
 
     bool ignoreURLOptions = false;
@@ -2394,7 +2399,10 @@ void CFileItemList::Archive(CArchive& ar)
     {
       CFileItemPtr pItem(new CFileItem);
       ar >> *pItem;
-      Add(pItem);
+      if (visit)
+        visit(pItem);
+      else
+        Add(pItem);
     }
 
     SetIgnoreURLOptions(ignoreURLOptions);
@@ -2864,6 +2872,16 @@ void CFileItemList::StackFiles()
     }
     i++;
   }
+}
+
+bool CFileItemList::VisitCache(int windowID, const ItemVisitor& visit)
+{
+  CFile file;
+  if (!file.Open(GetDiscFileCache(windowID)))
+    return false;
+  CArchive ar(&file, CArchive::load);
+  ArchiveItems(ar, visit);
+  return true;
 }
 
 bool CFileItemList::Load(int windowID)

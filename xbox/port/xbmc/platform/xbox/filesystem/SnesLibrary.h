@@ -6,6 +6,7 @@ inline constexpr int N64IndexCache = 7354;
 inline constexpr int NesIndexCache = 7353;
 inline constexpr int SnesIndexCache = 7352; // independent of the transient Programs window cache
 inline constexpr char SnesReturnFile[] = "special://profile/snes-return.xml";
+class GameWallIndex;
 class CURL;
 class CFileItemList;
 namespace XFILE
@@ -14,10 +15,11 @@ class CConsoleDirectory : public IDirectory
 {
 public:
   bool GetDirectory(const CURL& url, CFileItemList& items) override;
+  std::unique_ptr<GameWallIndex> OpenWallIndex(bool buildIfMissing = true);
   bool AllowAll() const override { return true; } // The index contains only supported ROM files.
   DIR_CACHE_TYPE GetCacheType(const CURL&) const override { return DIR_CACHE_NEVER; }
 private:
-  bool ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted);
+  bool ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted, GameWallIndex* index = nullptr);
 };
 }
 std::string ReadSnesOverview(const std::string& path);
@@ -31,3 +33,6 @@ bool ReadPreparedGamePage(CFileItemList& items, int& total);
 void RememberGameCollectionOrder(const CFileItemList& displayed);
 bool IsGameCollection(const std::string& path);
 std::string GameReturnFolder();
+
+bool UsePagedGameWall();
+inline constexpr int GameWallPageSize = 48;

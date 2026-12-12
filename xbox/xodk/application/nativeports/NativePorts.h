@@ -6,6 +6,8 @@ class CFileItemList;
 namespace KODI::Xbox::NativePorts
 {
 void Discover(CFileItem& tile, const CFileItem& rom, const std::string& platform);
+std::string LibraryContext();
+bool CouldBeStandalone(const CFileItem& item);
 void AddStandalone(CFileItemList& rows, const CFileItemList& installed);
 void RefreshStatus(CFileItem& tile);
 bool CheckForUpdates();

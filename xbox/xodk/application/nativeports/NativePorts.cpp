@@ -636,6 +636,31 @@ void RefreshStatus(CFileItem& tile)
   tile.SetLabel2(badge);
 }
 
+std::string LibraryContext()
+{
+  auto catalog = Releases();
+  std::string context = "|" + std::to_string(catalog.revision);
+  for (auto& release : catalog.games)
+  {
+    SelectVolume(release);
+    for (const auto* file : {"active.sha", release.launcher, release.companion})
+    {
+      struct __stat64 state{};
+      if (file && CFile::Stat(InstalledFile(release, file), &state) == 0)
+        context += fmt::format("|{}:{}:{}:{}", release.installDir, file, state.st_size, state.st_mtime);
+    }
+  }
+  return context;
+}
+
+bool CouldBeStandalone(const CFileItem& item)
+{
+  for (const auto& r : Releases().games)
+    if (r.packageRoot && (StringUtils::EqualsNoCase(item.GetLabel(), r.title) ||
+                          StringUtils::EqualsNoCase(item.GetLabel(), r.packageRoot))) return true;
+  return false;
+}
+
 void AddStandalone(CFileItemList& rows, const CFileItemList& installed)
 {
   for (auto& r : Releases().games)

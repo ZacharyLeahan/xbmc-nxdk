@@ -150,7 +150,7 @@ auto GameCacheSession()
   return started;
 }
 template<typename Visitor>
-std::string VisitGameFolders(Visitor&& visit)
+std::string VisitGameFolders(Visitor&& visit, bool persistent = false)
 {
   std::string scope = CSpecialProtocol::TranslatePath("special://profile/");
   Crc32 membership;
@@ -180,7 +180,7 @@ std::string VisitGameFolders(Visitor&& visit)
     } while (FindNextFileA(search, &entry));
     FindClose(search);
   }
-  return StringUtils::Format("{}\n{}:{}:{}", scope, GameCacheSession(), scanRevision.load(), static_cast<uint32_t>(membership));
+  return StringUtils::Format("{}\n{}:{}:{}", scope, persistent ? 0 : GameCacheSession(), scanRevision.load(), static_cast<uint32_t>(membership));
 }
 
 }
@@ -230,9 +230,9 @@ std::vector<std::string> CXboxGamesDirectory::GameRoots()
   return roots;
 }
 
-std::string CXboxGamesDirectory::CacheContext()
+std::string CXboxGamesDirectory::CacheContext(bool persistent)
 {
-  return VisitGameFolders([](const std::string&, const std::string&, int64_t) {});
+  return VisitGameFolders([](const std::string&, const std::string&, int64_t) {}, persistent);
 }
 
 void CXboxGamesDirectory::InvalidateCache()
@@ -241,6 +241,11 @@ void CXboxGamesDirectory::InvalidateCache()
 }
 
 bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
+{
+  return ReadGames(url, items, {});
+}
+
+bool CXboxGamesDirectory::ReadGames(const CURL& url, CFileItemList& items, const CFileItemList::ItemVisitor& visit)
 {
   const auto& section = url.GetHostName();
   const bool preview = section == "preview";
@@ -370,7 +375,7 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
         game->SetArt("boxfront", art.full.empty() ? cover : art.full);
       }
     }
-    items.Add(game);
+    if (visit) visit(game); else items.Add(game);
     if (preview && items.Size() >= 25)
       break;
   }
