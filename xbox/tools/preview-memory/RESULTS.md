@@ -91,7 +91,7 @@ The revised low-memory build asks the image decoder for 48 × 64 game thumbnails
 | More games → Previous games → Home, with artwork settled | Six completed cycles after full traversal. The second page had 812–2,876 KiB free and Home had 2,876–3,392 KiB free |
 | Preview decoding | The Xbox log recorded rendering both pages' selected game previews |
 
-HDMI confirmed the page controls and highlighted games in each direction. The revised build still logged a 64 KiB texture allocation failure, repeated twice, at startup before the wall checks. The six settled runs used LAN inputs and the log showed no controller registrations at startup. Longer sessions and an Xbox with 64 MiB physically installed remain untested.
+HDMI confirmed the page controls and highlighted games in each direction. The revised build still logged a 64 KiB texture allocation failure, repeated twice, at startup before the wall checks. A fresh launch of the revised executable completed six more settled forward, backward and Home trips. Checkpoints on the second page and Home showed 2,636�2,840 KiB free. Both revised runs used LAN input. The controller launch to a game title screen was on the preceding build. After the repeat, the regular 128 MiB dashboard returned to Home. Longer sessions and an Xbox with 64 MiB physically installed remain untested.
 
 ### Screenshot while music plays after a Games wall visit
 
