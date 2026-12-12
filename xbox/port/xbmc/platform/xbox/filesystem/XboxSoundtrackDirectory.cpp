@@ -50,8 +50,17 @@ bool Open(XFILE::CFile& file, Block& header)
 bool XFILE::CXboxSoundtrackDirectory::HasAlbums()
 {
   CFile file;
-  Block header;
-  return Open(file, header) && Word(header, 4) > 0;
+  Block header, album;
+  if (!Open(file, header)) return false;
+  for (uint32_t i = 0; i < Word(header, 4); ++i)
+  {
+    if (!ReadBlock(file, 1 + i, album) || Word(album, 0) != 0x21371)
+      return false;
+    const auto count = Word(album, 8);
+    if (Word(album, 4) <= 0xffff && count > 0 && count <= 500)
+      return true;
+  }
+  return false;
 }
 
 bool XFILE::CXboxSoundtrackDirectory::GetDirectory(const CURL& url, CFileItemList& items)

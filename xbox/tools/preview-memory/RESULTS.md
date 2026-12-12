@@ -31,7 +31,7 @@ Two fresh 64 MiB xemu guests ran the same XODK application, 966-entry library, s
 
 The revised player released 256 KiB of texture storage after EOF in every cycle. It also relinquishes its 256 × 192 × 4-byte CPU frame on worker exit and skips allocating a conversion buffer when probing a file. The two savings use different allocators. The corrected build showed the expected colour and motion for 20/20 selections. The previous build passed 19/20; its first sample of the second tile still showed cover art. Both builds returned to cover art after EOF and displayed the Home navigation panel ten times.
 
-On the 128 MiB physical Xbox, each of 16 cycles opened the 6,780-entry All games wall, alternated six half-second trigger holds and returned Home. All 96 holds and 16 returns completed. Post-scroll wall samples ranged from 28,664 to 35,664 KiB free. Median Home RAM was 36,242 KiB in the first four cycles and 35,760 KiB in the last four. The two-second Home samples varied with artwork and background activity. These retail readings do not isolate an allocation owner. Physical 64 MiB behaviour still needs a stock console.
+On the 128 MiB physical Xbox, each of 16 cycles opened the 6,780-entry All games wall, alternated six half-second trigger holds and returned Home. All 96 holds and 16 returns completed. Post-scroll wall samples ranged from 28,664 to 35,664 KiB free. Median Home RAM was 36,242 KiB in the first four cycles and 35,760 KiB in the last four. The two-second Home samples varied with artwork and background activity. These retail readings do not isolate an allocation owner. The available physical Xbox has 128 MiB installed. The following section covers its separate title-limited test.
 
 ## Title-limited XBE on a 128 MiB configuration
 
@@ -49,6 +49,12 @@ Two disposable 128 MiB xemu runs used the same disk snapshot, a 64 MiB title lim
 The previous policy's final Home reading was higher than the new policy's. Both runs include asynchronous artwork activity. These samples measure working headroom and do not isolate a leak. [Physical kernel memory probe](../xodk-hardware/RESULTS.md)
 
 The revised policy also completed eight visits to the same 966-entry wall at 1280×720 in a title-limited 128 MiB guest. The first Home had 4,752 KiB free, and the lowest post-scroll wall sample was 3,344 KiB.
+
+### Full library on the physical Xbox under the 64 MiB title limit
+
+The same 128 MiB Xbox booted its ordinary profile with the XBE title limit enabled. The kernel still reported 134,217,728 bytes installed. At 720p, Home reported 1,499,136 bytes free. Opening the 6,780-game All games wall failed before the first scroll. Kodi logged a directory exception and failed texture allocations from 256 KiB to 2 MiB. The console returned to Redux. A separate 480-line build with the same title limit had 2,813,952 bytes free at Home. The wall request again failed before returning a game count. HDMI went black and the Xbox stopped answering FTP. Neither limited run completed a wall cycle.
+
+The ordinary 128 MiB test above passed all 16 cycles with the same collection. The 966-entry guest results establish a smaller working case. The next memory investigation should instrument the mixed library as each platform is added, including file-item construction, artwork indexes and the remaining heap before the first cover is drawn. No stock 64 MiB console was available.
 
 ### Screenshot while music plays after a Games wall visit
 

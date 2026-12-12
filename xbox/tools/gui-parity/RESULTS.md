@@ -103,6 +103,18 @@ On a separate short hardware check, the player released its RGBA staging vector 
 
 The full HTTP run logged about 148 minutes of player elapsed time for 102 minutes of media. Natural EOF and the decoder totals establish completion; retail real-time pacing remains open. The memory-release regression now has matched stock and patched results from a physical 128 MiB Xbox. [Physical hardware measurements](../xodk-hardware/RESULTS.md) [XODK contribution queue](../../XODK-UPSTREAM-CANDIDATES.md) · [Separate NXDK runtime investigations](../../NXDK-UPSTREAM-CANDIDATES.md)
 
+### LAN feature pacing on the physical Xbox
+
+On December 12 the 128 MiB Xbox streamed the 1:42:02 HTTP feature. An independent PC sampled the dashboard through its ordinary JSON-RPC endpoint. Between movie times 0:19.098 and 1:41:56.005, the player advanced 6,096.907 seconds in 6,107.350 seconds on the host clock. The 508 samples showed 55,128–56,788 KiB available. Kodi then entered the post-feature Stop and album route.
+
+At movie time 1:24:37, the HDMI capture produced 1,081 samples over 18 seconds at 60 Hz. After downscaling to 256×144, 432 samples changed luminance from the preceding frame, equivalent to 24 changes per second. HDMI audio measured −39.1 and −40.0 dBFS RMS on the two channels. This is a cadence measurement for the sampled passage. Complete frame-by-frame capture and matched Redux playback remain open.
+
+Kodi recorded the feature as watched and logged its natural playback-end callback. It decoded 146,782 pictures, presented 146,731 and reported 13 audio underruns. Its last decoder checkpoint showed 6,122,187 ms of media in 6,132,624 ms elapsed. Real-time playback for this file still has dropped-picture and underrun counts.
+
+After natural EOF the production player completed **24/24** 110-second cycles. Every short LAN AVI sought to 226,822 ms, drew its first picture at 226,833 ms, stopped and returned Home. Every cycle then opened both LAN MP3s and both local MP3s, with two visits to Games. Cycle 22 had previously frozen at Stop. Its repeat HDMI recording contained the LAN album’s 440 then 880 Hz tones, a pause between albums, then 440 and 880 Hz for the local album. Cycle 24 completed the same route and Kodi quit to Redux. This covers the original failure point after a full feature. The eight-hour endurance case remains unverified.
+
+The later WMA and scanline-JPEG build passed a separate three-cycle regression on the same Xbox. Each cycle sought and stopped a LAN movie, played both LAN MP3 tracks while visiting Games, and played and stopped a local WMA. The 24-cycle post-feature run above used the earlier Stop-fix build.
+
 ### Event wakes and idle synopsis refresh
 
 The [event probe](../../xodk/check-events.cpp) checks an initial 20 ms timeout and an event signaled before waiting. It then observes a registered waiter before signaling, checks that the thread returns, and checks auto-reset. Both runtimes passed 32/32 blocked-wait trials on each target. The initial timeout measured 20 ms on the physical Xbox for both builds. In 64 MiB xemu it measured 39 ms on NXDK and 21 ms on XODK. The longest observed wake rounded down to 0 ms on each run. The NXDK path uses Kodi’s semaphore-based condition variable. XODK uses the port’s standard-library adapter. These results do not establish the behavior of NXDK’s standard-library condition variable.
