@@ -41,7 +41,13 @@ The pinned NXDK runtime passed all 12 exception, RTTI and library checks in xemu
 
 The NXDK comparison build requires patches for C++ exceptions and RTTI, among other compatibility changes. [NXDK patch provenance](xbox/port/tools/nxdk/README.md)
 
+## Album artwork
+
+After indexing your music, open **Listen → Options → Find album artwork** once for the whole library. Kodi fills missing covers and lets you review uncertain matches on the TV. [Album artwork setup](xbox/README.md#album-artwork)
+
 ## Remote control
+
+MCP hosts can discover four Xbox skills for finding content, checking which library setup tasks apply, configuring remote access and diagnosing cooling. Ask which controllers are connected, or ask who controls the fan and how the temperature has changed. [Skills and local client test](xbox/README.md#test-mcp-skills-with-a-local-model)
 
 Open Chorus2 from a browser on the same LAN to browse movies and control playback on the Xbox. For an MCP client, enable HTTP and LAN MCP under **Settings → Services → Control**. The `games` tool searches the library by attributes such as publisher and reports play count and last-played time. The `dashboard` tool reports the current Kodi state. [LAN setup and example queries](xbox/README.md#lan-mcp-dashboard-status)
 
