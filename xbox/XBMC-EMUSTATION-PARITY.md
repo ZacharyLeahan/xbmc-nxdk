@@ -6,7 +6,7 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork.
 
-**🟡 Partial · Repeated Games wall previews.** Two synthetic clips exercised repeated focus changes on Omega’s wall in 64 MiB xemu. Motion was visible on 59 of 60 selections and on all 16 selections in the retest. The per-console physical playback counts below retain their original scope. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+**🟡 Partial · Repeated Games wall previews.** Two synthetic clips exercised repeated focus changes on Omega’s wall in 64 MiB xemu. Motion was visible on 59 of 60 selections and on all 16 selections in the retest. The per-console physical playback counts below retain their original scope. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md) The large-library guest test exercised a playable clip on either side of a missing clip. [Overnight Games wall](tools/preview-memory/RESULTS.md#overnight-games-wall-in-64-mib-xemu)
 
 🟡 **Cross-console preview landing.** Two previously late selections showed moving footage on 16 of 16 targeted retests combined. An earlier N64 landing delayed the first clip-open attempt until 5.74 seconds after release. A genuinely missing clip kept its cover and the next working preview played. [Physical checks and remaining gap](tools/games-wall-timing/RESULTS.md#preview-behavior)
 

@@ -98,3 +98,22 @@ HDMI confirmed the page controls and highlighted games in each direction. The re
 In a 128 MiB xemu guest with the 64 MiB title limit and a 1280×720 display, Kodi opened the 966-entry wall, returned to Home and played a WMA soundtrack. With about 2.2 MiB free at playback start, requesting a dashboard screenshot during classic MilkDrop returned the guest to its boot dashboard. The same route without screenshots completed three visualisation visits.
 
 The dashboard now passes RGB scanlines directly from the displayed front buffer to the JPEG encoder. At 720p this removes the 2,764,800-byte full RGB copy. The repeat started with 2,293,760 bytes free, captured five readable 1280×720 JPEGs, paused and resumed the track, and completed all three returns to Home with audio still playing.
+
+### Overnight Games wall in 64 MiB xemu
+
+On December 12-13, 2026, the isolated Omega guest traversed 283 pages of 24 entries (the final page was partial). The 966-entry fixture plus 5,814 synthetic entries yielded 6,780 distinct launch IDs. The first request took 32.6 seconds including index construction. Median page time was 206 ms and the 95th percentile was 260 ms. Screenshot evidence showed focus moving from item 48/49 on the first page to 2/50 on the next and back to 48/49.
+
+An exact title and platform filter found one entry. Combining the Action and Sports genres with the Activision publisher returned the same 38 IDs as an independent query of the active library database, across four result pages. Separate play-count and last-played sorts each matched the expected order, count and last-played value for all 6,780 entries. The independent calculation merged the fixture's two history databases. The fixture reused artwork across synthetic entries.
+
+The dashboard completed 596 wall visits and returns to Home across the sessions below. The first connection closed on visit 368. A second visit timed out on visit 384. The harness reset the guest after each incomplete visit. Both failures left a guest application log. The resets prevent a continuous-run claim beyond the initial 367 visits.
+
+| 64 MiB session | Returns Home | First / last Home samples, median KiB (up to 20 each) | Lowest Home KiB | Lowest sampled wall KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Initial boot (23:53:38 ET to 02:05:13 ET) | 367 | 7,056 / 6,624 | 4,576 | 4,576 |
+| After recovery (02:06:38 ET to 02:11:13 ET) | 15 | 6,316 / 6,316 | 6,312 | 5,892 |
+| After recovery (02:12:41 ET to 03:12:29 ET) | 177 | 6,824 / 6,240 | 6,240 | 5,800 |
+| Final fresh boot (03:43:47 ET to 03:56:54 ET) | 37 | 6,996 / 6,996 | 5,972 | 5,972 |
+
+In seven-frame focus captures, the moving grid appeared on 50/50 red-clip selections and 50/50 blue-clip selections. The missing tile showed a moving fixture grid in 0/50 sets. Detection required two successive frame pairs with matching hue and changing pixels.
+
+Of 50 fully captured D-pad Right presses from the missing tile, 48 showed the selection advancing and 46 showed the next preview moving. On those motion captures the median first confirmation was 2.42 s after key release, the 95th percentile 3.48 s and the maximum 7.77 s. These upper bounds include screenshot acquisition.

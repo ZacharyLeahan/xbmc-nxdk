@@ -4,7 +4,7 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
-**🟡 Partial · Repeated Games wall previews.** The Xbox Games wall redrew Estuary Home on all 30 returns in each arm of a 64 MiB xemu test. With a preview active, the wall used 256 KiB more texture storage. The extra storage was released on every return. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+**🟡 Partial · Repeated Games wall previews.** The Xbox Games wall redrew Estuary Home on all 30 returns in each arm of a 64 MiB xemu test. With a preview active, the wall used 256 KiB more texture storage. The extra storage was released on every return. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md) A subsequent 6,780-entry guest run also exercised paging and missing-to-playable preview transitions. [Overnight Games wall](tools/preview-memory/RESULTS.md#overnight-games-wall-in-64-mib-xemu)
 
 ## Movie artwork
 

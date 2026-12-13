@@ -8,7 +8,7 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 **🟡 Partial · Repeated Games wall previews.** After focus settled on native-game covers, Omega showed the correct preview on all 60 selections in 64 MiB xemu. Motion was visible in 59 capture pairs and all 16 fresh-boot retest pairs. Rapid trigger scrolling while a preview is starting remains a separate check. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
-🟡 **Native Games wall on retail hardware.** Omega opened the Games wall. An MCP client focused a search result and the controller moved to the next cover. Matched timings against XBMC4Gamers remain open. [Controller handoff](OMEGA-PARITY.md#lan-mcp-dashboard-access) · [Timing results](tools/games-wall-timing/RESULTS.md)
+🟡 **Native Games wall on retail hardware.** Omega opened the Games wall. An MCP client focused a search result and the controller moved to the next cover. Matched timings against XBMC4Gamers remain open. [Controller handoff](OMEGA-PARITY.md#lan-mcp-dashboard-access) · [Timing results](tools/games-wall-timing/RESULTS.md) In xemu, both history sorts matched a database-derived reference across all 6,780 games. [Overnight Games wall](tools/preview-memory/RESULTS.md#overnight-games-wall-in-64-mib-xemu)
 
 The XODK build adds private browser access to Kodi’s movie controls. The per-profile save and game-utility comparisons below cover the local dashboard. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 

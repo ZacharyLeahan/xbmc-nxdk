@@ -77,6 +77,35 @@ During a separate hardware run, the source closed the connection during the synt
 
 The initial HTTP-enabled build streamed the full 1:42:02 feature in 64 MiB xemu and returned to Estuary at natural EOF. It decoded 146,782 frames, matching a host FFmpeg decode, presented 146,666 and logged four audio underruns. The final branch build separately opened a 35-second AVI through a local `.strm` file, presented all 842 frames, logged zero audio underruns and returned to Home. A separate [hardware MPEG-2 test](../xodk-hardware/RESULTS.md#mpeg-program-stream-input) covered streaming, seeking and natural EOF.
 
+#### 64 MiB xemu overnight run, December 12-13, 2026
+
+Omega played the 1,087,476,578-byte feature over HTTP from the PC host in xemu 0.8.140. At natural EOF the player reported 6,122.187 seconds, 146,782 frames decoded and presented, zero late pictures, zero picture-buffer drops and zero audio underruns. All 26 decoder checkpoints bracketing minutes 39-41 retained a zero underrun count. Kodi returned to Home. The video database went from no row for the feature to a play count of one. A local soundtrack then played. These are player and database observations from the emulator. HDMI cadence and audible output require a physical capture.
+
+The isolated guest used the XODK executable with SHA-256 `22d9b417226f030bfb691cc28d811927ca6ff951a63562c24d9ad176e27098ba`. Over 502 dashboard samples, the movie clock advanced 6,061.83 seconds in 6,061.31 seconds on the host. The full-feature application log had SHA-256 `3057e56c6c7f4ebbeab0d4804ef71e5ebf8d8d305470443a8778c84f79b28b9a`.
+
+Two fresh 64 MiB boots ran the same short AVI and two-track MP3 album. One read the AVI from guest disk and one used HTTP byte ranges on the host. Kodi's skin timers opened the movie, stopped it, played the album and stopped it during track two. A counted cycle required an advancing movie clock, a Stop callback, all 793,800 PCM frames from track one, positive PCM output for track two and another Stop callback. The AVI had SHA-256 `30113e09d4fb0235015877ccfb8395ebdacd26a4c60df1b7d5af6d4b3323e348`.
+
+| Short AVI source | Consecutive complete cycles | State at the measurement cutoff |
+| --- | ---: | --- |
+| Guest disk | 38 | Cycle 39 had started |
+| HTTP from PC | 38 | Cycle 39 had started |
+
+After the full feature and a local soundtrack, opening a different 3,703,212,188-byte local AVI failed. Kodi logged 4,748 KiB available at movie open. FFmpeg opened both streams, then the player reported `Couldn't create audio thread` and returned to Home. On three fresh starts the same file's playback clock advanced and Stop returned control. A fresh start followed by the soundtrack alone also succeeded. In a separate trial after a short HTTP movie and two MP3 tracks, the boot dashboard reappeared before advancing local playback could be confirmed. That trial did not capture an audio-thread error. The failure after the full feature and the title exit therefore have separate evidence.
+
+Fresh xemu boots then replayed the same large file after controlled preconditions. For the HTTP precondition, Kodi played the feature for eight more seconds after clock verification and stopped it. For the album, Kodi advanced from the first MP3 into the second track and stopped. A verified large-file start required clock progress, a successful Stop and a retained decoder progress log. The guest memory API supplied the pre-open free-memory figures.
+
+| Installed RAM and title setting | Preceding playback | Large local movie outcome | Free before open |
+| --- | --- | --- | ---: |
+| 64 MiB, title limited | HTTP movie and album | Both boots logged decoder thread creation failure and returned to the boot dashboard | 5,580 and 5,584 KiB |
+| 128 MiB, title unrestricted | HTTP movie and album | Both boots played and stopped | 51,636 and 51,768 KiB |
+| 64 MiB, title limited | HTTP movie only | One played and stopped, one logged decoder thread creation failure and returned to the boot dashboard, one lost the control connection with the final guest state unconfirmed | 5,720 / 5,656 / 5,592 KiB respectively |
+| 64 MiB, title limited | Album only | All three played and stopped | 8,408-8,536 KiB |
+| 64 MiB, title limited | Fresh Home | Played and stopped | 8,488 KiB |
+
+On each confirmed decoder-thread failure Kodi emitted its playback-start callback, then logged `cannot start decoder: thread constructor failed: Unknown error`. The host independently found the boot dashboard on guest FTP. The failed cold-control setup was retried from a new guest before counting its result. The unrestricted executable had SHA-256 `18e83f5a6b4accb2eb42e290c2e9bb84bffdf8a761fdd4e25d01bef71d16f98f`. Its only difference from the limited executable was the title memory flag.
+
+The final four boots crossed installed RAM with that flag, using the same short HTTP movie, album and large local movie in each case. The guest reported the configured installed RAM in all four runs. With 128 MiB installed and the title limited, one boot failed to create the decoder thread and returned to the boot dashboard at 5,512 KiB free. The second played and stopped at 5,836 KiB free. With 64 MiB installed and the title unrestricted, both boots played and stopped at 5,708 and 6,152 KiB free. This reproduces the failure on a guest configured like the title-limited 128 MiB console. These sample sizes and overlapping memory readings do not establish a fixed failure threshold. A matched physical run with both title settings remains open.
+
 #### Physical Xbox overnight run, December 11–12, 2026
 
 The 128 MiB Xbox streamed the 1,087,476,578-byte feature over the LAN. Kodi reported fullscreen playback through 1:42:01.386, then returned to the dashboard and opened the short synthetic movie. No Stop was scheduled during the feature. The largest interval between successful feature samples was 9.34 seconds. The first 118-second HDMI sample contained audio and 12 distinct frames sampled ten seconds apart. The recovered player log confirms natural EOF at 6,122.187 s, with 146,782 decoded frames, 146,735 presented frames, 47 late pictures, zero buffer drops and 12 audio underruns. Kodi marked the feature watched. The sparse HDMI samples do not measure frame pacing.
