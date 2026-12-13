@@ -24,6 +24,8 @@
 #include "settings/MediaSourceSettings.h"
 #include "storage/MediaManager.h"
 #include "utils/StringUtils.h"
+#include "utils/HTMLUtil.h"
+#include "utils/CharsetConverter.h"
 #include "utils/URIUtils.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoTag.h"
@@ -94,6 +96,30 @@ public:
 
 
 };
+
+Json MovieMetadata(Catalog& catalog, const Candidate& match)
+{
+  auto meta = Json::parse(catalog.Get(std::string(provider) + "/meta/movie/" + match.id + ".json",
+                                      1024 * 1024)).at("meta");
+  if (meta.value("id", "") != match.id)
+    throw std::runtime_error("The provider returned a different movie.");
+  return meta;
+}
+
+std::string Synopsis(const Json& meta, const char* field)
+{
+  const auto value = meta.find(field);
+  if (value == meta.end() || !value->is_string())
+    return {};
+  auto text = value->get<std::string>();
+  HTML::CHTMLUtil::RemoveTags(text);
+  std::wstring wide, decoded;
+  g_charsetConverter.utf8ToW(text, wide);
+  HTML::CHTMLUtil::ConvertHTMLToW(wide, decoded);
+  g_charsetConverter.wToUTF8(decoded, text);
+  StringUtils::Trim(text);
+  return text;
+}
 
 std::string SavePoster(Catalog& catalog, const std::string& key, const std::string& url)
 {
@@ -291,7 +317,7 @@ void Refresh()
 
 int ScanXboxMovieArt(const std::vector<std::string>& args)
 {
-  unsigned saved = 0, skipped = 0;
+  unsigned saved = 0, skipped = 0, plots = 0;
   std::string message;
   try
   {
@@ -316,12 +342,12 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
       CUtil::GetFilenameIdentifier(filename, type, id);
       library.push_back({tag->m_iDbId, tag->m_strFileNameAndPath, tag->m_strTitle, year,
                          type == "imdb" ? id : ""});
-      if (!HasPoster(db, tag->m_iDbId))
+      if (!HasPoster(db, tag->m_iDbId) || tag->m_strPlot.empty())
         movies.push_back(library.back());
     }
     std::vector<std::string> options;
     if (!movies.empty())
-      options.push_back(fmt::format("Find {} missing posters", movies.size()));
+      options.push_back(fmt::format("Fill missing artwork and synopses for {} movies", movies.size()));
     options.push_back("Scan a movie folder");
     const int change = static_cast<int>(options.size());
     options.push_back("Change or remove a movie poster");
@@ -370,7 +396,8 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
     {
       CVideoInfoTag tag;
       bool exists = db.GetMovieInfo(movie.path, tag, movie.id);
-      if (!review && exists && HasPoster(db, tag.m_iDbId))
+      bool keepPoster = !review && exists && HasPoster(db, tag.m_iDbId);
+      if (keepPoster && !tag.m_strPlot.empty())
         continue;
       auto poster = review ? std::string{} : LocalPoster(movie.path);
       if (!exists)
@@ -378,12 +405,31 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
         tag.m_strFileNameAndPath = movie.path;
         tag.m_strTitle = movie.title;
       }
+      // Save local artwork before any optional network lookup.
+      if (!keepPoster && !review && !poster.empty() && tag.m_strPlot.empty())
+      {
+        if (!exists)
+          tag.m_iDbId = db.SetDetailsForMovie(tag, {{"poster", poster}});
+        else
+          db.SetArtForItem(tag.m_iDbId, MediaTypeMovie, "poster", poster);
+        if (tag.m_iDbId < 0 || db.GetArtForItem(tag.m_iDbId, MediaTypeMovie, "poster") != poster)
+          throw std::runtime_error("Could not save the local poster.");
+        keepPoster = true;
+        ++saved;
+      }
       std::set<std::string> changed{"art.altered"};
-      if (poster.empty())
+      if (poster.empty() || tag.m_strPlot.empty())
       {
         if (!catalog)
           catalog = XboxArtwork::Busy(heading, "Connecting to Cinemeta", [] { return std::make_unique<Catalog>(); });
-        auto match = Match(*catalog, movie, review);
+        auto lookup = movie;
+        if (keepPoster && !ImdbId(lookup.imdb))
+        {
+          lookup.imdb = tag.GetUniqueID("imdb");
+          if (!ImdbId(lookup.imdb))
+            lookup.imdb = tag.GetUniqueID();
+        }
+        auto match = Match(*catalog, lookup, review);
         if (!match)
         {
           ++skipped;
@@ -393,14 +439,23 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
         poster = XboxArtwork::Busy(heading, "Getting the poster for " + match->title,
                       [&]
                       {
-                        meta = Json::parse(catalog->Get(std::string(provider) + "/meta/movie/" +
-                                                            match->id + ".json",
-                                                        1024 * 1024))
-                                   .at("meta");
-                        if (meta.value("id", "") != match->id)
-                          throw std::runtime_error("The provider returned a different movie.");
+                        meta = MovieMetadata(*catalog, *match);
+                        if (keepPoster || !poster.empty())
+                          return poster;
                         return SavePoster(*catalog, match->id, meta.value("poster", ""));
                       });
+        if (keepPoster)
+        {
+          const auto plot = Synopsis(meta, "description");
+          if (!plot.empty())
+          {
+            if (!db.SetSingleValue(VideoDbContentType::MOVIES, tag.m_iDbId, VIDEODB_ID_PLOT, plot))
+              throw std::runtime_error("Could not save the movie synopsis.");
+            ++plots;
+          }
+          else ++skipped;
+          continue;
+        }
         if (poster.empty())
         {
           ++skipped;
@@ -415,7 +470,7 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
           continue;
         }
         if (tag.m_strPlot.empty())
-          tag.m_strPlot = meta.value("description", "");
+          tag.m_strPlot = Synopsis(meta, "description");
         if (!exists)
           tag.m_strTitle = meta.value("name", movie.title);
         const auto year = meta.value("releaseInfo", match->year);
@@ -446,11 +501,11 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
   {
     message = std::string(e.what()) + "[CR]";
   }
-  if (saved)
+  if (saved || plots)
     Refresh();
   kodi::web::RecordSetupResult("movie_posters",saved,skipped,message);
   CGUIDialogOK::ShowAndGetInput(
-      heading, message + fmt::format("{} posters added. {} movies skipped.", saved, skipped));
+      heading, message + fmt::format("{} posters added. {} synopses filled without downloading a poster. {} movies skipped.", saved, plots, skipped));
   auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
   if (saved && windows.GetActiveWindow() == WINDOW_HOME)
   {
@@ -510,11 +565,11 @@ std::string TvPoster(Catalog& catalog, const Json& item, const std::string& key)
 int ScanXboxTvArt(const std::vector<std::string>&)
 {
   const std::string title = "Find TV artwork";
-  unsigned int saved = 0;
+  unsigned int saved = 0, plots = 0;
   std::string error;
   try
   {
-    XboxArtwork::Busy(title, "Looking for missing posters on TVmaze", [&]
+    XboxArtwork::Busy(title, "Looking for missing artwork and episode synopses on TVmaze", [&]
     {
       CVideoDatabase db;
       CFileItemList shows;
@@ -538,10 +593,35 @@ int ScanXboxTvArt(const std::vector<std::string>&)
             missing[info->m_iSeason] = info->m_iDbId;
         }
         const bool needsShow = db.GetArtForItem(id, MediaTypeTvShow, "poster").empty();
-        if (!needsShow && missing.empty()) continue;
+        CVideoDatabase::Filter filter;
+        filter.AppendWhere(db.PrepareSQL("idShow = %i AND COALESCE(c01, '') = ''", id));
+        CFileItemList episodes;
+        if (!db.GetEpisodesByWhere("videodb://tvshows/titles/", filter, episodes))
+          throw std::runtime_error("Could not read episodes missing a synopsis.");
+        if (!needsShow && missing.empty() && episodes.IsEmpty()) continue;
         const auto show = FindSeries(catalog, *tag);
         if (show.is_null()) continue;
         const auto providerId = std::to_string(show.at("id").get<int>());
+        for (const auto& episode : episodes)
+        {
+          const auto* info = episode->GetVideoInfoTag();
+          if (!info || info->m_iEpisode < 1 || info->m_iSeason < 1)
+            continue;
+          const auto url = fmt::format("https://api.tvmaze.com/shows/{}/episodebynumber?season={}&number={}",
+                                       providerId, info->m_iSeason, info->m_iEpisode);
+          const auto body = catalog.Get(url, 256 * 1024, false, true);
+          if (body.empty()) continue;
+          const auto record = Json::parse(body);
+          if (record.value("season", -1) != info->m_iSeason ||
+              record.value("number", -1) != info->m_iEpisode ||
+              !StringUtils::EqualsNoCase(record.value("name", ""), info->m_strTitle))
+            continue;
+          const auto plot = Synopsis(record, "summary");
+          if (plot.empty()) continue;
+          if (!db.SetSingleValue(VideoDbContentType::EPISODES, info->m_iDbId, VIDEODB_ID_EPISODE_PLOT, plot))
+            throw std::runtime_error("Could not save the episode synopsis.");
+          ++plots;
+        }
         auto save = [&](int dbId, const MediaType& type, const Json& record, const std::string& key)
         {
           const auto poster = TvPoster(catalog, record, key);
@@ -566,7 +646,7 @@ int ScanXboxTvArt(const std::vector<std::string>&)
   }
   catch (const Cancelled&) { error = "Stopped. "; }
   catch (const std::exception& e) { error = std::string(e.what()) + "[CR]"; }
-  if (saved) Refresh();
-  CGUIDialogOK::ShowAndGetInput(title, error + fmt::format("{} missing posters added from TVmaze.", saved));
+  if (saved || plots) Refresh();
+  CGUIDialogOK::ShowAndGetInput(title, error + fmt::format("{} posters and {} episode synopses added from TVmaze.", saved, plots));
   return 0;
 }

@@ -7,7 +7,7 @@
 			<param name="breadcrumbs_label" value="Watch / All videos"/>
 		</include>
 		<control type="panel" id="510">
-			<left>75</left><right>75</right><top>140</top><height>850</height>
+			<left>75</left><right>650</right><top>140</top><height>850</height>
 			<onleft>610</onleft>
 			<ondown>610</ondown>
 			<itemlayout width="320" height="425">
@@ -21,6 +21,18 @@
 				</include>
 			</focusedlayout>
 			<content target="videos">multipath://videodb%3a%2f%2ftvshows%2ftitles%2f/videodb%3a%2f%2fmovies%2ftitles%2f/</content>
+		</control>
+		<control type="group">
+			<left>1310</left><right>80</right><top>140</top>
+			<control type="textbox">
+				<width>530</width><height>110</height><font>font36_title</font>
+				<label>$INFO[Container(510).ListItem.Label]</label>
+			</control>
+			<control type="textbox">
+				<top>120</top><width>530</width><height>670</height><font>font27</font>
+				<label>$INFO[Container(510).ListItem.Plot]</label>
+				<autoscroll delay="7000" time="3000" repeat="5000">Skin.HasSetting(autoscroll)</autoscroll>
+			</control>
 		</control>
 		<control type="grouplist" id="610">
 			<left>90</left><right>90</right><bottom>12</bottom><height>68</height>
