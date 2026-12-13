@@ -72,6 +72,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "Expected a compact audio index, got %d of %d entries\n", compact, entries);
         return 1;
     }
+    int video_entries = avformat_index_get_entries_count(dense->streams[0]);
+    int video_compact = avformat_index_get_entries_count(small->streams[0]);
+    if (!video_compact || video_compact >= video_entries)
+        return 1;
     const int percentages[] = {0, 79, 23, 51, 91, 5, 79};
     for (unsigned n = 0; n < sizeof(percentages)/sizeof(percentages[0]); ++n) {
         int64_t target = (duration - AV_TIME_BASE) / 100 * percentages[n];
@@ -89,10 +93,17 @@ int main(int argc, char **argv)
                 }
     }
     if (av_seek_frame(small, 1, 16, AVSEEK_FLAG_BACKWARD) < 0 ||
+        avformat_index_get_entries_count(small->streams[1]) != entries ||
+        avformat_index_get_entries_count(small->streams[0]) != video_entries)
+        return 1;
+    avformat_close_input(&small);
+    small = open_movie(argv[1], 1);
+    if (av_seek_frame(small, 0, 16, AVSEEK_FLAG_ANY | AVSEEK_FLAG_BACKWARD) < 0 ||
+        avformat_index_get_entries_count(small->streams[0]) != video_entries ||
         avformat_index_get_entries_count(small->streams[1]) != entries)
         return 1;
-    printf("Seven seeks matched both streams. Audio index %d -> %d, dense fallback verified.\n",
-           entries, compact);
+    printf("Seven seeks matched both streams. Audio index %d -> %d, video index %d -> %d, dense fallback verified.\n",
+           entries, compact, video_entries, video_compact);
     avformat_close_input(&dense);
     avformat_close_input(&small);
     return 0;

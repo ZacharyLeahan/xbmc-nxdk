@@ -86,7 +86,9 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
 #if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
-  if (KODI::MEMORY::TitleMemoryBudget(memory) < 96 * 1024 * 1024)
+  // Long OpenDML indexes can occupy several MiB even on an expanded console.
+  if (KODI::MEMORY::TitleMemoryBudget(memory) < 96 * 1024 * 1024 ||
+      p.m_file.GetLength() > INT32_MAX)
     av_dict_set(&options, "compact_mp3_index", "1", 0);
 #endif
   const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, &options);
@@ -96,6 +98,7 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
   m_videoIndex = av_find_best_stream(m_format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
   if (m_videoIndex < 0) { CLog::Log(LOGERROR, "MP4 missing video {}", m_videoIndex); return false; }
   AVStream* video = m_format->streams[m_videoIndex];
+  CLog::Log(LOGDEBUG, "FFmpeg video seek index: {} entries", avformat_index_get_entries_count(video));
   // The MOV demuxer leaves MPEG-4 Part 2 dimensions to the decoder.
   // Probe the first packets before allocating the display surface.
   if ((!video->codecpar->width || !video->codecpar->height) &&

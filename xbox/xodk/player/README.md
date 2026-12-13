@@ -12,15 +12,18 @@ make -f xbox/xodk/player/Makefile
 
 Deploy the player to its own writable Xbox HDD directory. Beside default.xbe, put the absolute Xbox AVI path on line one of movie.txt and the initial position in seconds on line two. The tested configuration decodes MPEG-4 Part 2 and stereo MP3. A toggles pause, left and right seek ten seconds, and B saves the path and position to bookmark.txt and returns to the dashboard. Copy bookmark.txt to movie.txt to replay from that position. playback.log records counters and the first displayed stream timestamp.
 
-The full Kodi application enables a compact MP3 index on 64 MiB consoles.
-For a two-stream interleaved OpenDML AVI it keeps audio packet positions across
-the entire file. A seek starts at a known audio packet before the video
-keyframe, then decodes forward to the requested time. Audio-directed seeks
-and non-interleaved playback use the complete index.
+Kodi requests compact OpenDML indexes on titles with a 64 MiB budget and
+for files larger than 2 GiB on expanded consoles. For interleaved MPEG-4/MP3
+AVI, the demuxer keeps every video keyframe, periodic packet positions, and
+the positions bounding each index chunk. It still reads every media packet.
+A seek starts at a known audio packet and resumes video at its keyframe.
+Audio-directed seeks, arbitrary-frame seeks and non-interleaved playback
+restore the dense indexes from the original OpenDML directory.
 
 ### Checking AVI seek accuracy
 
-Build the host FFmpeg libraries with `avi-compact-index.patch` applied and
+Build the host FFmpeg libraries with `avi-compact-index.patch` followed by
+`avi-video-index.patch` and
 point `PKG_CONFIG_PATH` at that build. From the repository root, run these
 commands in a temporary output directory by setting `out` to its path.
 
@@ -37,5 +40,5 @@ cc -std=c17 "$tests/avi-seek.c" -o "$out/avi-seek" \
 ```
 
 The test compares the positions, timestamps and sizes of audio and video packets
-after seven forward and backward seeks, then checks that an audio-directed seek
-restores the dense index. It also accepts a full-length two-stream OpenDML AVI.
+after seven forward and backward seeks, then checks that both audio-directed and arbitrary-frame video seeks
+restore the dense indexes. It also accepts a full-length two-stream OpenDML AVI.
