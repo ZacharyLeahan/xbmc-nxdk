@@ -1,0 +1,6 @@
+// Generated from the shipped SKILL.md bytes.
+#pragma once
+struct XboxSkill { const char *name, *description, *text, *digest; };
+inline constexpr XboxSkill xboxSkills[] = {
+@XBOX_SKILL_ROWS@
+};

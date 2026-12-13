@@ -1,0 +1,6 @@
+---
+name: xbox-remote-access
+description: Connect a personal agent, set up Tailscale or ngrok, and verify a remote-access handoff.
+---
+
+Call remote_access.get_state first. If ready_on_console is true, the provider is already paired. Never send an already-paired user through the first-time phone flow. For a reachability question on a different ingress, have the connector try a second authenticated get_state through the destination and compare instance_id. If the client cannot make the probe or it fails, say that client reachability is unverified and keep using the working route. A cloud connector needs its own route. If there is no reachable endpoint, use the TV Settings → Services → Remote access → Pair a phone on home Wi-Fi for initial ngrok pairing, or Set up Tailscale for a tailnet-capable connector. When explicitly asked to enable a provider, use remote_access.begin_setup and follow the TV steps. Poll setup_status with its setup_id. Keep credentials, pairing codes and provider login in the trusted phone or TV UI. Keep the original route active. Provider readiness is only console-side evidence. Open an authenticated second connection from the client, verify the same Xbox, and only then say the route works. If it fails, report which step failed and continue on the original route.

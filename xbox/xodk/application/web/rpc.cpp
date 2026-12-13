@@ -17,6 +17,17 @@
 #include "utils/StringUtils.h"
 #include <mutex>
 #include "McpDepth.h"
+#include "McpSkills.h"
+#include "LibrarySetup.h"
+#include "../tailscale/Enrollment.h"
+#include "NgrokSetup.h"
+#include "programs/GamePreviewRepair.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
+#include "settings/lib/Setting.h"
+#include <deque>
+int ScanXboxAlbumArt(const std::vector<std::string>&);
+int ScanXboxMovieArt(const std::vector<std::string>&);
 #include "Thermals.h"
 #include "FanController.h"
 #include "guilib/JpegIO.h"
@@ -774,6 +785,9 @@ Json ControllerPorts()
   return {{"controller_count", controllers}, {"ports", ports}, {"unmapped_devices", unmapped}};
 }
 
+#include "LibraryActions.inc"
+#include "RemoteAccess.inc"
+
 Json Media(const Json& args);
 
 Json Dashboard(const Json& args)
@@ -824,6 +838,7 @@ Json Dashboard(const Json& args)
 Json Media(const Json& args)
 {
   const auto action = args.at("action").get<std::string>();
+  if (action == "search_albums" || action == "album_details" || action == "play_album") return AlbumAction(args);
   if (action == "search" || action == "recent")
   {
     const auto query = args.value("query", std::string{});
@@ -895,8 +910,62 @@ Json Call(const Json& request)
 }
 } // namespace
 
+void RecordPreviewCoverage(int games, int missing)
+{
+  coverage = {ProfilePath(),games,missing,KeQueryInterruptTime()};
+}
+void RecordSetupResult(const char* activity,unsigned saved,unsigned skipped,const std::string& message)
+{
+  for (auto& j : jobs)
+    if (j.state=="waiting_on_tv" && j.activity==activity && j.profile==ProfilePath())
+      j.outcome = {{"saved",saved},{"skipped",skipped},{"message",message}};
+}
+int RunSetupJob(const std::vector<std::string>& parameters)
+{
+  if (parameters.size()!=1) return -1;
+  for (auto& [provider,session] : pairSessions)
+    if (session.id==parameters.front() && !session.dispatched)
+    {
+      session.dispatched=true;
+      if (KeQueryInterruptTime()-session.started >= 600*ticksPerSecond || RemoteProvider(provider)["ready_on_console"]==true) return 0;
+      auto settings=CServiceBroker::GetSettingsComponent()->GetSettings();
+      auto setting=settings->GetSetting("services."+provider+"pair");
+      if (setting) setting->OnSettingAction(setting);
+      return 0;
+    }
+  for (auto& j : jobs)
+  {
+    if (j.id!=parameters.front() || j.state!="queued") continue;
+    if (j.profile!=ProfilePath()) { j.state="cancelled"; return 0; }
+    j.state="waiting_on_tv";
+    try
+    {
+      if (j.activity=="album_art" && SourcesUnlocked("music")) ScanXboxAlbumArt({});
+      else if (j.activity=="movie_posters" && SourcesUnlocked("video")) ScanXboxMovieArt({"indexed"});
+      else if (j.activity=="game_previews")
+      {
+        CFileItemList list;
+        auto index=XFILE::CConsoleDirectory().OpenWallIndex();
+        if (!index) throw std::runtime_error("Game library unavailable");
+        const int total=index->Count({},false);
+        ReadWallPage(*index,list,{},false,j.offset,48,{});
+        index.reset();
+        if (!list.IsEmpty()) AuditGameMedia(list);
+        if (j.outcome.is_null()) j.outcome={{"audit_finished",false}};
+        j.outcome["checked_page_size"]=list.Size();
+        j.outcome["library_total"]=total;
+        j.outcome["next_offset"]=list.Size() && j.offset+list.Size()<total ? Json(j.offset+list.Size()) : Json(nullptr);
+      }
+      j.state=j.outcome.is_null() ? "closed_on_tv" : "finished";
+    }
+    catch (...) { j.state="failed"; }
+    return 0;
+  }
+  return -1;
+}
+
 // Stateless Streamable HTTP, MCP revision used by issue #29.
-std::string DispatchMcp(const std::string& body)
+std::string DispatchMcp(const std::string& body, const std::string& ingress, McpHttp& http)
 {
   if (!WithinMcpDepthLimit(body))
     return R"({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"JSON exceeds nesting limit"}})";
@@ -911,23 +980,72 @@ std::string DispatchMcp(const std::string& body)
   if (!request.is_object() || !request.contains("method") || !request["method"].is_string() ||
       !request.contains("jsonrpc") || request["jsonrpc"] != "2.0")
     return error(-32600, "Invalid request");
-  if (!request.contains("id"))
-    return {};
-  if (!request["id"].is_string() && !request["id"].is_number_integer())
+  if (request.contains("id") && !request["id"].is_string() && !request["id"].is_number_integer())
     return error(-32600, "Invalid request ID");
-  reply["id"] = request["id"];
+  reply["id"] = request.value("id", Json(nullptr));
   const auto params = request.value("params", empty);
   if (!params.is_object())
     return error(-32602, "Expected object parameters");
   const auto& method = request["method"];
-  if (method == "initialize")
+  const auto meta = params.value("_meta",Json(nullptr));
+  const bool modern = meta.is_object() && meta.contains("io.modelcontextprotocol/protocolVersion");
+  const bool compatibilityInit = method == "initialize" && !modern;
+  const bool versioned = modern || (!http.version.empty() && http.version != "2025-11-25" && !compatibilityInit);
+  if (versioned)
+  {
+    http.status = "400 Bad Request";
+    if (!modern || http.version.empty() || meta["io.modelcontextprotocol/protocolVersion"] != http.version)
+      return error(-32020, "MCP-Protocol-Version does not match request metadata");
+    if (http.version != "2026-07-28")
+    {
+      reply["error"] = {{"code",-32022},{"message","Unsupported protocol version"},
+                        {"data",{{"supported",{"2026-07-28","2025-11-25"}},{"requested",http.version}}}};
+      return reply.dump();
+    }
+    if (http.method != method)
+      return error(-32020, "Mcp-Method does not match request method");
+    if (method == "tools/call" || method == "resources/read" || method == "prompts/get")
+    {
+      const auto key = method == "resources/read" ? "uri" : "name";
+      auto mirrored = http.name;
+      if (mirrored.size() >= 11 && mirrored.compare(0,9,"=?base64?") == 0 &&
+          mirrored.compare(mirrored.size()-2,2,"?=") == 0)
+      {
+        const auto encoded = mirrored.substr(9,mirrored.size()-11);
+        mirrored = Base64::Decode(encoded);
+        if (Base64::Encode(mirrored) != encoded) return error(-32020,"Invalid Mcp-Name encoding");
+      }
+      if (mirrored.empty() || !params.contains(key) || params[key] != mirrored)
+        return error(-32020,"Mcp-Name does not match request parameters");
+    }
+    http.status = "200 OK";
+  }
+  if (!request.contains("id")) return {};
+  if (modern || method == "server/discover")
+  {
+    if (!modern || meta["io.modelcontextprotocol/protocolVersion"]!="2026-07-28" ||
+        (meta.contains("io.modelcontextprotocol/clientInfo") && !meta.at("io.modelcontextprotocol/clientInfo").is_object()) ||
+        !meta.contains("io.modelcontextprotocol/clientCapabilities") || !meta.at("io.modelcontextprotocol/clientCapabilities").is_object())
+    {
+      http.status = "400 Bad Request";
+      return error(-32602,"Missing or unsupported MCP request metadata");
+    }
+  }
+  if (method == "server/discover" || method == "skills/list" || method == "skills/get" ||
+      method == "resources/list" || method == "resources/read")
+  {
+    try { reply["result"] = SkillResponse(method, params); }
+    catch (...) { return error(-32602, "Invalid skill resource or parameters"); }
+  }
+  else if (method == "initialize")
   {
     if (!params.contains("protocolVersion") || !params["protocolVersion"].is_string() ||
         !params.contains("clientInfo") || !params["clientInfo"].is_object() ||
         !params.contains("capabilities") || !params["capabilities"].is_object())
       return error(-32602, "Invalid initialize parameters");
-    reply["result"] = {{"protocolVersion", "2025-11-25"}, {"capabilities", {{"tools", empty}}},
-                       {"serverInfo", {{"name", "kodi-xbox"}, {"version", "0.1"}}}};
+    const char* version = params["protocolVersion"] == "2026-07-28" ? "2026-07-28" : "2025-11-25";
+    reply["result"] = {{"protocolVersion", version}, {"capabilities", SkillCapabilities()},
+                       {"serverInfo", {{"name", "kodi-xbox"}, {"version", "0.2"}}}};
   }
   else if (method == "ping")
     reply["result"] = empty;
@@ -945,6 +1063,7 @@ std::string DispatchMcp(const std::string& body)
     Json properties = {{"action", action},
       {"filters", {{"type", "object"}, {"description", "Field names from filters; each value is an array of alternatives. Use null for unknown metadata."},
                    {"additionalProperties", {{"type", "array"}, {"items", {{"type", {"string", "null"}}}}}}}},
+      {"query",{{"type","string"},{"description","Optional case-insensitive substring for filter_values."}}},
       {"field", {{"type", "string"}, {"description", "Field for filter_values; counts predict toggling each choice."}}},
       {"game_id", {{"type", "string"}, {"description", "ID from search for details or focus. Focus selects a cover on the current results wall."}}},
       {"version_index", {{"type", "integer"}, {"minimum", 0}, {"description", "Launch only. Select an installed version from details."}}},
@@ -957,10 +1076,11 @@ std::string DispatchMcp(const std::string& body)
     Json screenshot = {{"name", "screenshot"}, {"description", "Capture the current Kodi screen on the Xbox and return it as a JPEG image."},
       {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
       {"annotations", {{"readOnlyHint", true}}}};
-    Json media = {{"name", "media"}, {"description", "Search movies by title, browse recently added movies, see what is playing and time remaining, or pause and resume playback."},
+    Json media = {{"name", "media"}, {"description", "Find albums or movies by title, read album tracks or play the selected album by ID, browse recently added movies, see what is playing and time remaining, or pause and resume playback."},
       {"inputSchema", {{"type", "object"}, {"required", {"action"}}, {"additionalProperties", false},
-        {"properties", {{"action", {{"type", "string"}, {"enum", {"search", "recent", "now_playing", "pause", "resume"}}}},
-                        {"query", {{"type", "string"}, {"description", "Movie title or substring, required for search."}}},
+        {"properties", {{"action", {{"type", "string"}, {"enum", {"search", "recent", "search_albums","album_details","play_album","now_playing", "pause", "resume"}}}},
+                        {"album_id",{{"type","integer"},{"minimum",1}}},
+                        {"query", {{"type", "string"}, {"description", "Album or movie title or substring, required for search."}}},
                         {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}},
                         {"offset", {{"type", "integer"}, {"minimum", 0}}}}}}}};
     Json fan = {{"name", "fan"},
@@ -975,7 +1095,19 @@ std::string DispatchMcp(const std::string& body)
       {"inputSchema", {{"type", "object"}, {"required", {"minutes"}}, {"additionalProperties", false},
                        {"properties", {{"minutes", {{"type", "integer"}, {"minimum", 1}, {"maximum", 240}}}}}}},
       {"annotations", {{"readOnlyHint", true}}}};
-    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot, fan, history})}};
+    auto workflow = [&](const char* name,const char* description,Json actions,Json extra) {
+      extra["action"] = {{"type","string"},{"enum",actions}};
+      return Json{{"name",name},{"description",description},{"inputSchema",{{"type","object"},
+          {"properties",extra},{"additionalProperties",false},{"required",{"action"}}}}};
+    };
+    const Json stringField = {{"type","string"}};
+    auto setup = workflow("setup","Assess collection gaps, start a requested TV maintenance job, or read job status.",
+      {"assess","start","status"},{{"activity",{{"type","string"},{"enum",{"album_art","movie_posters","game_previews"}}}},
+      {"request_id",stringField},{"job_id",stringField},{"offset",{{"type","integer"},{"minimum",0},{"description","Game audit page start. Up to 48 tiles per job."}}}});
+    auto remote = workflow("remote_access","Inspect connectivity, begin provider pairing on the TV, or poll a handoff.",
+      {"get_state","begin_setup","setup_status"},{{"provider",{{"type","string"},{"enum",{"tailscale","ngrok"}}}},
+      {"setup_id",stringField}});
+    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot, fan, history, setup, remote})}};
   }
   else if (method == "tools/call")
   {
@@ -988,6 +1120,7 @@ std::string DispatchMcp(const std::string& body)
       if (name == "screenshot" && args.empty())
       {
         reply["result"] = {{"content", Json::array({Screenshot()})}};
+        if (modern) reply["result"]["resultType"] = "complete";
         return reply.dump();
       }
       if (name == "games") status = Methods("Xbox.Games", args);
@@ -1002,6 +1135,8 @@ std::string DispatchMcp(const std::string& body)
                args.at("minutes") >= 1 && args.at("minutes") <= 240)
         status = kodi::thermal::History(args.at("minutes").get<int>());
       else if (name == "dashboard") status = Dashboard(args);
+      else if (name == "setup") status = Setup(args);
+      else if (name == "remote_access") status = RemoteAccess(args,ingress);
       else if (name == "media") status = Media(args);
       else if (name == "dashboard_status" && args.empty())
         status = Methods("Xbox.GetDashboardStatus", empty);
@@ -1012,13 +1147,23 @@ std::string DispatchMcp(const std::string& body)
     catch (const std::runtime_error& e)
     {
       reply["result"] = {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", e.what()}}})}};
+      if (modern) reply["result"]["resultType"] = "complete";
       return reply.dump();
     }
     reply["result"] = {{"structuredContent", status},
                        {"content", Json::array({{{"type", "text"}, {"text", status.dump()}}})}};
   }
   else
+  {
+    if (modern) http.status = "404 Not Found";
     return error(-32601, "Method not found");
+  }
+  if (modern && reply.contains("result"))
+  {
+    auto& result = reply["result"];
+    result["resultType"]="complete";
+    if (method=="tools/list") { result["ttlMs"]=300000; result["cacheScope"]="public"; }
+  }
   return reply.dump();
 }
 

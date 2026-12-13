@@ -141,6 +141,20 @@ Targets are clamped to 40–68 °C. Manual duty is clamped to 20–100% unless t
 
 The worker enforces a monotonic deadline independently of the client. Kodi saves the previous settings before applying a manual override and restores them when the override expires, MCP stops, or Kodi exits. It also recovers those settings on startup after an interrupted session. Firmware takes over when Kodi exits because the software curve runs inside Kodi.
 
+### Test MCP skills with a local model
+
+The Xbox serves content search, library setup, remote access, and cooling skills through the same MCP endpoint as the existing tools. Hosts can discover the catalog through 2026-07-28 `server/discover` or the compatibility `initialize` handshake. Both paths advertise resources and the skills extension. Modern HTTP callers send the revision in each request, mirror the method in `Mcp-Method`, and mirror the name or URI in `Mcp-Name` for tool calls and resource reads. An unsupported revision returns HTTP 400 with the supported versions. Verify each resource against the byte size and SHA-256 digest in its manifest before loading it. Album and poster assessments count indexed artwork assignments. Game-preview audits check local files and installed variants in pages of up to 48 tiles. A person can review candidates on TV. Poll the returned job ID to distinguish queued work, TV interaction and the outcome.
+
+With Ollama running locally, run the smoke client from the repository root. Set `MUSE_MCP_AUTH` in the environment to the complete authorization header for your endpoint. Use the existing Xbox web credentials on LAN, or the agent bearer credential on ngrok.
+
+```sh
+ollama pull qwen3:4b-instruct
+python xbox/tools/muse-smoke.py http://XBOX:PORT/mcp --suite
+python xbox/tools/muse-smoke.py http://XBOX:PORT/mcp
+```
+
+The suite fetches the deployed skill manifests, Markdown and tool schemas, then supplies controlled tool results for repeatable model tests. Interactive mode reads the live profile and keeps IDs across follow-ups. Live mutations are disabled in the smoke client. For handoff tests, configure the second endpoint and its own credentials with `MUSE_TAILSCALE_ENDPOINT` and `MUSE_TAILSCALE_AUTH`, or their `MUSE_NGROK_` equivalents. The client compares the answering Kodi instance and ingress route. [Client](tools/muse-smoke.py) · [Workflow specification](MCP-SKILLS-SPEC.md)
+
 ### Search from the phone dashboard
 
 In Play, tap the magnifying glass and type a game title, console, publisher, developer, genre or year. Suggestions are labeled by category and update as you type. Tap a console or other attribute to add a filter chip. Keep typing to narrow those games, or tap **Show on Xbox**. Selecting a game title applies it with the existing chips. Tap a chip’s × to remove that filter. The microphone enters search text using supported on-device speech recognition or the phone keyboard’s dictation. Search uses the dashboard’s existing JSON-RPC connection.

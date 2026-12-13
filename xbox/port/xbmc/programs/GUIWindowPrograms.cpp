@@ -541,6 +541,18 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     return static_cast<int>(it - keys.begin());
   };
   const auto action = args.at("action").get<std::string>();
+  const auto query = StringUtils::ToLower(args.value("query",std::string{}));
+  auto filterChoices = [&](auto& choices) {
+    if (query.empty()) return;
+    for (auto it = choices.begin(); it != choices.end();)
+    {
+      if (StringUtils::ToLower(*it).find(query) == std::string::npos)
+        it = choices.erase(it);
+      else
+        ++it;
+    }
+  };
+  if (args.contains("query") && action!="filter_values") throw -32602;
   const auto sort = args.value("sort", std::string{});
   if (args.contains("sort") && (action != "search" || (sort != "last_played" && sort != "play_count")))
     throw -32602;
@@ -592,6 +604,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     std::set<std::string, sortstringbyname> choices;
     disk->Values(field, {}, draft, [&](const auto& value) { choices.insert(value); });
     choices.insert(filters[field].begin(), filters[field].end());
+    filterChoices(choices);
     Json values = Json::array();
     int i = 0;
     for (const auto& choice : choices)
@@ -703,6 +716,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
         choices.insert(rows.back().begin(), rows.back().end());
       }
     choices.insert(filters[field].begin(), filters[field].end());
+    filterChoices(choices);
     Json values = Json::array();
     int index = 0;
     for (const auto& value : choices)

@@ -38,6 +38,7 @@ std::mutex lock;
 struct Request
 {
   std::string body, result;
+  McpHttp http;
   bool done{};
 };
 std::shared_ptr<Request> pending;
@@ -100,8 +101,6 @@ std::string Response(LIBSSH2_CHANNEL* channel, const std::string& domain, const 
     return Reply("401 Unauthorized", {}, "WWW-Authenticate: Bearer realm=\"Xbox MCP\"\r\n");
   if (method != "POST")
     return Reply("405 Method Not Allowed", {}, "Allow: POST\r\n");
-  if (headers.count("mcp-protocol-version") && headers["mcp-protocol-version"] != "2025-11-25")
-    return Reply("400 Bad Request");
   if (headers["content-type"].substr(0, 16) != "application/json")
     return Reply("415 Unsupported Media Type");
   const auto& length = headers["content-length"];
@@ -119,6 +118,7 @@ std::string Response(LIBSSH2_CHANNEL* channel, const std::string& domain, const 
     return Reply("400 Bad Request");
   auto job = std::make_shared<Request>();
   job->body = std::move(input);
+  job->http = {headers["mcp-protocol-version"], headers["mcp-method"], headers["mcp-name"]};
   {
     std::lock_guard guard(lock);
     pending = job;
@@ -130,7 +130,7 @@ std::string Response(LIBSSH2_CHANNEL* channel, const std::string& domain, const 
       if (job->done)
         return job->result.empty()
                    ? Reply("202 Accepted")
-                   : Reply("200 OK", job->result, "Content-Type: application/json\r\n");
+                   : Reply(job->http.status, job->result, "Content-Type: application/json\r\n");
     }
     std::this_thread::sleep_for(10ms);
   }
@@ -367,7 +367,7 @@ void ProcessTunnel()
     std::string result;
     try
     {
-      result = DispatchMcp(job->body);
+      result = DispatchMcp(job->body, "ngrok", job->http);
     }
     catch (const std::exception&)
     {

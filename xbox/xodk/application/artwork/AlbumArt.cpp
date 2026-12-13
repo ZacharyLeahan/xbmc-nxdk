@@ -1,3 +1,4 @@
+#include "../web/LibrarySetup.h"
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "AlbumArt.h"
 
@@ -289,6 +290,7 @@ int ScanXboxAlbumArt(const std::vector<std::string>&)
     CGUIMessage update(GUI_MSG_NOTIFY_ALL, 0, 0, GUI_MSG_UPDATE, 0);
     CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(update);
   }
+  kodi::web::RecordSetupResult("album_art",saved,skipped,message);
   CGUIDialogOK::ShowAndGetInput(
       heading, message + fmt::format("{} covers added. {} albums skipped.", saved, skipped));
   return 0;

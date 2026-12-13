@@ -1,3 +1,4 @@
+#include "LibrarySetup.h"
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GamePreviewRepair.h"
 
@@ -540,8 +541,10 @@ void AuditGameMedia(const CFileItemList& visibleGames)
   // Keep the completed audit available over FTP even if the player backs out.
   std::string reportName;
   bool exported = ExportGaps(result, reportName);
+  unsigned repairs = 0;
   for (;;)
   {
+    kodi::web::RecordPreviewCoverage(result.games,result.games-result.direct-result.grouped);
     std::vector<XboxMediaChoice> writes;
     std::vector<size_t> review, absent;
     for (size_t i = 0; i < result.gaps.size(); ++i)
@@ -578,7 +581,11 @@ void AuditGameMedia(const CFileItemList& visibleGames)
     dialog->Open();
     const int action = dialog->GetSelectedItem();
     if (action < 0)
+    {
+      kodi::web::RecordSetupResult("game_previews",repairs,result.games-result.direct-result.grouped,
+                                   "Local audit closed; skipped counts tiles still missing previews");
       return;
+    }
     if (action == exportRow)
     {
       if (!exported) exported = ExportGaps(result, reportName);
@@ -670,7 +677,7 @@ void AuditGameMedia(const CFileItemList& visibleGames)
         ++result.covers;
       }
       else
-        ++result.direct;
+      { ++repairs; ++result.direct; }
       result.gaps.erase(result.gaps.begin() + i);
     }
   }

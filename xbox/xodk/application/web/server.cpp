@@ -5,6 +5,7 @@
 #include "NgrokSetup.h"
 #include "NgrokPage.h"
 #endif
+#include "../tailscale/Enrollment.h"
 #include "Notifications.h"
 #include "FanController.h"
 
@@ -38,8 +39,10 @@ std::atomic<int> listeningPort{0};
 struct Job
 {
   std::string input, output;
+  McpHttp http;
   bool done{false};
   bool mcp{false};
+  std::string ingress;
   bool setup{false};
 };
 std::mutex jobsLock;
@@ -149,18 +152,26 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
   }
   path = path.substr(0, path.find('?'));
   const bool mcp = path == "/mcp";
+  std::string ingress = "lan";
   if (mcp)
   {
     if (!mcpEnabled)
       return Reply(fd, "404 Not Found");
-    const auto authority = ListeningAuthority();
+    auto authority = ListeningAuthority();
+    const auto mesh = kodi::tailscale::MeshStatus();
+    sockaddr_in local{};
+    socklen_t localLength = sizeof(local);
+    if (getsockname(fd,reinterpret_cast<sockaddr*>(&local),&localLength)==0)
+    {
+      const std::string destination = std::string(inet_ntoa(local.sin_addr))+":"+std::to_string(ntohs(local.sin_port));
+      if (mesh.url=="http://"+destination+"/" && mesh.status==mesh.url)
+      { authority=destination; ingress="tailscale"; }
+    }
     if (authority.empty() || headers["host"] != authority ||
         (headers.count("origin") && headers["origin"] != "http://" + authority))
       return Reply(fd, "403 Forbidden");
     if (method != "POST")
       return Reply(fd, "405 Method Not Allowed", {}, "Allow: POST\r\n");
-    if (headers.count("mcp-protocol-version") && headers["mcp-protocol-version"] != "2025-11-25")
-      return Reply(fd, "400 Bad Request");
   }
   bool setup = false;
 #ifdef KODI_XBOX_NGROK
@@ -225,6 +236,8 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       return Reply(fd, "413 Payload Too Large");
     auto job = std::make_shared<Job>();
     job->mcp = mcp;
+    job->http = {headers["mcp-protocol-version"], headers["mcp-method"], headers["mcp-name"]};
+    job->ingress = ingress;
     job->setup = setup;
     job->input = request.substr(end + 4);
     while (job->input.size() < count && Ready(fd, false))
@@ -250,7 +263,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       if (done && mcp && job->output.empty())
         return Reply(fd, "202 Accepted");
       if (done)
-        return Reply(fd, "200 OK", job->output, "Content-Type: application/json\r\nCache-Control: no-store\r\n");
+        return Reply(fd, job->http.status, job->output, "Content-Type: application/json\r\nCache-Control: no-store\r\n");
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return;
@@ -343,7 +356,7 @@ void Process()
 #ifdef KODI_XBOX_NGROK
         job->setup ? ApplyNgrokSetup(job->input) :
 #endif
-        job->mcp ? DispatchMcp(job->input) : Dispatch(job->input);
+        job->mcp ? DispatchMcp(job->input, job->ingress, job->http) : Dispatch(job->input);
     std::lock_guard lock(jobsLock);
     job->output = std::move(output);
     job->done = true;

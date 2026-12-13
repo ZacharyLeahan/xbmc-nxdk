@@ -1,3 +1,4 @@
+#include "../web/LibrarySetup.h"
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "../artwork/Artwork.h"
 #include "FileItem.h"
@@ -239,7 +240,7 @@ void Refresh()
 }
 } // namespace
 
-int ScanXboxMovieArt(const std::vector<std::string>&)
+int ScanXboxMovieArt(const std::vector<std::string>& args)
 {
   unsigned saved = 0, skipped = 0;
   std::string message;
@@ -268,8 +269,10 @@ int ScanXboxMovieArt(const std::vector<std::string>&)
     if (!movies.empty())
       options.push_back(fmt::format("Find {} missing posters", movies.size()));
     options.push_back("Scan a movie folder");
+    const bool indexed = args == std::vector<std::string>{"indexed"};
+    if (indexed && movies.empty()) { kodi::web::RecordSetupResult("movie_posters",0,0,"Already covered"); return 0; }
     int option =
-        list.IsEmpty()
+        indexed || list.IsEmpty()
             ? 0
             : Choose(movies.empty() ? "All library posters are present" : heading, options);
     if (movies.empty() || option == 1)
@@ -367,6 +370,7 @@ int ScanXboxMovieArt(const std::vector<std::string>&)
   }
   if (saved)
     Refresh();
+  kodi::web::RecordSetupResult("movie_posters",saved,skipped,message);
   CGUIDialogOK::ShowAndGetInput(
       heading, message + fmt::format("{} posters added. {} movies skipped.", saved, skipped));
   auto& windows = CServiceBroker::GetGUI()->GetWindowManager();

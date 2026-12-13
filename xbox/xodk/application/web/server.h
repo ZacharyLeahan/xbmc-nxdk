@@ -6,7 +6,12 @@ namespace kodi::web
 {
 void Start(int port, bool authenticate, const std::string& user, const std::string& password);
 void SetMcpEnabled(bool enabled);
-std::string DispatchMcp(const std::string& body);
+struct McpHttp
+{
+  std::string version, method, name;
+  const char* status{"200 OK"};
+};
+std::string DispatchMcp(const std::string& body, const std::string& ingress, McpHttp& http);
 void Stop(bool wait);
 void Process();
 std::string ListeningAuthority();
