@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "../artwork/Artwork.h"
 #include "FileItem.h"
 #include "GUIInfoManager.h"
 #include "GUIUserMessages.h"
@@ -21,7 +22,6 @@
 #include "guilib/guiinfo/LibraryGUIInfo.h"
 #include "settings/MediaSourceSettings.h"
 #include "storage/MediaManager.h"
-#include "threads/Event.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "video/VideoDatabase.h"
@@ -29,16 +29,13 @@
 
 #include <src/webp/decode.h>
 
-#include <future>
 #include <optional>
 
 #include <nlohmann/json.hpp>
-#include <xodk/network/tls.hpp>
 
 namespace
 {
 using namespace XFILE;
-namespace tls = xodk::network::tls;
 using Json = nlohmann::json;
 constexpr char heading[] = "Find movie artwork";
 constexpr char provider[] = "https://v3-cinemeta.strem.io";
@@ -48,9 +45,7 @@ struct Movie
   int id;
   std::string path, title, year, imdb;
 };
-struct Cancelled
-{
-};
+using XboxArtwork::Cancelled;
 struct Candidate
 {
   std::string id, title, year;
@@ -59,37 +54,6 @@ bool ImdbId(const std::string& id)
 {
   return id.starts_with("tt") && id.size() >= 9 && id.size() <= 14 &&
          id.find_first_not_of("0123456789", 2) == std::string::npos;
-}
-template<class F>
-auto Busy(const std::string& label, F work)
-{
-  CEvent done;
-  auto future = std::async(std::launch::async,
-                           [&]
-                           {
-                             struct Signal
-                             {
-                               CEvent& event;
-                               ~Signal() { event.Set(); }
-                             } signal{done};
-                             return work();
-                           });
-  auto* progress = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogProgress>(
-      WINDOW_DIALOG_PROGRESS);
-  if (progress && !done.Wait(std::chrono::milliseconds(150)))
-  {
-    progress->SetHeading(heading);
-    progress->SetText(label);
-    progress->SetCanCancel(true);
-    progress->Open();
-    while (!done.Wait(std::chrono::milliseconds(16)) && !progress->IsCanceled())
-      progress->Progress();
-    const bool cancelled = progress->IsCanceled();
-    progress->Close();
-    if (cancelled)
-      throw Cancelled{};
-  }
-  return future.get();
 }
 int Choose(const std::string& title, const std::vector<std::string>& labels)
 {
@@ -106,33 +70,9 @@ int Choose(const std::string& title, const std::vector<std::string>& labels)
     throw Cancelled{};
   return dialog->GetSelectedItem();
 }
-class Catalog
+class Catalog : public XboxArtwork::Client
 {
 public:
-  Catalog()
-  {
-    auto rc = tls::LoadCertificateAuthorities(authorities, "Q:\\ca_bundle.pem");
-    if (rc == tls::Result::FILE_UNREADABLE)
-      rc = tls::LoadCertificateAuthorities(authorities, tls::DISC_CA_BUNDLE_PATH);
-    if (rc != tls::Result::SUCCESS)
-      throw std::runtime_error("The Xbox installation is missing its trusted certificate bundle.");
-  }
-  std::string Get(const std::string& url, size_t limit, bool image = false)
-  {
-    tls::ClientSettings settings;
-    settings.authorities = &authorities;
-    settings.timeout = std::chrono::seconds(15);
-    tls::HttpResponse response{};
-    const tls::HttpHeader accept[] = {{"Accept", image ? "image/jpeg" : "application/json"}};
-    tls::HttpRequestOptions options{};
-    options.headers = accept;
-    auto rc = tls::HttpsGet(url.c_str(), settings, options, &response, limit);
-    if (rc != tls::Result::SUCCESS)
-      throw std::runtime_error(tls::DescribeResult(rc));
-    if (response.status != 200)
-      throw std::runtime_error(fmt::format("The movie service returned HTTP {}.", response.status));
-    return std::move(response.body);
-  }
   std::vector<Candidate> Search(const std::string& title)
   {
     auto json = Json::parse(
@@ -149,8 +89,7 @@ public:
     return results;
   }
 
-private:
-  tls::CertificateAuthorities authorities;
+
 };
 
 std::optional<Candidate> Match(Catalog& catalog, const Movie& m)
@@ -160,7 +99,7 @@ std::optional<Candidate> Match(Catalog& catalog, const Movie& m)
   std::string query = m.title;
   for (;;)
   {
-    const auto found = Busy("Looking up " + query, [&] { return catalog.Search(query); });
+    const auto found = XboxArtwork::Busy(heading, "Looking up " + query, [&] { return catalog.Search(query); });
     std::vector<Candidate> exact;
     for (const auto& c : found)
       if (StringUtils::EqualsNoCase(c.title, m.title) && (m.year.empty() || c.year == m.year))
@@ -342,7 +281,7 @@ int ScanXboxMovieArt(const std::vector<std::string>&)
       std::string folder;
       if (!CGUIDialogFileBrowser::ShowAndGetDirectory(shares, "Choose your movie folder", folder))
         return 0;
-      movies = Busy("Reading movie files",
+      movies = XboxArtwork::Busy(heading, "Reading movie files",
                     [&]
                     {
                       std::vector<Movie> found;
@@ -370,7 +309,7 @@ int ScanXboxMovieArt(const std::vector<std::string>&)
       if (poster.empty())
       {
         if (!catalog)
-          catalog = Busy("Connecting to Cinemeta", [] { return std::make_unique<Catalog>(); });
+          catalog = XboxArtwork::Busy(heading, "Connecting to Cinemeta", [] { return std::make_unique<Catalog>(); });
         auto match = Match(*catalog, lookup);
         if (!match)
         {
@@ -378,7 +317,7 @@ int ScanXboxMovieArt(const std::vector<std::string>&)
           continue;
         }
         Json meta;
-        poster = Busy("Getting the poster for " + match->title,
+        poster = XboxArtwork::Busy(heading, "Getting the poster for " + match->title,
                       [&]
                       {
                         meta = Json::parse(catalog->Get(std::string(provider) + "/meta/movie/" +

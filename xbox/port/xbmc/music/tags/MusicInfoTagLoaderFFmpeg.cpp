@@ -82,6 +82,10 @@ bool CMusicInfoTagLoaderFFmpeg::Load(const std::string& strFileName, CMusicInfoT
                             else if (StringUtils::CompareNoCase(avtag->key, "album_artist") == 0 ||
                                      StringUtils::CompareNoCase(avtag->key, "album artist") == 0)
                               tag.SetAlbumArtist(avtag->value);
+                            else if (StringUtils::CompareNoCase(avtag->key, "MusicBrainz Album Id") == 0)
+                              tag.SetMusicBrainzAlbumID(avtag->value);
+                            else if (StringUtils::CompareNoCase(avtag->key, "MusicBrainz Release Group Id") == 0)
+                              tag.SetMusicBrainzReleaseGroupID(avtag->value);
                             else if (StringUtils::CompareNoCase(avtag->key, "title") == 0)
                               tag.SetTitle(avtag->value);
                             else if (StringUtils::CompareNoCase(avtag->key, "genre") == 0)

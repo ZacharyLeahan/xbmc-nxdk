@@ -446,3 +446,7 @@ msgstr ""
 msgctxt "#39664"
 msgid "Listen"
 msgstr ""
+
+msgctxt "#39665"
+msgid "Find album artwork"
+msgstr ""

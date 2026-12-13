@@ -23,6 +23,12 @@ and generates default.xbe, its companion xiso directory and Kodi.iso in the
 corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
+## Album artwork
+
+Open **Listen**, then **Options → Find album artwork** to fill missing covers in the music library. Kodi keeps folder images such as `cover.jpg` and covers embedded in the tracks. If a release ID is present in the tags, the Xbox requests that edition’s front cover. Otherwise it searches by album artist and title and uses the tagged year when available. For an uncertain match, choose a cover or skip the album.
+
+Enable **Fetch additional information during updates** in the music library settings to fetch clear matches when scanning new music. The scan leaves uncertain matches for the Options action. The Xbox requests one 250-pixel thumbnail at a time and stores downloaded images in the active profile’s `AlbumCovers` folder. The dashboard and phone Albums view read the same library artwork. [MusicBrainz](https://musicbrainz.org/) · [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API)
+
 ## Movie artwork
 
 Open **Watch → Find movie artwork**, select your movie folder and choose **OK**. The Xbox scans subfolders for AVI, MP4, MPG, MPEG and STRM files. A filename such as `Metropolis (1927).mp4` helps it match the release. When a match is uncertain, choose a title, change the search or skip the movie.

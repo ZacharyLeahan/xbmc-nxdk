@@ -7,6 +7,9 @@
  */
 
 #include "MusicInfoScanner.h"
+#ifdef XODK
+#include "AlbumArt.h"
+#endif
 
 #include "FileItem.h"
 #include "GUIInfoManager.h"
@@ -145,16 +148,28 @@ void CMusicInfoScanner::Process()
           if (m_albumsAdded.size() > 0)
           {
             // Set local art for added album disc sets and primary album artists
-            if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
+            const bool artworkEnabled =
+                CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
                     CSettings::SETTING_MUSICLIBRARY_ARTWORKLEVEL) !=
-                CSettings::MUSICLIBRARY_ARTWORK_LEVEL_NONE)
+                CSettings::MUSICLIBRARY_ARTWORK_LEVEL_NONE;
+            if (artworkEnabled)
               RetrieveLocalArt();
 
             if (m_flags & SCAN_ONLINE)
-              // Download additional album and artist information for the recently added albums.
-              // This also identifies any local artist art if it exists, and gives it priority,
-              // otherwise it is set to the first available from the remote art that was scraped.
+            {
+#ifdef XODK
+              if (artworkEnabled)
+              {
+                for (int id : m_albumsAdded)
+                {
+                  if (m_bStop || !FindXboxAlbumCover(m_musicDatabase, id))
+                    break;
+                }
+              }
+#endif
+              // Preserve the configured album and artist metadata providers.
               ScrapeInfoAddedAlbums();
+            }
           }
         }
         else
