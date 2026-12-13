@@ -84,7 +84,9 @@ In a separate soundtrack test, mobile-width Chromium opened Listen → Xbox soun
 
 ## Startup
 
-**➕ Xbox build identification.** The packaged splash shows the upstream Omega version and the fork commit ID and subject. The generated image matched the copy read back from the test Xbox. Its appearance during boot still needs a Cam Link capture. [Splash generator](tools/build_splash.py)
+**➕ Xbox build identification.** The splash identifies Kodi Omega for the original Xbox and displays the version from `version.txt`. The new caption has been verified in the generated 1280 x 720 artwork. [Splash generator](tools/build_splash.py)
+
+**Recently played on the first Home frame.** Two 30 fps HDMI recordings used the same physical Xbox, profile and skin. On the previous build, Home appeared at frame 692 and the complete grid at frame 921, a 7.63-second wait. The development build showed Home and all 12 tiles together at frame 783. It reads the initial list while the splash is visible. These timings measure the visible wait after Home appears.
 
 ## Menu navigation
 

@@ -24,6 +24,8 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. In an existing library, open **Watch → Options → Find movie artwork**. [Movie artwork guide](xbox/README.md#movie-artwork)
 
+On the Xbox, the splash shows **Original Xbox** and the Omega version. When Home opens on **Play**, the first screen includes the Recently played grid. [Physical Xbox startup comparison](xbox/OMEGA-PARITY.md#startup)
+
 To add a game, copy its folder to a configured Games source over FTP, then choose **Play → Update library**.
 
 [Contributing to the Xbox port](xbox/CONTRIBUTING.md) · [Working in this repository](AGENTS.md)
