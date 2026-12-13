@@ -76,7 +76,6 @@ void CThread::Create(bool bAutoDelete)
   m_bAutoDelete = bAutoDelete;
   m_bStop = false;
   m_StopEvent.Reset();
-  m_StartEvent.Reset();
 
   // lock?
   //std::unique_lock<CCriticalSection> l(m_CriticalSection);
@@ -157,6 +156,9 @@ void CThread::Create(bool bAutoDelete)
 
       promise.set_value(true);
     }, this, std::move(prom));
+    // The worker is blocked on m_CriticalSection. Arm its startup event only
+    // after construction succeeds so failed starts can still run StopThread.
+    m_StartEvent.Reset();
   } // let the lambda proceed
 
   m_StartEvent.Wait(); // wait for the thread just spawned to set its internals

@@ -106,6 +106,29 @@ On each confirmed decoder-thread failure Kodi emitted its playback-start callbac
 
 The final four boots crossed installed RAM with that flag, using the same short HTTP movie, album and large local movie in each case. The guest reported the configured installed RAM in all four runs. With 128 MiB installed and the title limited, one boot failed to create the decoder thread and returned to the boot dashboard at 5,512 KiB free. The second played and stopped at 5,836 KiB free. With 64 MiB installed and the title unrestricted, both boots played and stopped at 5,708 and 6,152 KiB free. This reproduces the failure on a guest configured like the title-limited 128 MiB console. These sample sizes and overlapping memory readings do not establish a fixed failure threshold. A matched physical run with both title settings remains open.
 
+#### Large AVI after movie and album playback
+
+The failing local file is a 3,703,212,188-byte OpenDML AVI with 720 × 302 MPEG-4 video and stereo MP3. The baseline logs above isolate two failures after FFmpeg opened both streams, one creating the SDL audio thread and another creating Kodi’s decoder worker. An additional baseline run passed on a fresh 64 MiB guest. Free memory before opening the file varied across boots.
+
+The Xbox FFmpeg demuxer now retains every indexed video keyframe, periodic packet positions and the bounds of each index chunk. It can reconstruct dense indexes for non-interleaved playback and seeks that require arbitrary packets. The player enables compaction under a 64 MiB title budget or for a file over 2 GiB. The worker startup event is armed after thread construction succeeds so cleanup can return if construction throws. [Video index change](../../xodk/player/avi-video-index.patch) · [Player](../../port/xbmc/cores/XboxMP4.cpp) · [Worker startup](../../port/xbmc/threads/Thread.cpp)
+
+Each counted Xbox run played the HTTP movie, stopped it, played into track two of a local MP3 album, stopped it, then opened the large local file. Acceptance required an advancing movie clock, decoded frames and an explicit Stop returning to Home.
+
+| Target and title budget | Large movie open | Observed playback and Stop |
+| --- | --- | --- |
+| 64 MiB xemu, limited | 3,612 KiB free at player entry | 121 frames decoded, 118 presented and zero reported audio underruns at the five-second checkpoint. Stop returned to Home. |
+| 128 MiB physical Xbox, limited, 720 × 480 | 5,092 KiB free at player entry, 26,442 video index entries | At the ten-second checkpoint, 242 frames decoded, 238 presented and zero reported audio underruns. Stop returned to Home. |
+| Same physical Xbox, unrestricted, 1280 × 720 | 37,404 KiB free at player entry, 26,442 video index entries | At the ten-second checkpoint, 245 frames decoded, 238 presented and zero reported audio underruns. Stop returned to Home. |
+| Same physical Xbox, limited, 1280 × 720 | Test install returned to the boot dashboard during startup, before a movie was selected | Playback remains unverified in this configuration. The last diagnostic line reported network-service startup. The failing allocation or service remains unknown. |
+
+The limited 480-line hardware XBE had SHA-256 `ffe487beebe0694a920193dae5027563eb0ab585648da38045bdbdef5232f168`. The unrestricted HD XBE had SHA-256 `95a4d532f16efe020b1d4655034b18facbc1c362bab7d542d8acc172ef9fed6f`. Tailscale and ngrok remained enabled. These were short playback checks on a 128 MiB console. Stock 64 MiB physical hardware and a full viewing of this particular file remain open.
+
+The host test compared dense and compact demuxing at seven forward/backward seek positions, checking both streams’ packet offsets, timestamps and sizes. On the generated fixture the video index fell from 288 to 43 entries and the audio index from 501 to 36. On the 1,087,476,578-byte feature the counts fell from 146,782 to 10,297 and from 234,365 to 14,653 respectively. Audio-directed and arbitrary-frame video seeks each restored both dense indexes in each file. [Test and reproduction commands](../../xodk/player/README.md#checking-avi-seek-accuracy)
+
+#### Mixed workload on the compact-index player
+
+A fresh title-limited 64 MiB xemu guest alternates the 6,780-game wall, page and selection changes with artwork and previews enabled, an HTTP movie, two local album tracks, and the 3.7 GB local AVI. Each cycle requires successful player transitions and returns to Home. The eight-hour acceptance clock starts before the first wall visit. At the recorded checkpoint, **15 complete cycles in 16.1 minutes** had passed. Home had 2900 KiB free after the first cycle and 2852 KiB at the checkpoint. Eight-hour completion is pending.
+
 #### Physical Xbox overnight run, December 11–12, 2026
 
 The 128 MiB Xbox streamed the 1,087,476,578-byte feature over the LAN. Kodi reported fullscreen playback through 1:42:01.386, then returned to the dashboard and opened the short synthetic movie. No Stop was scheduled during the feature. The largest interval between successful feature samples was 9.34 seconds. The first 118-second HDMI sample contained audio and 12 distinct frames sampled ten seconds apart. The recovered player log confirms natural EOF at 6,122.187 s, with 146,782 decoded frames, 146,735 presented frames, 47 late pictures, zero buffer drops and 12 audio underruns. Kodi marked the feature watched. The sparse HDMI samples do not measure frame pacing.
@@ -180,3 +203,17 @@ An SD diagnostic build of the Omega application at `b14c34a7c1`, with the pinned
 | One playlist with its loading spinner cleared | 88 ms | Within 413 ms |
 
 The right column uses timestamps from the guest kernel clock and external scanout samples. The preceding sample was about 0.45–0.62 s earlier on these transitions, so the values bound the visible delay. The OS timing used direct entry from Home. An independent delayed-entry run logged the change from Busy and showed the populated screen. A separate capture attempt stayed at Home without opening System Information; it supplied no idle-refresh measurement. Capture overhead and different sampling methods preclude ranking the two SDKs from these runs. The test exercised the port’s patched runtime and condition-variable adapter. Stock NXDK library behavior and the original Nexus binary need separate evidence.
+
+
+### Comparing Kodi’s semaphore and NXDK’s standard condition variable
+
+One standalone XBE ran both arms consecutively on the same 128 MiB physical Xbox. The first arm used Kodi’s CEvent and semaphore adapter. The second used libc++’s `std::condition_variable` with a mutex, a signaled predicate and auto-reset. The producer waited until the consumer had registered and released the mutex before signaling. Each arm wrote its own result to disk before returning to the dashboard. [Probe source](../../xodk/check-events.cpp)
+
+| Backend | Initial 20 ms timeout | Pre-signaled wait and reset | Blocked wake and reset |
+| --- | --- | --- | --- |
+| Kodi CEvent, semaphore | 20 ms | Pass | 32/32, maximum measured wake below 1 ms |
+| NXDK libc++, standard condition variable | 20 ms | Pass | 32/32, maximum measured wake below 1 ms |
+
+The comparison used NXDK `848bc0e9` with the port’s existing runtime and clock overlays. The standard arm directly exercised the SDK condition variable. This single-waiter test leaves multi-waiter contention, background job latency and GUI invalidation open under [Kodi4Xbox #33](https://github.com/xbmc4xbox/kodi4xbox/issues/33). It supplied no failing SDK case to patch.
+
+To repeat with an activated comparison SDK, generate the Omega source tree with `python xbox/prepare.py`. Supply the path it prints as `STAGE`. From an empty build directory, copy `xbox/xodk/check-events.cpp` to `check.cpp` and `xbox/port/xbmc/threads/Event.cpp` to `Event.cpp`. Build with the [probe makefile](nxdk-event-check.mk). Launch the resulting XBE from a writable dashboard application directory. The results are `event-adapter.txt` and `event-standard.txt` in that directory.

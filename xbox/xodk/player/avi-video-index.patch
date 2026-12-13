@@ -1,0 +1,250 @@
+--- a/libavformat/avidec.c
++++ b/libavformat/avidec.c
+@@ -69,11 +69,11 @@
+     AVBufferRef *sub_buffer;
+
+     int64_t seek_pos;
+-    /* Sparse audio anchors are enough for interleaved video seeks. Keep the
++    /* Sparse packet anchors are enough for interleaved keyframe seeks. Keep the
+      * original directory so non-interleaved playback can recover every entry. */
+-    int64_t audio_index_root, audio_index_start, audio_index_last_pos;
+-    int64_t omitted_audio_bytes;
+-    int restore_audio_index;
++    int64_t sparse_root, sparse_start, sparse_last_pos;
++    int64_t omitted_bytes;
++    int invalid_sparse_index;
+ } AVIStream;
+
+ typedef struct AVIContext {
+@@ -100,7 +100,7 @@
+
+
+ static const AVOption options[] = {
+-    { "compact_mp3_index", "compact the MP3 seek index in a large interleaved AVI", offsetof(AVIContext, compact_mp3_index), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, AV_OPT_FLAG_DECODING_PARAM},
++    { "compact_mp3_index", "compact seek indexes in an interleaved MPEG-4/MP3 AVI", offsetof(AVIContext, compact_mp3_index), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, AV_OPT_FLAG_DECODING_PARAM},
+     { "use_odml", "use odml index", offsetof(AVIContext, use_odml), AV_OPT_TYPE_BOOL, {.i64 = 1}, -1, 1, AV_OPT_FLAG_DECODING_PARAM},
+     { NULL },
+ };
+@@ -262,13 +262,15 @@
+
+     if (!index_type && !avi->odml_depth && longs_per_entry == 4 &&
+         avi->compact_mp3_index && !avi->non_interleaved && !(s->flags & AVFMT_FLAG_SORT_DTS) &&
+-        entries_in_use > 1 && stream_id == 1 && s->nb_streams == 2 &&
+-        s->streams[0]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
+-        st->codecpar->codec_id == AV_CODEC_ID_MP3 && !ffstream(st)->nb_index_entries) {
+-        ast->audio_index_root = root;
+-        ast->audio_index_start = ast->cum_len;
+-    }
+-    if (!index_type && !avi->odml_depth && !ast->audio_index_root && longs_per_entry == 4 &&
++        entries_in_use > 1 && !ffstream(st)->nb_index_entries &&
++        ((stream_id == 0 && st->codecpar->codec_id == AV_CODEC_ID_MPEG4 && !ast->sample_size) ||
++         (stream_id == 1 && s->nb_streams == 2 &&
++          s->streams[0]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
++          st->codecpar->codec_id == AV_CODEC_ID_MP3))) {
++        ast->sparse_root = root;
++        ast->sparse_start = ast->cum_len;
++    }
++    if (!index_type && !avi->odml_depth && !ast->sparse_root && longs_per_entry == 4 &&
+         reserve_odml_index(s, st, entries_in_use) < 0)
+         return AVERROR(EIO);
+
+@@ -304,18 +306,21 @@
+             if (last_pos == pos || pos == base - 8)
+                 avi->non_interleaved = 1;
+             if (last_pos != pos && len) {
+-                if (ast->audio_index_root && pos <= ast->audio_index_last_pos)
+-                    ast->restore_audio_index = 1;
+-                ast->audio_index_last_pos = pos;
+-                if (!ast->audio_index_root || i < 2 || !(i % 16) || i == entries_in_use - 1) {
++                if (ast->sparse_root && pos <= ast->sparse_last_pos)
++                    ast->invalid_sparse_index = 1;
++                ast->sparse_last_pos = pos;
++                /* Retain every video keyframe and periodic packet positions for
++                 * the interleaving check. Sequential reads use chunk headers. */
++                if (!ast->sparse_root || (stream_id == 0 && key) ||
++                    i < 2 || !(i % 16) || i == entries_in_use - 1) {
+                     if (av_add_index_entry(st, pos, ast->cum_len, len, 0,
+                                            key ? AVINDEX_KEYFRAME : 0) < 0 &&
+-                        ast->audio_index_root) {
+-                        ast->restore_audio_index = 1;
++                        ast->sparse_root) {
++                        ast->invalid_sparse_index = 1;
+                         return AVERROR(ENOMEM);
+                     }
+-                } else if (ast->omitted_audio_bytes <= INT64_MAX - len)
+-                    ast->omitted_audio_bytes += len;
++                } else if (ast->omitted_bytes <= INT64_MAX - len)
++                    ast->omitted_bytes += len;
+                 else
+                     return AVERROR_INVALIDDATA;
+             }
+@@ -363,26 +368,25 @@
+
+ /* Non-interleaved mode consumes an index entry for every packet. It can
+  * be requested in the header or discovered partway through playback. */
+-static int restore_mp3_index(AVFormatContext *s)
++static int restore_stream_index(AVFormatContext *s, AVStream *st)
+ {
+     AVIContext *avi = s->priv_data;
+     AVIOContext *pb = s->pb;
+-    if (s->nb_streams < 2 || !s->streams[1]->priv_data)
++    if (!st->priv_data)
+         return 0;
+-    AVStream *st = s->streams[1];
+     AVIStream *ast = st->priv_data;
+     FFStream *sti = ffstream(st);
+-    if (!ast->audio_index_root)
++    if (!ast->sparse_root)
+         return 0;
+-    int64_t root = ast->audio_index_root, saved_pos = avio_tell(pb);
+-    int64_t last_pos = ast->audio_index_last_pos, end_ts = ast->cum_len;
++    int64_t root = ast->sparse_root, saved_pos = avio_tell(pb);
++    int64_t last_pos = ast->sparse_last_pos, end_ts = ast->cum_len;
+     int64_t prior_read = avi->odml_read, prior_max = avi->odml_max_pos;
+     if (avio_seek(pb, root, SEEK_SET) < 0)
+         return AVERROR(EIO);
+     avi->compact_mp3_index = 0;
+     avi->odml_read = avi->odml_max_pos = 0;
+-    ast->audio_index_root = ast->omitted_audio_bytes = 0;
+-    ast->cum_len = ast->audio_index_start;
++    ast->sparse_root = ast->omitted_bytes = 0;
++    ast->cum_len = ast->sparse_start;
+     av_freep(&sti->index_entries);
+     sti->nb_index_entries = sti->index_entries_allocated_size = 0;
+     int ret = read_odml_index(s, 0);
+@@ -395,6 +399,16 @@
+     if (!sti->nb_index_entries || ast->cum_len != end_ts ||
+         sti->index_entries[sti->nb_index_entries - 1].pos != last_pos)
+         return AVERROR_INVALIDDATA;
++    return 0;
++}
++
++static int restore_indexes(AVFormatContext *s)
++{
++    for (unsigned i = 0; i < s->nb_streams; ++i) {
++        int ret = restore_stream_index(s, s->streams[i]);
++        if (ret < 0)
++            return ret;
++    }
+     return 0;
+ }
+
+@@ -580,7 +594,7 @@
+         for (j = 0; j < sti->nb_index_entries; j++)
+             len += sti->index_entries[j].size;
+         if (s->streams[i]->priv_data)
+-            len += ((AVIStream *)s->streams[i]->priv_data)->omitted_audio_bytes;
++            len += ((AVIStream *)s->streams[i]->priv_data)->omitted_bytes;
+         maxpos = FFMAX(maxpos, sti->index_entries[j-1].pos);
+         lensum += len;
+     }
+@@ -600,7 +614,7 @@
+             len += sti->index_entries[j].size;
+
+         if (st->priv_data)
+-            len += ((AVIStream *)st->priv_data)->omitted_audio_bytes;
++            len += ((AVIStream *)st->priv_data)->omitted_bytes;
+         if (sti->nb_index_entries < 2 || st->codecpar->bit_rate > 0)
+             continue;
+         duration = sti->index_entries[j-1].timestamp - sti->index_entries[0].timestamp;
+@@ -1106,9 +1120,9 @@
+             break;
+         case MKTAG('i', 'n', 'd', 'x'):
+             /* A second root for the same stream needs the complete index. */
+-            if (stream_index == 1 && stream_index < s->nb_streams &&
+-                s->streams[1]->priv_data && ((AVIStream *)s->streams[1]->priv_data)->audio_index_root &&
+-                (ret = restore_mp3_index(s)) < 0)
++            if (stream_index >= 0 && stream_index < s->nb_streams &&
++                s->streams[stream_index]->priv_data && ((AVIStream *)s->streams[stream_index]->priv_data)->sparse_root &&
++                (ret = restore_indexes(s)) < 0)
+                 return ret;
+             pos = avio_tell(pb);
+             if ((pb->seekable & AVIO_SEEKABLE_NORMAL) && !(s->flags & AVFMT_FLAG_IGNIDX) &&
+@@ -1192,10 +1206,14 @@
+
+     if (!avi->index_loaded && (pb->seekable & AVIO_SEEKABLE_NORMAL))
+         avi_load_index(s);
+-    if (s->nb_streams >= 2 && s->streams[1]->priv_data &&
+-        (s->nb_streams != 2 || ((AVIStream *)s->streams[1]->priv_data)->restore_audio_index) &&
+-        (ret = restore_mp3_index(s)) < 0)
+-        return ret;
++    for (unsigned i = 0; i < s->nb_streams; ++i) {
++        AVIStream *ast = s->streams[i]->priv_data;
++        if (ast && ast->sparse_root &&
++            (s->nb_streams != 2 || ast->invalid_sparse_index ||
++             s->streams[1]->codecpar->codec_id != AV_CODEC_ID_MP3) &&
++            (ret = restore_indexes(s)) < 0)
++            return ret;
++    }
+     calculate_bitrate(s);
+     avi->index_loaded    |= 1;
+
+@@ -1230,7 +1248,7 @@
+
+     if (avi->non_interleaved) {
+         av_log(s, AV_LOG_INFO, "non-interleaved AVI\n");
+-        if ((ret = restore_mp3_index(s)) < 0)
++        if ((ret = restore_indexes(s)) < 0)
+             return ret;
+         clean_index(s);
+     }
+@@ -1612,7 +1630,7 @@
+     }
+
+     if (avi->non_interleaved) {
+-        if (avi->compact_mp3_index && (err = restore_mp3_index(s)) < 0)
++        if (avi->compact_mp3_index && (err = restore_indexes(s)) < 0)
+             return err;
+         err = ni_prepare_read(s);
+         if (err < 0)
+@@ -1711,7 +1729,11 @@
+             } else {
+                 pkt->flags |= AV_PKT_FLAG_KEY;
+             }
+-            ast->frame_offset += get_duration(ast, pkt->size);
++            /* A sparse video seek already set the timestamp at its keyframe.
++             * Earlier chunks encountered before that anchor are discarded. */
++            if (!(ast->sparse_root && pkt->stream_index == 0 &&
++                  ast->seek_pos > pkt->pos && pkt->pos >= 0))
++                ast->frame_offset += get_duration(ast, pkt->size);
+         }
+         ast->remaining -= err;
+         if (!ast->remaining) {
+@@ -2008,8 +2030,8 @@
+     if (avi->dv_demux)
+         stream_index = 0;
+
+-    if (stream_index != 0 || avi->non_interleaved) {
+-        int ret = restore_mp3_index(s);
++    if (stream_index != 0 || avi->non_interleaved || (flags & AVSEEK_FLAG_ANY)) {
++        int ret = restore_indexes(s);
+         if (ret < 0)
+             return ret;
+     }
+@@ -2096,7 +2118,7 @@
+                                           (st2->codecpar->codec_type != AVMEDIA_TYPE_VIDEO ? AVSEEK_FLAG_ANY : 0));
+         if (index < 0)
+             index = 0;
+-        if (ast2->audio_index_root) {
++        if (ast2->sparse_root && i == 1) {
+             /* Begin at an exact audio packet at or before the video keyframe.
+              * Starting between sparse anchors would shift the audio timestamps. */
+             int lo = 0, hi = sti2->nb_index_entries;
+@@ -2110,6 +2132,8 @@
+             index = FFMAX(0, lo - 1);
+             ast2->frame_offset = sti2->index_entries[index].timestamp;
+         }
++        if (ast2->sparse_root && i == 0)
++            ast2->frame_offset = sti2->index_entries[index].timestamp;
+         ast2->seek_pos = sti2->index_entries[index].pos;
+         pos_min = FFMIN(pos_min,ast2->seek_pos);
+     }
+@@ -2118,7 +2142,7 @@
+         FFStream *const sti2 = ffstream(st2);
+         AVIStream *ast2 = st2->priv_data;
+
+-        if (ast2->sub_ctx || ast2->audio_index_root || sti2->nb_index_entries <= 0)
++        if (ast2->sub_ctx || ast2->sparse_root || sti2->nb_index_entries <= 0)
+             continue;
+
+         index = av_index_search_timestamp(
