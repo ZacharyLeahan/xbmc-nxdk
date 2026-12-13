@@ -6,6 +6,7 @@
 #include "NgrokPage.h"
 #endif
 #include "Notifications.h"
+#include "FanController.h"
 
 #include "filesystem/File.h"
 #include "utils/Base64.h"
@@ -315,10 +316,12 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
 void SetMcpEnabled(bool enabled)
 {
   mcpEnabled = enabled;
+  if (!enabled) kodi::cooling::RestoreOverride("mcp_disabled");
 }
 
 void Process()
 {
+  kodi::cooling::FinishExpiry();
 #ifdef KODI_XBOX_NGROK
   ProcessTunnel();
 #endif
@@ -416,6 +419,7 @@ void Start(int port, bool authenticate, const std::string& user, const std::stri
 
 void Stop(bool wait)
 {
+  kodi::cooling::RestoreOverride("http_shutdown");
   stopping = true;
   if (wait && listener.joinable())
     listener.join();

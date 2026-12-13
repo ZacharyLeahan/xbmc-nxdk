@@ -20,6 +20,7 @@
 
 #ifdef KODI_XODK_APPLICATION
 #include "Enrollment.h"
+#include "FanController.h"
 #include "messaging/helpers/DialogHelper.h"
 #include "guilib/GUIKeyboardFactory.h"
 #include "ftp_server.hpp"
@@ -47,7 +48,8 @@ CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
 #ifdef KODI_XODK_APPLICATION
-  settingSet = {"services.tailscale", "services.tailscalepair", "services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
+  settingSet = {"system.autotemperature", "system.fanspeedcontrol", "system.targettemperature",
+                "system.minfanspeed", "system.fanspeed", "services.tailscale", "services.tailscalepair", "services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
                 "services.webserver", "services.webserverport", "services.webserverauthentication",
                 "services.webserverusername", "services.webserverpassword", "services.mcp", "services.mcpaddress"};
 #endif
@@ -88,6 +90,11 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
 void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& setting)
 {
 #ifdef KODI_XODK_APPLICATION
+  if (setting && setting->GetId().rfind("system.", 0) == 0)
+  {
+    kodi::cooling::SettingChanged(setting->GetId());
+    return;
+  }
   std::lock_guard lock(m_startStopMutex);
 #ifdef KODI_XBOX_NGROK
   if (setting && setting->GetId().find("services.ngrok") == 0)
@@ -218,6 +225,7 @@ void CNetworkServices::Start()
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+  kodi::cooling::Start();
   // With DHCP the SDK can wait for a lease. Keep the UI available while
   // bringing up the link even on profiles with all incoming services off.
   if (!m_networkStartup.joinable())
@@ -237,6 +245,7 @@ void CNetworkServices::Stop(bool bWait)
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+  kodi::cooling::Stop();
 #ifdef KODI_XBOX_NGROK
   kodi::web::StopTunnel();
 #endif

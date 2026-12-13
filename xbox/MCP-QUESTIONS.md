@@ -8,7 +8,9 @@ Each question was mapped to MCP calls and checked against the returned fields or
 
 | Tool | Action | Result |
 | --- | --- | --- |
-| dashboard | thermals | Live CPU and board readings in Celsius, fan duty percentage, and sample age in milliseconds. An unavailable reading is null. |
+| dashboard / fan | thermals / get_state | Live temperatures, actual duty, ownership, stored settings, override expiry, last change, hardware identity, uptime and playback. |
+| fan | set_curve, set_manual, set_smc_auto | Select the Kodi curve, a timed manual override or firmware control. |
+| thermals_history | minutes | Four hours of 15-second samples in RAM. Statistics cover all available readings even when the returned series is downsampled. |
 | dashboard | controllers | Lists the Xbox input devices detected on physical ports 1–4, their reported types, the controller count, and any device whose port could not be determined. An empty device list means no XID device was detected on that port. |
 | dashboard | storage | Mounted user-visible hard disk volumes with free and total bytes. |
 | dashboard | video_output | GUI width and height, output timing and detected AV pack. |
@@ -19,6 +21,12 @@ Each question was mapped to MCP calls and checked against the returned fields or
 On December 13 the physical Xbox served the new temperature, storage, display and movie responses over its authenticated ngrok endpoint. Two pause requests held the same playback position in *Parasite*. Resume advanced the clock. A request for the second installed version of *Snowboard Kids 2* queued the launch and the game appeared on the TV.
 
 On the physical 128 MiB Xbox, the public MCP endpoint reported four Controller S devices. During a six-second USB disconnect of the port 4 receiver, it reported three controllers and an empty port 4. Ports 1–3 retained their original entries. The four-device result returned after the receiver reattached.
+
+### Cooling acceptance on the physical 128 MiB Xbox
+
+XODK 0.1.11, December 13. On the deployed build, firmware owned the fan at idle (60 C CPU, 52 C board, 40% duty). An authenticated ngrok call set the Kodi target to 58 C with a 24% minimum. History recorded 44% duty 13 seconds later and 54% at 28 seconds. This verifies a ramp within a minute. Equilibrium was not measured.
+
+A one-minute manual override at 56% expired back to the 58 C curve. Out-of-range inputs clamped to 40/68 C and 20/100%, and the default manual TTL was 3,600 seconds. Exiting Kodi with a fresh 54% override restored the original configuration before returning to the dashboard. Relaunch showed SMC ownership. A separate startup test recovered an outstanding override from the saved profile. Toggling the on-TV fan override produced kodi_manual at 40% while the remote override reported server_manual. Both thermal snapshot entry points also identified a playing movie. The console was returned to firmware control.
 
 ## Earlier test findings
 

@@ -393,6 +393,13 @@ void CSettings::InitializeDefaults()
 void CSettings::InitializeOptionFillers()
 {
   // register setting option fillers
+#ifdef KODI_XODK_APPLICATION
+  GetSettingsManager()->RegisterSettingOptionsFiller("xboxfanduty",
+    [](const std::shared_ptr<const CSetting>&, IntegerSettingOptions& options, int&, void*) {
+      for (int raw = 0; raw <= 50; ++raw)
+        options.emplace_back(std::to_string(raw * 2) + "%", raw);
+    });
+#endif
 #ifdef HAS_OPTICAL_DRIVE
   GetSettingsManager()->RegisterSettingOptionsFiller("audiocdactions", MEDIA_DETECT::CAutorun::SettingOptionAudioCdActionsFiller);
 #endif
@@ -426,6 +433,9 @@ void CSettings::InitializeOptionFillers()
 
 void CSettings::UninitializeOptionFillers()
 {
+#ifdef KODI_XODK_APPLICATION
+  GetSettingsManager()->UnregisterSettingOptionsFiller("xboxfanduty");
+#endif
   GetSettingsManager()->UnregisterSettingOptionsFiller("audiocdactions");
   GetSettingsManager()->UnregisterSettingOptionsFiller("audiocdencoders");
   GetSettingsManager()->UnregisterSettingOptionsFiller("charsets");

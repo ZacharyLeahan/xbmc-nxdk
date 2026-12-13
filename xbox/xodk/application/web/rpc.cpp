@@ -17,6 +17,8 @@
 #include "utils/StringUtils.h"
 #include <mutex>
 #include "McpDepth.h"
+#include "Thermals.h"
+#include "FanController.h"
 #include "guilib/JpegIO.h"
 #include "guilib/TextureFormats.h"
 #include "utils/Base64.h"
@@ -772,6 +774,8 @@ Json ControllerPorts()
   return {{"controller_count", controllers}, {"ports", ports}, {"unmapped_devices", unmapped}};
 }
 
+Json Media(const Json& args);
+
 Json Dashboard(const Json& args)
 {
   if (args.size() != 1) throw -32602;
@@ -780,18 +784,8 @@ Json Dashboard(const Json& args)
   if (action == "controllers") return ControllerPorts();
   if (action == "thermals")
   {
-    const auto sampled = KeQueryInterruptTime();
-    Json result = {{"cpu_celsius", nullptr}, {"board_near_gpu_celsius", nullptr},
-                   {"fan_duty_percent", nullptr}};
-    if (const auto temperatures = xodk::console::system::GetTemperatures())
-    {
-      result["cpu_celsius"] = temperatures->cpu;
-      result["board_near_gpu_celsius"] = temperatures->board;
-    }
-    ULONG duty{};
-    if (NT_SUCCESS(HalReadSMBusValue(0x20, 0x10, FALSE, &duty)) && duty <= 50)
-      result["fan_duty_percent"] = duty * 2;
-    result["sample_age_ms"] = (KeQueryInterruptTime() - sampled) / 10000;
+    auto result = kodi::thermal::State();
+    result["now_playing"] = Media({{"action", "now_playing"}});
     return result;
   }
   if (action == "storage")
@@ -940,7 +934,7 @@ std::string DispatchMcp(const std::string& body)
   else if (method == "tools/list")
   {
     Json tool = {{"name", "dashboard_status"},
-                 {"description", "Read Xbox status (window, uptime, RAM, FTP, volume), thermals (CPU temperature, board temperature, current fan duty percentage only), controllers (connected Xbox input devices by physical port 1-4, empty device lists mean no detected XID device), storage (drive capacity and free space), or video_output (resolution, refresh rate and AV pack)."},
+                 {"description", "Read Xbox status (window, uptime, RAM, FTP, volume), thermals (CPU temperature, board temperature, fan duty, ownership, settings, override TTL and recent change), controllers (connected Xbox input devices by physical port 1-4, empty device lists mean no detected XID device), storage (drive capacity and free space), or video_output (resolution, refresh rate and AV pack)."},
                  {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
                  {"annotations", {{"readOnlyHint", true}}}};
     tool["name"] = "dashboard";
@@ -969,7 +963,19 @@ std::string DispatchMcp(const std::string& body)
                         {"query", {{"type", "string"}, {"description", "Movie title or substring, required for search."}}},
                         {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}},
                         {"offset", {{"type", "integer"}, {"minimum", 0}}}}}}}};
-    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot})}};
+    Json fan = {{"name", "fan"},
+      {"description", "Inspect or change Xbox cooling. get_state explains ownership, configured curve, override, temperatures and playback. set_curve takes target_temp_c and min_percent. set_manual takes percent and optional ttl_minutes (default 60); force permits below 20%. Speeds round up to even percentages. set_smc_auto returns control to firmware."},
+      {"inputSchema", {{"type", "object"}, {"required", {"action"}}, {"additionalProperties", false},
+        {"properties", {{"action", {{"type", "string"}, {"enum", {"get_state", "set_curve", "set_manual", "set_smc_auto"}}}},
+                        {"target_temp_c", {{"type", "integer"}, {"description", "Target clamped to 40-68 degrees Celsius."}}},
+                        {"min_percent", {{"type", "integer"}}}, {"percent", {{"type", "integer"}}},
+                        {"ttl_minutes", {{"type", "integer"}, {"minimum", 1}, {"default", 60}}},
+                        {"force", {{"type", "boolean"}, {"default", false}}}}}}}};
+    Json history = {{"name", "thermals_history"}, {"description", "Read temperature and fan trends since Kodi started, up to four hours, with aggregate statistics."},
+      {"inputSchema", {{"type", "object"}, {"required", {"minutes"}}, {"additionalProperties", false},
+                       {"properties", {{"minutes", {{"type", "integer"}, {"minimum", 1}, {"maximum", 240}}}}}}},
+      {"annotations", {{"readOnlyHint", true}}}};
+    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot, fan, history})}};
   }
   else if (method == "tools/call")
   {
@@ -985,6 +991,16 @@ std::string DispatchMcp(const std::string& body)
         return reply.dump();
       }
       if (name == "games") status = Methods("Xbox.Games", args);
+      else if (name == "fan" && args == Json{{"action", "get_state"}})
+        status = Dashboard({{"action", "thermals"}});
+      else if (name == "fan")
+      {
+        kodi::cooling::Change(args);
+        status = Dashboard({{"action", "thermals"}});
+      }
+      else if (name == "thermals_history" && args.size() == 1 && args.at("minutes").is_number_integer() &&
+               args.at("minutes") >= 1 && args.at("minutes") <= 240)
+        status = kodi::thermal::History(args.at("minutes").get<int>());
       else if (name == "dashboard") status = Dashboard(args);
       else if (name == "media") status = Media(args);
       else if (name == "dashboard_status" && args.empty())

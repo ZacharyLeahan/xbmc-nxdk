@@ -27,6 +27,7 @@
 #include "application/ApplicationPlayer.h"
 #ifdef KODI_XODK_APPLICATION
 #include "server.h"
+#include "FanController.h"
 #endif
 #include "application/ApplicationPowerHandling.h"
 #include "application/ApplicationSkinHandling.h"
@@ -1170,6 +1171,10 @@ bool CApplication::Stop(int exitCode)
     return false;
 #endif
 
+#ifdef KODI_XODK_APPLICATION
+  // Restore and save a temporary fan override while the settings manager is still loaded.
+  kodi::cooling::Stop();
+#endif
   CLog::Log(LOGINFO, "Stopping the application...");
 
   bool success = true;

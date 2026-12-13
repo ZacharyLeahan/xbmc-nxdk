@@ -60,3 +60,5 @@ The Xbox MP3 player uses David Reid’s [dr_mp3](https://github.com/mackron/dr_l
 ## projectM classic music visualisation
 
 The XODK application links projectM 2.0.0 from revision `51d5e1720b83b77e2ca9d5781bcd871971aa8566`. The pinned archive and Xbox changes are in `xodk/application/projectm`. The package includes the upstream license alongside the three presets authored for this port. [projectM source](https://github.com/projectM-visualizer/projectm/tree/51d5e1720b83b77e2ca9d5781bcd871971aa8566) · [Xbox adapter and patch](xodk/application/projectm)
+
+The XODK cooling controller adapts the SMC custom-duty sequence and temperature feedback behavior from [Team XBMC and XBMC4Xbox Redux's FanController.cpp](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/utils/FanController.cpp), GPL-2.0-or-later. The SMC version query follows the [documented PIC version-string protocol](https://xboxdevwiki.net/PIC#PIC_version_string).

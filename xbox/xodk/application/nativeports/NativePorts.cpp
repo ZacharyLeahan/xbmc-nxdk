@@ -3,6 +3,7 @@
 
 #include "../ftp/ftp_server.hpp"
 #include "../web/QRCode.h"
+#include "../web/FanController.h"
 #include "BundledCatalog.h"
 #include "Catalog.h"
 #include "FileItem.h"
@@ -893,10 +894,12 @@ std::string Activate(const CFileItem& tile, bool update)
 // tunnel negotiating sign-in must not hold a local title launch on its join.
 void Launch(const std::string& launcher, const std::string& indexedPath)
 {
+  kodi::cooling::Stop();
   kodi::ftp::Stop(true);
   RememberXboxGameLaunch(indexedPath);
   (void)KODI::Xbox::LaunchTitle(launcher);
-  // Only a failed handoff returns. Restore the profile's FTP service.
+  // Only a failed handoff returns. Resume cooling and restore the profile's FTP service.
+  kodi::cooling::Start();
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   if (settings->GetBool("services.ftp"))
     kodi::ftp::Start(settings->GetString("services.ftpusername"),
