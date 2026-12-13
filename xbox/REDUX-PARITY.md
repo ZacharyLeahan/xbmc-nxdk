@@ -39,6 +39,10 @@ Startup is an estimate from the first HTTP GET to the start of the source timeli
 
 Around each of the 11 historical checkpoints, the capture analysis checked a ten-second interval for at least 40 ms of near-silent output (both channels below −85 dBFS) while the aligned source exceeded −45 dBFS. Neither dashboard showed a gap meeting that threshold. Shorter gaps, repeated sound and other distortions can escape this check. In the earlier two-seek Omega trial the underrun counter also advanced twice, first reported at 39:57.4. The subsequent instrumented run sought to 38:45 and played through 41:29 on the physical Xbox. All reported underrun counts were zero, and Stop returned to Home. The HDMI capture matched 82 independent one-second soundtrack samples. The ten-second windows around 39:10 and 40:20 contained no qualifying 40 ms gap. The player now logs the preceding sample queue depth, time since the last audio submission and buffered picture count at an underrun. An uninterrupted run is still needed to capture the intermittent event.
 
+### Correcting a movie poster
+
+On the physical Xbox, Omega let a controller user compare thumbnails and replace one incorrect poster without rescanning the folder. The movie wall and the saved artwork assignment both reflected the selection. The same correction workflow still needs a matched Redux test. [Omega movie artwork results](OMEGA-PARITY.md#movie-artwork)
+
 ### Tagged album in Music and Listen
 
 Omega also played a 20-track CD-quality FLAC album with the 64 MiB title limit on the physical Xbox. The matched Redux comparison below used MP3. The same FLAC album still needs a Redux run for a direct comparison. [Omega FLAC test](OMEGA-PARITY.md#cd-quality-flac-on-the-physical-xbox)

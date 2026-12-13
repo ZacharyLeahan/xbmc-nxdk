@@ -49,7 +49,7 @@ struct Movie
 using XboxArtwork::Cancelled;
 struct Candidate
 {
-  std::string id, title, year;
+  std::string id, title, year, poster;
 };
 bool ImdbId(const std::string& id)
 {
@@ -86,47 +86,20 @@ public:
         results.push_back({m["id"], m["name"],
                            (m.contains("releaseInfo") && m["releaseInfo"].is_string()
                                 ? m["releaseInfo"].get<std::string>()
-                                : "")});
+                                : ""),
+                           m.contains("poster") && m["poster"].is_string()
+                               ? m["poster"].get<std::string>() : ""});
     return results;
   }
 
 
 };
 
-std::optional<Candidate> Match(Catalog& catalog, const Movie& m)
-{
-  if (ImdbId(m.imdb))
-    return Candidate{m.imdb, m.title, m.year};
-  std::string query = m.title;
-  for (;;)
-  {
-    const auto found = XboxArtwork::Busy(heading, "Looking up " + query, [&] { return catalog.Search(query); });
-    std::vector<Candidate> exact;
-    for (const auto& c : found)
-      if (StringUtils::EqualsNoCase(c.title, m.title) && (m.year.empty() || c.year == m.year))
-        exact.push_back(c);
-    if (exact.size() == 1)
-      return exact.front();
-    std::vector<std::string> labels;
-    for (const auto& c : found)
-      labels.push_back(c.title + (c.year.empty() ? "" : " (" + c.year + ")"));
-    labels.push_back("Search with a different title");
-    labels.push_back("Skip this movie");
-    const unsigned i = Choose("Match " + m.title, labels);
-    if (i < found.size())
-      return found[i];
-    if (i > found.size() ||
-        !CGUIKeyboardFactory::ShowAndGetInput(query, CVariant("Movie title"), false))
-      return {};
-  }
-}
-
-std::string SavePoster(Catalog& catalog, const Candidate& c, const Json& meta)
+std::string SavePoster(Catalog& catalog, const Candidate& c, const std::string& url)
 {
   const auto file = URIUtils::AddFileToFolder(posterDir, c.id + ".jpg");
   if (CFile::Exists(file))
     return file;
-  const auto url = meta.value("poster", "");
   if (!url.starts_with("https://"))
     return {};
   auto bytes = catalog.Get(url, 3 * 1024 * 1024, true);
@@ -164,6 +137,82 @@ std::string SavePoster(Catalog& catalog, const Candidate& c, const Json& meta)
     throw std::runtime_error("Could not save the poster on the Xbox.");
   }
   return file;
+}
+
+// Review one screen of posters at a time on memory-limited consoles. Only the
+// artwork association is written on selection; preview files can be reused.
+std::optional<Candidate> Match(Catalog& catalog, const Movie& movie, bool review)
+{
+  if (!review && ImdbId(movie.imdb))
+    return Candidate{movie.imdb, movie.title, movie.year, {}};
+  std::string query = movie.title;
+  for (;;)
+  {
+    const auto found = XboxArtwork::Busy(heading, "Looking up " + query,
+                                          [&] { return catalog.Search(query); });
+    if (!review && query == movie.title && !movie.year.empty())
+    {
+      auto exact = [&](const Candidate& c) {
+        return c.year == movie.year && StringUtils::EqualsNoCase(c.title, movie.title);
+      };
+      if (std::count_if(found.begin(), found.end(), exact) == 1)
+        return *std::find_if(found.begin(), found.end(), exact);
+    }
+    constexpr size_t pageSize = 4;
+    size_t first = 0;
+    for (;;)
+    {
+      const auto end = std::min(found.size(), first + pageSize);
+      auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+          WINDOW_DIALOG_SELECT);
+      if (!dialog)
+        throw Cancelled{};
+      CFileItemList rows;
+      XboxArtwork::Busy(heading, "Loading poster previews", [&] {
+        for (size_t i = first; i < end; ++i)
+        {
+          const auto& c = found[i];
+          auto row = std::make_shared<CFileItem>(c.title);
+          std::string preview;
+          try
+          {
+            preview = SavePoster(catalog, c, c.poster);
+          }
+          catch (const std::exception&)
+          {
+            // One unavailable image must not hide the other editions.
+          }
+          row->SetLabel(c.title + (c.year.empty() ? "" : " (" + c.year + ")"));
+          row->SetLabel2(preview.empty() ? "Preview unavailable" : c.id);
+          row->SetArt("thumb", preview);
+          row->SetArt("icon", preview);
+          rows.Add(row);
+        }
+      });
+      dialog->Reset();
+      dialog->SetHeading("Choose poster for " + movie.title);
+      dialog->SetUseDetails(true);
+      dialog->SetItems(rows);
+      const int next = end < found.size() ? dialog->Add("More posters") : -1;
+      const int previous = first ? dialog->Add("Previous posters") : -1;
+      const int search = dialog->Add("Search with a different title");
+      dialog->Add("Skip this movie");
+      dialog->Open();
+      const int choice = dialog->GetSelectedItem();
+      if (choice < 0)
+        throw Cancelled{};
+      if (choice < rows.Size())
+        return found[first + choice];
+      if (choice == next)
+        first = end;
+      else if (choice == previous)
+        first -= pageSize;
+      else if (choice == search && CGUIKeyboardFactory::ShowAndGetInput(query, CVariant("Movie title"), false))
+        break;
+      else
+        return {};
+    }
+  }
 }
 
 void CollectFolder(const std::string& folder, std::vector<Movie>& movies)
@@ -253,29 +302,53 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
     CFileItemList list;
     if (!db.GetMoviesByWhere("videodb://movies/titles/", {}, list))
       throw std::runtime_error("Could not read the movie library.");
+    std::vector<Movie> library;
     for (const auto& item : list)
     {
       const auto* tag = item->GetVideoInfoTag();
-      if (!tag || HasPoster(db, tag->m_iDbId))
+      if (!tag)
         continue;
-      std::string title, both, year;
-      CUtil::CleanString(tag->m_strTitle, title, both, year, false);
-      if (tag->GetYear() > 0)
-        year = std::to_string(tag->GetYear());
-      movies.push_back({tag->m_iDbId, tag->m_strFileNameAndPath, title.empty() ? tag->m_strTitle : title, year,
-                        tag->GetUniqueID("imdb")});
+      // Previous poster choices can have supplied the database year and IMDb ID.
+      // Use the filename as independent evidence when repairing an assignment.
+      const auto filename = URIUtils::GetFileName(tag->m_strFileNameAndPath);
+      std::string title, both, year, type, id;
+      CUtil::CleanString(filename, title, both, year, true);
+      CUtil::GetFilenameIdentifier(filename, type, id);
+      library.push_back({tag->m_iDbId, tag->m_strFileNameAndPath, tag->m_strTitle, year,
+                         type == "imdb" ? id : ""});
+      if (!HasPoster(db, tag->m_iDbId))
+        movies.push_back(library.back());
     }
     std::vector<std::string> options;
     if (!movies.empty())
       options.push_back(fmt::format("Find {} missing posters", movies.size()));
     options.push_back("Scan a movie folder");
+    const int change = static_cast<int>(options.size());
+    options.push_back("Change or remove a movie poster");
     const bool indexed = args == std::vector<std::string>{"indexed"};
     if (indexed && movies.empty()) { kodi::web::RecordSetupResult("movie_posters",0,0,"Already covered"); return 0; }
     int option =
         indexed || list.IsEmpty()
             ? 0
             : Choose(movies.empty() ? "All library posters are present" : heading, options);
-    if (movies.empty() || option == 1)
+    const bool review = !indexed && !library.empty() && option == change;
+    if (review)
+    {
+      std::vector<std::string> labels;
+      for (const auto& m : library)
+        labels.push_back(m.title + "  (" + URIUtils::GetFileName(m.path) + ")");
+      auto selected = library.at(Choose("Choose a movie", labels));
+      if (Choose("Poster for " + selected.title, {"Choose a replacement", "Remove poster"}) == 1)
+      {
+        if (!db.RemoveArtForItem(selected.id, MediaTypeMovie, "poster"))
+          throw std::runtime_error("Could not remove the poster.");
+        Refresh();
+        CGUIDialogOK::ShowAndGetInput(heading, "Poster removed for " + selected.title);
+        return 0;
+      }
+      movies = {std::move(selected)};
+    }
+    else if (movies.empty() || option == 1)
     {
       VECSOURCES shares;
       if (auto* sources = CMediaSourceSettings::GetInstance().GetSources("video"))
@@ -297,23 +370,20 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
     {
       CVideoInfoTag tag;
       bool exists = db.GetMovieInfo(movie.path, tag, movie.id);
-      if (exists && HasPoster(db, tag.m_iDbId))
+      if (!review && exists && HasPoster(db, tag.m_iDbId))
         continue;
-      auto poster = LocalPoster(movie.path);
+      auto poster = review ? std::string{} : LocalPoster(movie.path);
       if (!exists)
       {
         tag.m_strFileNameAndPath = movie.path;
         tag.m_strTitle = movie.title;
       }
-      Movie lookup = movie;
-      if (exists && ImdbId(tag.GetUniqueID("imdb")))
-        lookup.imdb = tag.GetUniqueID("imdb");
       std::set<std::string> changed{"art.altered"};
       if (poster.empty())
       {
         if (!catalog)
           catalog = XboxArtwork::Busy(heading, "Connecting to Cinemeta", [] { return std::make_unique<Catalog>(); });
-        auto match = Match(*catalog, lookup);
+        auto match = Match(*catalog, movie, review);
         if (!match)
         {
           ++skipped;
@@ -329,11 +399,19 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
                                    .at("meta");
                         if (meta.value("id", "") != match->id)
                           throw std::runtime_error("The provider returned a different movie.");
-                        return SavePoster(*catalog, *match, meta);
+                        return SavePoster(*catalog, *match, meta.value("poster", ""));
                       });
         if (poster.empty())
         {
           ++skipped;
+          continue;
+        }
+        if (review)
+        {
+          db.SetArtForItem(tag.m_iDbId, MediaTypeMovie, "poster", poster);
+          if (db.GetArtForItem(tag.m_iDbId, MediaTypeMovie, "poster") != poster)
+            throw std::runtime_error("Could not replace the poster.");
+          ++saved;
           continue;
         }
         if (tag.m_strPlot.empty())

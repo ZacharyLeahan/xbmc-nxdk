@@ -37,9 +37,9 @@ Enable **Fetch additional information during updates** in the music library sett
 
 ## Movie artwork
 
-Open **Watch → Find movie artwork**, select your movie folder and choose **OK**. The Xbox scans subfolders for AVI, MP4, MPG, MPEG and STRM files. A filename such as `Metropolis (1927).mp4` helps it match the release. When a match is uncertain, choose a title, change the search or skip the movie.
+Open **Watch → Find movie artwork**, select your movie folder and choose **OK**. The Xbox scans subfolders for AVI, MP4, MPG, MPEG and STRM files. A filename such as `Metropolis (1927).mp4` helps it match the release. A filename IMDb ID or a unique exact title and release year allows automatic assignment. For other matches, compare poster thumbnails on the TV. Choose **More posters** to see another page, change the search, or skip the movie.
 
-From an existing wall, open **Options → Find movie artwork** to fill missing posters or scan another folder. Kodi checks for a local `<filename>-poster.jpg` or PNG first. A single-movie folder can also use `poster.jpg` or `poster.png`. Online lookup uses the title or IMDb ID and saves the poster in the active Xbox profile. It requires internet access and works without an account or API key. [Stremio Cinemeta catalog](https://v3-cinemeta.strem.io/manifest.json) · [libwebp decoder](https://github.com/webmproject/libwebp)
+From an existing wall, open **Options → Find movie artwork** to fill missing posters or scan another folder. Choose **Change or remove a movie poster** to select a library entry by title and filename. You can review replacements even when a poster already exists, or clear that one assignment. Kodi checks for a local `<filename>-poster.jpg` or PNG first. A single-movie folder can also use `poster.jpg` or `poster.png`. Online lookup uses the title or IMDb ID and saves the poster in the active Xbox profile. It requires internet access and works without an account or API key. [Stremio Cinemeta catalog](https://v3-cinemeta.strem.io/manifest.json) · [libwebp decoder](https://github.com/webmproject/libwebp)
 
 ## Playing a movie from a PC over HTTP
 
