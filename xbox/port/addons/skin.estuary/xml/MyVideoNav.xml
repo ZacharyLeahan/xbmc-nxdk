@@ -99,11 +99,17 @@
 				<control type="grouplist" id="9000">
 					<top>50</top>
 					<include>MediaMenuListCommon</include>
+					<control type="button" id="642">
+						<include>MediaMenuItemsCommon</include>
+						<label>Find TV artwork</label>
+						<onclick>Xbox.FindTVArt()</onclick>
+						<visible>System.Platform.XODK + Library.HasContent(tvshows)</visible>
+					</control>
 					<control type="button" id="641">
 						<include>MediaMenuItemsCommon</include>
 						<label>$LOCALIZE[39662]</label>
 						<onclick>Xbox.FindMovieArt()</onclick>
-						<visible>System.Platform.XODK + [Container.Content(movies) | !Library.HasContent(movies)]</visible>
+						<visible>System.Platform.XODK + [Container.Content(movies) | String.StartsWith(Container.FolderPath,multipath://) | !Library.HasContent(movies)]</visible>
 					</control>
 					<control type="button" id="10">
 						<description>Watched Toggle</description>

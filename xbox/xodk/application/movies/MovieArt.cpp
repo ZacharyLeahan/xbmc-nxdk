@@ -95,9 +95,9 @@ public:
 
 };
 
-std::string SavePoster(Catalog& catalog, const Candidate& c, const std::string& url)
+std::string SavePoster(Catalog& catalog, const std::string& key, const std::string& url)
 {
-  const auto file = URIUtils::AddFileToFolder(posterDir, c.id + ".jpg");
+  const auto file = URIUtils::AddFileToFolder(posterDir, key + ".jpg");
   if (CFile::Exists(file))
     return file;
   if (!url.starts_with("https://"))
@@ -176,7 +176,7 @@ std::optional<Candidate> Match(Catalog& catalog, const Movie& movie, bool review
           std::string preview;
           try
           {
-            preview = SavePoster(catalog, c, c.poster);
+            preview = SavePoster(catalog, c.id, c.poster);
           }
           catch (const std::exception&)
           {
@@ -399,7 +399,7 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
                                    .at("meta");
                         if (meta.value("id", "") != match->id)
                           throw std::runtime_error("The provider returned a different movie.");
-                        return SavePoster(*catalog, *match, meta.value("poster", ""));
+                        return SavePoster(*catalog, match->id, meta.value("poster", ""));
                       });
         if (poster.empty())
         {
@@ -458,5 +458,115 @@ int ScanXboxMovieArt(const std::vector<std::string>& args)
     CGUIMessage wall(GUI_MSG_CHANGE_VIEW_MODE, WINDOW_VIDEO_NAV, 0, 500);
     windows.SendMessage(wall);
   }
+  return 0;
+}
+
+namespace
+{
+Json FindSeries(Catalog& catalog, const CVideoInfoTag& tag)
+{
+  const auto results = Json::parse(catalog.Get("https://api.tvmaze.com/search/shows?q=" +
+                                               CURL::Encode(tag.m_strTitle), 1024 * 1024));
+  const auto imdb = tag.GetUniqueID("imdb");
+  std::string folder = tag.m_strPath;
+  URIUtils::RemoveSlashAtEnd(folder);
+  std::string cleanTitle, titleWithYear, folderYear;
+  CUtil::CleanString(URIUtils::GetFileName(folder), cleanTitle, titleWithYear, folderYear, true);
+  const auto year = StringUtils::EqualsNoCase(cleanTitle, tag.m_strTitle) && !folderYear.empty()
+                        ? folderYear : std::to_string(tag.GetYear());
+  Json match;
+  for (const auto& result : results)
+  {
+    const auto& show = result.at("show");
+    const auto& external = show.at("externals");
+    if (ImdbId(imdb))
+    {
+      if (external.contains("imdb") && external["imdb"] == imdb)
+        return show;
+      continue;
+    }
+    const auto& date = show.at("premiered");
+    if (date.is_string() &&
+        date.get<std::string>().substr(0, 4) == year &&
+        StringUtils::EqualsNoCase(tag.m_strTitle, show.at("name").get<std::string>()))
+    {
+      if (!match.is_null())
+        return {};
+      match = show;
+    }
+  }
+  return match;
+}
+
+std::string TvPoster(Catalog& catalog, const Json& item, const std::string& key)
+{
+  const auto& image = item.at("image");
+  if (!image.is_object() || !image.contains("medium") || !image["medium"].is_string())
+    return {};
+  return SavePoster(catalog, key, image["medium"].get<std::string>());
+}
+}
+
+int ScanXboxTvArt(const std::vector<std::string>&)
+{
+  const std::string title = "Find TV artwork";
+  unsigned int saved = 0;
+  std::string error;
+  try
+  {
+    XboxArtwork::Busy(title, "Looking for missing posters on TVmaze", [&]
+    {
+      CVideoDatabase db;
+      CFileItemList shows;
+      if (!db.Open() || !db.GetTvShowsByWhere("videodb://tvshows/titles/", {}, shows))
+        throw std::runtime_error("Could not read the TV library.");
+      Catalog catalog;
+      for (const auto& item : shows)
+      {
+        const auto* tag = item->GetVideoInfoTag();
+        if (!tag) continue;
+        const int id = tag->m_iDbId;
+        CFileItemList seasons;
+        if (!db.GetSeasonsNav(fmt::format("videodb://tvshows/titles/{}/", id), seasons,
+                              -1, -1, -1, -1, id, false))
+          throw std::runtime_error("Could not read the season list.");
+        std::map<int, int> missing;
+        for (const auto& season : seasons)
+        {
+          const auto* info = season->GetVideoInfoTag();
+          if (info && info->m_iSeason >= 0 && db.GetArtForItem(info->m_iDbId, MediaTypeSeason, "poster").empty())
+            missing[info->m_iSeason] = info->m_iDbId;
+        }
+        const bool needsShow = db.GetArtForItem(id, MediaTypeTvShow, "poster").empty();
+        if (!needsShow && missing.empty()) continue;
+        const auto show = FindSeries(catalog, *tag);
+        if (show.is_null()) continue;
+        const auto providerId = std::to_string(show.at("id").get<int>());
+        auto save = [&](int dbId, const MediaType& type, const Json& record, const std::string& key)
+        {
+          const auto poster = TvPoster(catalog, record, key);
+          if (poster.empty()) return;
+          db.SetArtForItem(dbId, type, "poster", poster);
+          if (db.GetArtForItem(dbId, type, "poster") == poster) ++saved;
+        };
+        if (needsShow) save(id, MediaTypeTvShow, show, "tv-" + providerId);
+        if (!missing.empty())
+        {
+          const auto remote = Json::parse(catalog.Get("https://api.tvmaze.com/shows/" + providerId +
+                                                      "/seasons", 512 * 1024));
+          for (const auto& season : remote)
+          {
+            const auto number = season.at("number").get<int>();
+            if (missing.contains(number))
+              save(missing.at(number), MediaTypeSeason, season, fmt::format("tv-{}-s{}", providerId, number));
+          }
+        }
+      }
+    });
+  }
+  catch (const Cancelled&) { error = "Stopped. "; }
+  catch (const std::exception& e) { error = std::string(e.what()) + "[CR]"; }
+  if (saved) Refresh();
+  CGUIDialogOK::ShowAndGetInput(title, error + fmt::format("{} missing posters added from TVmaze.", saved));
   return 0;
 }

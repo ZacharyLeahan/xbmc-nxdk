@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window id="1111" type="window">
+	<defaultcontrol always="true">510</defaultcontrol>
+	<controls>
+		<include>DefaultBackground</include>
+		<include content="TopBar">
+			<param name="breadcrumbs_label" value="Watch / All videos"/>
+		</include>
+		<control type="panel" id="510">
+			<left>75</left><right>75</right><top>140</top><height>850</height>
+			<onleft>610</onleft>
+			<ondown>610</ondown>
+			<itemlayout width="320" height="425">
+				<include content="InfoWallMovieLayout">
+					<param name="focused" value="false"/>
+				</include>
+			</itemlayout>
+			<focusedlayout width="320" height="425">
+				<include content="InfoWallMovieLayout">
+					<param name="focused" value="true"/>
+				</include>
+			</focusedlayout>
+			<content target="videos">multipath://videodb%3a%2f%2ftvshows%2ftitles%2f/videodb%3a%2f%2fmovies%2ftitles%2f/</content>
+		</control>
+		<control type="grouplist" id="610">
+			<left>90</left><right>90</right><bottom>12</bottom><height>68</height>
+			<orientation>horizontal</orientation><itemgap>24</itemgap>
+			<control type="button" id="611">
+				<width>350</width><height>64</height>
+				<label>Find movie artwork</label><onclick>Xbox.FindMovieArt()</onclick>
+				<onup>510</onup><onright>612</onright>
+				<visible>System.Platform.XODK + Library.HasContent(movies)</visible>
+			</control>
+			<control type="button" id="612">
+				<width>350</width><height>64</height>
+				<label>Find TV artwork</label><onclick>Xbox.FindTVArt()</onclick>
+				<onup>510</onup><onleft>611</onleft>
+				<visible>System.Platform.XODK + Library.HasContent(tvshows)</visible>
+			</control>
+		</control>
+	</controls>
+</window>
