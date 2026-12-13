@@ -18,6 +18,7 @@
 
 #ifdef XODK
 #include <xodk/graphics/video.h>
+#include "platform/xbox/XboxMemoryBudget.h"
 constexpr int REFRESH_60HZ = 60;
 constexpr int REFRESH_50HZ = 50;
 #else
@@ -105,7 +106,18 @@ bool CWinSystemXboxGL::SetFullScreen(bool fullScreen, RESOLUTION_INFO& res, bool
     // XODK otherwise allocates three color buffers. At 720p the third buffer
     // costs 3.5 MiB of the memory shared by the GPU, library and movie decoder.
     if (m_nHeight == 720)
+    {
       SDL_SetHint(SDL_HINT_VIDEO_DOUBLE_BUFFER, "1");
+      KODI::MEMORY::MemoryStatus memory{};
+      KODI::MEMORY::GetMemoryStatus(&memory);
+      if (KODI::MEMORY::TitleMemoryBudget(memory) <= 64ULL * 1024 * 1024)
+      {
+        // The dashboard draws layers in order with depth testing disabled.
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+        SDL_SetHint("XODK_GL_STAGING_BYTES", "524288");
+      }
+    }
     m_window = SDL_CreateWindow("Kodi", m_nWidth, m_nHeight, SDL_WINDOW_OPENGL);
     if (!m_window)
       return false;

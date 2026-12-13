@@ -18,7 +18,7 @@ Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projec
 
 ## Getting started
 
-Install it alongside your existing dashboard. Native 720p menus are opt-in. The current XODK build passed five movie stop/resume cycles on a physical Xbox and returned to Redux with an idle FTP client and during a download. A separate NXDK build is available for comparison.
+Install it alongside your existing dashboard. Native 720p menus are opt-in. The 720p dashboard reached Home on a physical 128 MiB Xbox with its title limited to 64 MiB and both remote services ready. [Hardware results](xbox/tools/gui-parity/RESULTS.md#large-avi-after-movie-and-album-playback) The current XODK build passed five movie stop/resume cycles on a physical Xbox and returned to Redux with an idle FTP client and during a download. A separate NXDK build is available for comparison.
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 

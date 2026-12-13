@@ -14,7 +14,7 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 ## TV Shows library
 
-🔍 **Unverified on Xbox.** The Xbox scanner includes series and episode handling and the package manifest names the local metadata provider. Estuary includes widgets for in-progress shows and recent unwatched episodes, but the Xbox Home menu has no TV Shows entry. A populated widget, an existing movie bookmark or opening an episode through Files would each prove only part of the journey. [Scanner](port/xbmc/video/VideoInfoScanner.cpp) · [Add-on manifest](port/system/addon-manifest.xml) · [Xbox Home menu](port/addons/skin.estuary/xml/Home.xml)
+🟡 **Local scan and season navigation passed on Xbox.** A physical Xbox scanned one series from local NFOs and three playable files. The HDMI season list showed two episodes in season 28 and one in season 29. The first episode started from its library entry. The tests below describe the remaining comparison with Windows Omega and episode progress checks. [Scanner](port/xbmc/video/VideoInfoScanner.cpp) · [Add-on manifest](port/system/addon-manifest.xml) · [Xbox Home menu](port/addons/skin.estuary/xml/Home.xml)
 
 | Next proof | Original Xbox acceptance test |
 | --- | --- |
