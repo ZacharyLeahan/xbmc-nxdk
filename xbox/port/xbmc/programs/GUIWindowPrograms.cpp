@@ -317,11 +317,7 @@ void CGUIWindowPrograms::FrameMove()
     const auto platform = (*m_vecItems)[selection]->GetProperty("game.platform").asString();
     const auto title = (*m_vecItems)[selection]->GetLabel();
     CServiceBroker::GetJobManager()->Submit([path, synopsis, platform, title, result = m_gameOverview] {
-      if (!synopsis.empty()) result->text = ReadSnesOverview(synopsis);
-      if (result->text.empty() && URIUtils::HasExtension(path, ".xbe"))
-        result->text = GetXboxGameOverview(path);
-      if (result->text.empty() && !platform.empty())
-        result->text = GetRomOverview(platform, title);
+      result->text = ReadGameOverview(path, synopsis, platform, title);
       result->ready.store(true, std::memory_order_release);
     });
   }
@@ -1290,6 +1286,8 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
       buttons.Add(CONTEXT_BUTTON_INFO, 14116);
       buttons.Add(CONTEXT_BUTTON_NAVIGATE, 39323);
     }
+    else if (m_vecItems->GetContent() == "games" && !item->m_bIsFolder)
+      buttons.Add(CONTEXT_BUTTON_INFO, 14116);
 #endif
     if ( m_vecItems->IsVirtualDirectoryRoot() || m_vecItems->GetPath() == "sources://programs/" )
     {
@@ -1332,7 +1330,7 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
     ShowXboxGameSaves(*item);
     return true;
   }
-  if (button == CONTEXT_BUTTON_INFO && item && (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")))
+  if (button == CONTEXT_BUTTON_INFO && item && (m_vecItems->GetContent() == "games" || URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")))
   {
     OnItemInfo(itemNumber);
     return true;
@@ -1911,7 +1909,7 @@ void CGUIWindowPrograms::OnItemInfo(int iItem)
 
   CFileItemPtr item = m_vecItems->Get(iItem);
 #ifdef _XBOX
-  if (URIUtils::HasExtension(item->GetPath(), ".xbe") && !item->m_bIsFolder)
+  if ((m_vecItems->GetContent() == "games" || URIUtils::HasExtension(item->GetPath(), ".xbe")) && !item->m_bIsFolder)
   {
     ShowXboxGameInfo(*item);
     return;

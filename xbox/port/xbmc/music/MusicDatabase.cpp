@@ -5883,7 +5883,9 @@ bool CMusicDatabase::GetAlbumsByWhere(
         std::string path = StringUtils::Format("{}/", record->at(album_idAlbum).get_asInt());
         itemUrl.AppendPath(path);
 
-        CFileItemPtr pItem(new CFileItem(itemUrl.ToString(), GetAlbumFromDataset(record)));
+        auto album = GetAlbumFromDataset(record);
+        CFileItemPtr pItem(new CFileItem(itemUrl.ToString(), album));
+        pItem->SetProperty("album_description", album.strReview);
         // Set icon now to avoid slow per item processing in FillInDefaultIcon later
         pItem->SetProperty("icon_never_overlay", true);
         const auto cover = record->back().get_asString();

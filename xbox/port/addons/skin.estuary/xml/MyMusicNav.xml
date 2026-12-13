@@ -17,9 +17,22 @@
 			<include>CommonScrollbars</include>
 			<control type="group">
 				<include>OpenClose_Left</include>
-				<visible>Control.Isvisible(54) | Control.IsVisible(55)</visible>
+				<visible>[Control.Isvisible(54) | Control.IsVisible(55)] + !Container.Content(albums)</visible>
 				<include>Visible_Left</include>
 				<include>ListThumbInfoPanel</include>
+			</control>
+			<control type="group">
+				<visible>Container.Content(albums) + [Control.IsVisible(50) | Control.IsVisible(54) | Control.IsVisible(55)]</visible>
+				<left>30</left><width>530</width><top>list_top_offset</top><bottom>list_bottom_offset</bottom>
+				<control type="image">
+					<width>530</width><height>360</height><aspectratio>keep</aspectratio>
+					<texture fallback="DefaultAlbumCover.png">$INFO[ListItem.Art(thumb)]</texture>
+				</control>
+				<control type="textbox">
+					<top>385</top><width>530</width><bottom>0</bottom>
+					<label>$INFO[ListItem.Property(album_description)]</label>
+					<autoscroll delay="7000" time="3000" repeat="5000">Skin.HasSetting(autoscroll)</autoscroll>
+				</control>
 			</control>
 			<include content="TopBar">
 				<param name="breadcrumbs_label" value="$LOCALIZE[2]" />
@@ -58,6 +71,12 @@
 						<include>MediaMenuItemsCommon</include>
 						<label>$LOCALIZE[39665]</label>
 						<onclick>Xbox.FindAlbumArt()</onclick>
+						<visible>System.Platform.XODK + Library.HasContent(music)</visible>
+					</control>
+					<control type="button" id="643">
+						<include>MediaMenuItemsCommon</include>
+						<label>Find album descriptions</label>
+						<onclick>Xbox.FindAlbumArt(descriptions)</onclick>
 						<visible>System.Platform.XODK + Library.HasContent(music)</visible>
 					</control>
 					<control type="radiobutton" id="16">

@@ -20,7 +20,7 @@ PLATFORMS = {
     "Commodore Amiga": "Amiga", "Sinclair ZX Spectrum": "Spectrum", "Microsoft MSX": "MSX",
     "Atari 2600": "Atari 2600", "Atari ST": "Atari ST", "Atari 8-bit": "Atari XL",
     "MS-DOS": "DOS", "Amstrad CPC": "Amstrad", "Sharp X68000": "X68000",
-    "ColecoVision": "ColecoVision",
+    "ColecoVision": "ColecoVision", "Microsoft Xbox": "Xbox",
 }
 BUILTIN = {"Nintendo (NES)", "Nintendo 64", "Super Nintendo"}
 
@@ -44,7 +44,18 @@ def records(stream, tags):
                 yield node
             root.remove(node)
 
-def build(metadata, catalog, output, openvgdb=None):
+def wall_aliases(title):
+    # Drop only known dump or emulator qualifiers. Hacks and different editions
+    # must retain their identity even when the base game has an overview.
+    yield key(title)
+    plain = re.sub(r"(?:\s*\((?:USA|Europe|Japan|Jpn|World|Rev [0-9A-Z.]+|PJ64x?\w*[-.0-9]*|1964x?[-.0-9]*)\))+$",
+                   "", title, flags=re.I).strip()
+    yield key(plain)
+    if plain.endswith(", The"):
+        yield key("The " + plain[:-5])
+
+
+def build(metadata, catalog, output, openvgdb=None, wall=None):
     with catalog.open(encoding="utf-8") as f:
         rows = list(csv.reader(f, delimiter="\t"))
     games, names, alternates = {}, defaultdict(set), []
@@ -112,6 +123,17 @@ def build(metadata, catalog, output, openvgdb=None):
                 result[platform+"/"+key(title)] = next(iter(ids))
                 matched += 1
                 break
+    if wall:
+        with sqlite3.connect(wall.resolve().as_uri() + "?mode=ro", uri=True) as db:
+            for platform, title in db.execute("SELECT platform, title FROM games NOT INDEXED"):
+                lookup = platform + "/" + key(title)
+                if lookup in result:
+                    continue
+                for alias in wall_aliases(title):
+                    ids = names.get((platform, alias))
+                    if ids and len(ids) == 1:
+                        result[lookup] = next(iter(ids))
+                        break
     tmp = output.with_suffix(".tmp")
     with sqlite3.connect(tmp) as db:
         db.executescript("DROP TABLE IF EXISTS names; DROP TABLE IF EXISTS descriptions; CREATE TABLE descriptions(id INTEGER PRIMARY KEY, body TEXT); CREATE TABLE names(name TEXT PRIMARY KEY,id INTEGER NOT NULL) WITHOUT ROWID;")
@@ -127,5 +149,6 @@ if __name__ == "__main__":
     for name in ("metadata", "catalog", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--openvgdb", type=Path, help="Optional OpenVGDB SQLite database for additional cartridge names")
+    parser.add_argument("--wall", type=Path, help="Also match the displayed titles in an Xbox game-wall database")
     args = parser.parse_args()
-    build(args.metadata, args.catalog, args.output, args.openvgdb)
+    build(args.metadata, args.catalog, args.output, args.openvgdb, args.wall)

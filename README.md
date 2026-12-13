@@ -22,9 +22,11 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
-For indexed TV shows, use **Watch → Find TV artwork** to fill missing series and season posters and episode synopses. Highlight an episode to read its synopsis below the thumbnail. The Xbox looks up series on TVmaze and keeps posters already in the library. [TV artwork provider](https://www.tvmaze.com/api)
+For indexed TV shows, use **Watch → Find TV artwork** to fill missing series and season posters, series descriptions and episode synopses. Highlight an episode to read its synopsis below the thumbnail. The Xbox looks up series on TVmaze and keeps posters already in the library. [TV artwork provider](https://www.tvmaze.com/api)
 
 To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. Highlight a movie on the wall to read its plot. The artwork lookup can fill a missing movie plot while keeping its existing poster. The scanner automatically accepts a filename IMDb ID or a unique exact title-and-year match. For ambiguous titles, compare poster thumbnails on the TV. To fix an existing poster, open **Watch → Find movie artwork → Change or remove a movie poster**. [Movie artwork guide](xbox/README.md#movie-artwork)
+
+In **Play**, choose **Viewtype -> WideList** and highlight a game to read its overview below the cover. Open **Information** for the longer text. In **Listen -> Albums**, WideList shows the highlighted album review. Choose **Find album descriptions** from the music side menu to fill missing reviews. The scanner checks local Kodi album NFOs first.
 
 On the Xbox, the splash shows **Original Xbox** and the Omega version. When Home opens on **Play**, the first screen includes the Recently played grid. [Physical Xbox startup comparison](xbox/OMEGA-PARITY.md#startup)
 
