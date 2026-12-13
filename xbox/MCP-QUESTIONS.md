@@ -4,7 +4,20 @@ Physical Xbox, authenticated public MCP endpoint. The existing build answered 30
 
 Each question was mapped to MCP calls and checked against the returned fields or library results. Questions that share a status field used the same snapshot. For the five action requests at the end, the check inspected advertised actions. This measures what an agent can answer with MCP. Natural-language routing in individual agent apps needs a separate test.
 
-## What belongs in the tools
+## Installed tool upgrades
+
+| Tool | Action | Result |
+| --- | --- | --- |
+| dashboard | thermals | Live CPU and board readings in Celsius, fan duty percentage, and sample age in milliseconds. An unavailable reading is null. |
+| dashboard | storage | Mounted user-visible hard disk volumes with free and total bytes. |
+| dashboard | video_output | GUI width and height, output timing and detected AV pack. |
+| media | search, recent | Movie IDs and titles, paged with offset and limit. Search takes a title substring. |
+| media | now_playing, pause, resume | Playback state, title and elapsed, duration and remaining seconds. Idle players return an explicit idle state. |
+| games | details, launch | Use the game ID from search and the version index from details. Multiple versions require an explicit choice. Launch returns queued before Kodi hands the console to the game. |
+
+On December 13 the physical Xbox served the new temperature, storage, display and movie responses over its authenticated ngrok endpoint. Two pause requests held the same playback position in *Parasite*. Resume advanced the clock. A request for the second installed version of *Snowboard Kids 2* queued the launch and the game appeared on the TV.
+
+## Earlier test findings
 
 - **Dashboard status.** Add the active window name and total and available physical RAM. Clients can calculate used RAM. The retest checked the installed memory against the hardware configuration and verified the available reading was within its bounds.
 - **Games.** Search, filter refinement, details and history already cover the read-only questions. Put launch under `games.launch` so the same game ID can carry through from search. It needs its own launch-and-return test.

@@ -653,7 +653,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   int diskTotal = -1;
   if (disk)
   {
-    if (action == "details")
+    if (action == "details" || action == "launch")
     {
       if (auto item = disk->ByPath(args.at("game_id").get<std::string>())) loaded.Add(item);
     }
@@ -726,7 +726,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   }
   Json results = Json::array();
   int total = 0;
-  const bool details = action == "details";
+  const bool details = action == "details" || action == "launch";
   const auto id = details ? args.at("game_id").get<std::string>() : std::string{};
   if (!details && action != "search" && action != "show_results") throw -32602;
   const auto history = disk && !sort.empty() ? decltype(ReadXboxPlayHistory()){} : ReadXboxPlayHistory();
@@ -772,6 +772,22 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     if (details)
     {
       if (item->GetPath() != id) continue;
+      const auto& variants = item->GetProperty("game.other");
+      if (action == "launch")
+      {
+        if (item->GetProperty("native.catalogonly").asBoolean())
+          throw std::runtime_error("This game is not installed");
+        if (manager.HasModalDialog(false)) throw std::runtime_error("Close the current dialog before launching");
+        if (variants.size() && !args.contains("version_index"))
+          throw std::runtime_error("Choose a version_index from games details");
+        const int version = args.value("version_index", 0);
+        if (version < 0 || static_cast<unsigned>(version) > variants.size()) throw -32602;
+        auto selected = std::make_shared<CFileItem>(*item);
+        selected->SetProperty("game.webversion", version);
+        CGUIMessage launch(WebPlayGame, 0, 0, 0, 0, selected);
+        manager.SendThreadMessage(launch, WINDOW_PROGRAMS);
+        return {{"status", "queued"}, {"game_id", id}, {"version_index", version}};
+      }
       Json attributes = Json::object();
       for (int i = GENRE; i < FIELD_COUNT; ++i)
       {
@@ -780,12 +796,19 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
         if (values.size() != 1 || values.front() != missing) attributes[keys[i]] = values;
       }
       Json versions = Json::array({item->GetPath()});
-      const auto& variants = item->GetProperty("game.other");
+      Json choices = Json::array({{{"version_index", 0}, {"path", item->GetPath()},
+                                   {"launcher", item->GetProperty("game.launchername").asString()}}});
       for (unsigned i = 0; variants.isArray() && i < variants.size(); ++i)
-        versions.push_back(variants[i]["path"].asString());
+      {
+        const auto path = variants[i]["path"].asString();
+        versions.push_back(path);
+        choices.push_back({{"version_index", i + 1}, {"path", path},
+                           {"launcher", variants[i]["launcherName"].asString()}, {"method", variants[i]["method"].asString()}});
+      }
       auto result = row(*item, playsFor(*item));
       result["attributes"] = std::move(attributes);
       result["version_paths"] = std::move(versions);
+      result["versions"] = std::move(choices);
       return result;
     }
     if (action != "show_results" && !Matches(*item, filters)) continue;
@@ -1562,7 +1585,8 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     return true;
   }
   const bool discovery = pItem->GetProperty("native.discovery").asBoolean();
-  if (!changeVersion && pItem->GetProperty("native.availability").asString() == "Update available" &&
+  const bool webVersion = pItem->HasProperty("game.webversion");
+  if (!webVersion && !changeVersion && pItem->GetProperty("native.availability").asString() == "Update available" &&
       (discovery || (fromWall && m_gameFilters[AVAILABILITY] == Selections{"Update available"})))
   {
     auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
@@ -1597,7 +1621,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
   namespace Ports = KODI::Xbox::NativePorts;
   const bool portGame = pItem->HasProperty("native.rom");
   const bool preferredPort = portGame && Ports::PrefersPort(*pItem);
-  if (portGame)
+  if (portGame && !(webVersion && variants.isArray() && variants.size()))
   {
     Ports::RefreshStatus(*pItem);
     const bool ready = pItem->GetProperty("native.ready").asBoolean();
@@ -1649,7 +1673,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     dialog->SetHeading(pItem->GetLabel());
     std::vector<int> options;
     auto add = [&](int index, const std::string& method, const std::string& file) {
-      if (portGame && method != "Emulated") return;
+      if (!webVersion && portGame && method != "Emulated") return;
       if (!portGame && fromWall && !m_gameFilters[METHOD].empty() &&
           !Accepts(m_gameFilters[METHOD], METHOD, method)) return;
       options.push_back(index);
@@ -1670,7 +1694,9 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       add(i, variants[i]["method"].asString(), variants[i]["path"].asString());
     if (options.empty()) return false;
     int selected = options.front();
-    if (options.size() > 1)
+    if (webVersion)
+      selected = static_cast<int>(pItem->GetProperty("game.webversion").asInteger()) - 1;
+    else if (options.size() > 1)
     {
       const char* preference = "special://profile/game-launchers.xml";
       auto choicePath = [&](int i) { return i < 0 ? path : variants[i]["path"].asString(); };

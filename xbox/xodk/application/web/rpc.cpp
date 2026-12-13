@@ -23,6 +23,9 @@
 #include "windowing/GraphicContext.h"
 #include "windowing/WinSystem.h"
 #include <xodk/graphics/gpu.hpp>
+#include <xodk/graphics/video.h>
+#include <xodk/console/system.hpp>
+#include "platform/xbox/storage/XboxStorageProvider.h"
 #include "programs/GUIWindowPrograms.h"
 #include "PlayListPlayer.h"
 #include "ServiceBroker.h"
@@ -732,6 +735,107 @@ Json Methods(const std::string& method, const Json& args)
   throw -32601;
 }
 
+Json Dashboard(const Json& args)
+{
+  if (args.size() != 1) throw -32602;
+  const auto action = args.at("action").get<std::string>();
+  if (action == "status") return Methods("Xbox.GetDashboardStatus", empty);
+  if (action == "thermals")
+  {
+    const auto sampled = KeQueryInterruptTime();
+    Json result = {{"cpu_celsius", nullptr}, {"board_near_gpu_celsius", nullptr},
+                   {"fan_duty_percent", nullptr}};
+    if (const auto temperatures = xodk::console::system::GetTemperatures())
+    {
+      result["cpu_celsius"] = temperatures->cpu;
+      result["board_near_gpu_celsius"] = temperatures->board;
+    }
+    ULONG duty{};
+    if (NT_SUCCESS(HalReadSMBusValue(0x20, 0x10, FALSE, &duty)) && duty <= 50)
+      result["fan_duty_percent"] = duty * 2;
+    result["sample_age_ms"] = (KeQueryInterruptTime() - sampled) / 10000;
+    return result;
+  }
+  if (action == "storage")
+  {
+    VECSOURCES drives;
+    CXboxStorageProvider().GetLocalDrives(drives);
+    Json volumes = Json::array();
+    for (const auto& drive : drives)
+    {
+      if (drive.strPath.size() != 3 || drive.strPath[1] != ':' ||
+          drive.strPath[0] == 'Q' || drive.strPath[0] == 'D') continue;
+      ULARGE_INTEGER available{}, total{};
+      if (GetDiskFreeSpaceExA(drive.strPath.c_str(), &available, &total, nullptr))
+        volumes.push_back({{"drive", drive.strPath.substr(0, 1)},
+                           {"free_bytes", available.QuadPart}, {"total_bytes", total.QuadPart}});
+    }
+    return {{"volumes", volumes}};
+  }
+  if (action == "video_output")
+  {
+    const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
+    const auto mode = xodk_video_get_mode();
+    const auto pack = xodk_video_get_av_pack();
+    const auto id = xodk_video_get_av_mode();
+    Json timing = nullptr;
+    if (id && mode.width && mode.height && mode.refresh_hz)
+      timing = {{"width", mode.width}, {"height", mode.height}, {"refresh_hz", mode.refresh_hz},
+                {"progressive", mode.height == 720 || pack == XODK_VIDEO_AV_PACK_VGA ||
+                                id == 0x88070701 || id == 0x88080801}};
+    return {{"gui_width", gfx.GetWidth()}, {"gui_height", gfx.GetHeight()},
+            {"output_timing", timing}, {"av_pack", xodk_video_describe_av_pack(pack)}};
+  }
+  throw -32602;
+}
+
+Json Media(const Json& args)
+{
+  const auto action = args.at("action").get<std::string>();
+  if (action == "search" || action == "recent")
+  {
+    const auto query = args.value("query", std::string{});
+    const int limit = args.value("limit", 20), offset = args.value("offset", 0);
+    if (limit < 1 || limit > 50 || offset < 0 || (action == "search" && query.empty()) ||
+        (action == "recent" && args.contains("query"))) throw -32602;
+    CVideoDatabase db;
+    CFileItemList list;
+    SortDescription sort;
+    sort.sortBy = action == "recent" ? SortByDateAdded : SortByTitle;
+    sort.sortOrder = action == "recent" ? SortOrderDescending : SortOrderAscending;
+    if (!db.Open() || !db.GetMoviesNav("videodb://movies/titles/", list, -1, -1, -1, -1, -1, -1, -1, -1, sort))
+      throw std::runtime_error("Could not read the movie library");
+    Json movies = Json::array();
+    int matches = 0;
+    const auto needle = StringUtils::ToLower(query);
+    for (const auto& item : list)
+    {
+      if (!item->HasVideoInfoTag()) continue;
+      const auto& tag = *item->GetVideoInfoTag();
+      if (!needle.empty() && StringUtils::ToLower(tag.m_strTitle).find(needle) == std::string::npos) continue;
+      if (matches++ >= offset && movies.size() < static_cast<size_t>(limit))
+        movies.push_back({{"movie_id", tag.m_iDbId}, {"title", tag.m_strTitle}, {"year", tag.GetYear() > 0 ? Json(tag.GetYear()) : Json(nullptr)}});
+    }
+    return {{"movies", movies}, {"total", matches}, {"offset", offset}};
+  }
+  if (args.size() != 1 || (action != "now_playing" && action != "pause" && action != "resume"))
+    throw -32602;
+  auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
+  const bool video = player->IsPlayingVideo();
+  if (!video && !player->IsPlayingAudio()) return {{"state", "idle"}};
+  if (action != "now_playing")
+    Methods("Player.PlayPause", {{"playerid", video ? 1 : 0}, {"play", action == "resume"}});
+  const auto& item = g_application.CurrentFileItem();
+  std::string title = item.GetLabel();
+  if (item.HasVideoInfoTag() && !item.GetVideoInfoTag()->m_strTitle.empty()) title = item.GetVideoInfoTag()->m_strTitle;
+  else if (item.HasMusicInfoTag() && !item.GetMusicInfoTag()->GetTitle().empty()) title = item.GetMusicInfoTag()->GetTitle();
+  const double elapsed = player->GetTime() / 1000.0;
+  const double duration = player->GetTotalTime() / 1000.0;
+  return {{"state", player->IsPaused() ? "paused" : "playing"}, {"type", video ? "video" : "audio"},
+          {"title", title}, {"elapsed_seconds", elapsed}, {"duration_seconds", duration > 0 ? Json(duration) : Json(nullptr)},
+          {"remaining_seconds", duration > 0 ? Json(std::max(0.0, duration - elapsed)) : Json(nullptr)}};
+}
+
 Json Call(const Json& request)
 {
   Json reply = {{"jsonrpc", "2.0"}, {"id", nullptr}};
@@ -798,29 +902,36 @@ std::string DispatchMcp(const std::string& body)
   else if (method == "tools/list")
   {
     Json tool = {{"name", "dashboard_status"},
-                 {"description", "Read Kodi window, player and volume state, Kodi and Xbox uptime, physical memory and live FTP activity."},
+                 {"description", "Read Xbox status (window, uptime, RAM, FTP, volume), thermals (CPU temperature, board temperature, fan speed), storage (drive capacity and free space), or video_output (resolution, refresh rate and AV pack)."},
                  {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
                  {"annotations", {{"readOnlyHint", true}}}};
     tool["name"] = "dashboard";
-    Json action = {{"type", "string"}, {"enum", {"status"}}};
+    Json action = {{"type", "string"}, {"enum", {"status", "thermals", "storage", "video_output"}}};
     tool["inputSchema"]["properties"]["action"] = action;
     tool["inputSchema"]["required"] = {"action"};
-    action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus"};
+    action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus", "launch"};
     Json properties = {{"action", action},
       {"filters", {{"type", "object"}, {"description", "Field names from filters; each value is an array of alternatives. Use null for unknown metadata."},
                    {"additionalProperties", {{"type", "array"}, {"items", {{"type", {"string", "null"}}}}}}}},
       {"field", {{"type", "string"}, {"description", "Field for filter_values; counts predict toggling each choice."}}},
       {"game_id", {{"type", "string"}, {"description", "ID from search for details or focus. Focus selects a cover on the current results wall."}}},
+      {"version_index", {{"type", "integer"}, {"minimum", 0}, {"description", "Launch only. Select an installed version from details."}}},
       {"sort", {{"type", "string"}, {"enum", {"play_count", "last_played"}},
                 {"description", "Search only. Most launches or most recently launched first."}}},
       {"offset", {{"type", "integer"}, {"minimum", 0}}},
       {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}}};
-    Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV or focus a cover."},
+    Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV focus a cover, or launch a selected installed game. Launch exits Kodi."},
       {"inputSchema", {{"type", "object"}, {"properties", properties}, {"required", {"action"}}, {"additionalProperties", false}}}};
     Json screenshot = {{"name", "screenshot"}, {"description", "Capture the current Kodi screen on the Xbox and return it as a JPEG image."},
       {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
       {"annotations", {{"readOnlyHint", true}}}};
-    reply["result"] = {{"tools", Json::array({games, tool, screenshot})}};
+    Json media = {{"name", "media"}, {"description", "Search movies by title, browse recently added movies, see what is playing and time remaining, or pause and resume playback."},
+      {"inputSchema", {{"type", "object"}, {"required", {"action"}}, {"additionalProperties", false},
+        {"properties", {{"action", {{"type", "string"}, {"enum", {"search", "recent", "now_playing", "pause", "resume"}}}},
+                        {"query", {{"type", "string"}, {"description", "Movie title or substring, required for search."}}},
+                        {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}},
+                        {"offset", {{"type", "integer"}, {"minimum", 0}}}}}}}};
+    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot})}};
   }
   else if (method == "tools/call")
   {
@@ -836,8 +947,9 @@ std::string DispatchMcp(const std::string& body)
         return reply.dump();
       }
       if (name == "games") status = Methods("Xbox.Games", args);
-      else if ((name == "dashboard_status" && args.empty()) ||
-               (name == "dashboard" && args == Json{{"action", "status"}}))
+      else if (name == "dashboard") status = Dashboard(args);
+      else if (name == "media") status = Media(args);
+      else if (name == "dashboard_status" && args.empty())
         status = Methods("Xbox.GetDashboardStatus", empty);
       else throw -32602;
     }
