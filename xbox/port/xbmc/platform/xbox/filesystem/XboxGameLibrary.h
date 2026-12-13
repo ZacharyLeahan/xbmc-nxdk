@@ -45,6 +45,8 @@ bool ShowXboxGameInfo(const CFileItem& item);
 void ShowXboxGameSaves(const CFileItem& item);
 void BrowseXboxGameSaves();
 std::string GetRomOverview(const std::string& platform, const std::string& title);
+std::string ReadGameOverview(const std::string& path, const std::string& synopsis,
+                             const std::string& platform, const std::string& title);
 std::string FindEmustationXboxPreview(const std::string& path);
 std::string GetXboxGameOverview(const std::string& path);
 void RememberXboxGameLaunch(const std::string& path);

@@ -18,6 +18,8 @@
 #include "music/MusicDatabase.h"
 #include "music/tags/MusicInfoTag.h"
 #include "utils/StringUtils.h"
+#include "utils/XBMCTinyXML.h"
+#include "utils/URIUtils.h"
 #include "utils/log.h"
 
 #include <mutex>
@@ -68,7 +70,7 @@ std::string QueryText(const std::string& text)
   return '"' + escaped + '"';
 }
 
-std::vector<Edition> Search(Client& client, const CAlbum& album, bool& complete)
+void PaceMusicBrainz()
 {
   using namespace std::chrono;
   // MusicBrainz permits one request per second per client.
@@ -76,6 +78,11 @@ std::vector<Edition> Search(Client& client, const CAlbum& album, bool& complete)
   if (nextRequest > steady_clock::now())
     std::this_thread::sleep_until(nextRequest);
   nextRequest = steady_clock::now() + seconds(1);
+}
+
+std::vector<Edition> Search(Client& client, const CAlbum& album, bool& complete)
+{
+  PaceMusicBrainz();
   auto query = "release:" + QueryText(album.strAlbum) +
                " AND artist:" + QueryText(album.GetAlbumArtistString());
   const auto year = album.strReleaseDate.substr(0, 4);
@@ -204,6 +211,71 @@ std::string Lookup(const CAlbum& album, bool interactive)
   return i < items.Size() ? items[i]->GetArt("thumb") : "";
 }
 
+std::string FindAlbumDescription(const CAlbum& album, const std::string& path)
+{
+  if (!path.empty())
+  {
+    CXBMCTinyXML xml;
+    const auto nfo = URIUtils::AddFileToFolder(path, "album.nfo");
+    if (CFile::Exists(nfo) && xml.LoadFile(nfo) && xml.RootElement())
+    {
+      CAlbum local;
+      if (local.Load(xml.RootElement()) && !local.strReview.empty() &&
+          (local.strAlbum.empty() || StringUtils::EqualsNoCase(local.strAlbum, album.strAlbum)))
+        return local.strReview;
+    }
+  }
+
+  Client client;
+  auto group = album.strReleaseGroupMBID;
+  if (!ReleaseId(group))
+  {
+    const auto artist = album.GetAlbumArtistString();
+    if (artist.empty()) return {};
+    const auto query = "releasegroup:" + QueryText(album.strAlbum) + " AND artist:" + QueryText(artist);
+    PaceMusicBrainz();
+    const auto search = Json::parse(client.Get("https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=10&query=" +
+                                               CURL::Encode(query), 192 * 1024));
+    if (search.at("count").get<unsigned>() > 10) return {};
+    for (const auto& entry : search.at("release-groups"))
+    {
+      const auto& credits = entry.at("artist-credit");
+      if (credits.size() == 1 && StringUtils::EqualsNoCase(credits.at(0).at("name"), artist) &&
+          StringUtils::EqualsNoCase(entry.at("title"), album.strAlbum))
+      {
+        if (ReleaseId(group)) return {};
+        group = entry.at("id").get<std::string>();
+      }
+    }
+  }
+  if (!ReleaseId(group)) return {};
+  PaceMusicBrainz();
+  const auto data = Json::parse(client.Get("https://musicbrainz.org/ws/2/release-group/" + group +
+                                           "?inc=url-rels&fmt=json", 160 * 1024));
+  for (const auto& link : data.at("relations"))
+  {
+    if (link.value("type", "") != "wikidata") continue;
+    const auto uri = link.at("url").at("resource").get<std::string>();
+    const auto id = URIUtils::GetFileName(uri);
+    if (id.size() < 2 || id[0] != 'Q' || id.find_first_not_of("0123456789", 1) != std::string::npos)
+      continue;
+    const auto entity = Json::parse(client.Get("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=sitelinks&sitefilter=enwiki&ids=" +
+                                               id, 64 * 1024));
+    const auto& sites = entity.at("entities").at(id).at("sitelinks");
+    if (!sites.contains("enwiki")) continue;
+    auto title = sites.at("enwiki").at("title").get<std::string>();
+    StringUtils::Replace(title, " ", "_");
+    const auto page = CURL::Encode(title);
+    const auto body = client.Get("https://en.wikipedia.org/api/rest_v1/page/summary/" + page, 96 * 1024, false, true);
+    if (body.empty()) continue;
+    const auto summary = Json::parse(body);
+    const auto extract = summary.value("extract", "");
+    if (!extract.empty() && summary.value("type", "") == "standard")
+      return extract + "\n\nWikipedia contributors (CC BY-SA): https://en.wikipedia.org/wiki/" + page;
+  }
+  return {};
+}
+
 bool Fill(CMusicDatabase& db, int id, bool interactive)
 {
   if (!db.GetArtForItem(id, "album", "thumb").empty())
@@ -236,7 +308,7 @@ bool FindXboxAlbumCover(CMusicDatabase& db, int id)
   return true;
 }
 
-int ScanXboxAlbumArt(const std::vector<std::string>&)
+int ScanXboxAlbumArt(const std::vector<std::string>& args)
 {
   std::unique_lock lock(lookupMutex, std::try_to_lock);
   if (!lock)
@@ -244,7 +316,8 @@ int ScanXboxAlbumArt(const std::vector<std::string>&)
     CGUIDialogOK::ShowAndGetInput(heading, "Album artwork lookup is already running.");
     return 0;
   }
-  unsigned saved = 0, skipped = 0;
+  const bool descriptions = args == std::vector<std::string>{"descriptions"};
+  unsigned saved = 0, skipped = 0, failed = 0;
   std::string message;
   try
   {
@@ -264,6 +337,34 @@ int ScanXboxAlbumArt(const std::vector<std::string>&)
       for (const auto& item : items)
       {
         int id = item->GetMusicInfoTag()->GetDatabaseId();
+        if (descriptions)
+        {
+          CAlbum album;
+          if (!db.GetAlbum(id, album, false) || album.strAlbum.empty() || !album.strReview.empty())
+            continue;
+          std::string path;
+          db.GetAlbumPath(id, path);
+          std::string review;
+          try
+          {
+            review = Busy("Find album descriptions", album.strAlbum,
+                          [&] { return FindAlbumDescription(album, path); });
+          }
+          catch (const std::exception& e)
+          {
+            message = album.strAlbum + ": " + e.what() + "[CR]";
+            ++failed;
+            continue;
+          }
+          if (review.empty())
+            ++skipped;
+          else if (db.ExecuteQuery(db.PrepareSQL("UPDATE album SET strReview='%s' WHERE idAlbum=%i AND COALESCE(strReview,'')=''",
+                                                 review.c_str(), id)))
+            ++saved;
+          else
+            throw std::runtime_error("Could not save the album description.");
+          continue;
+        }
         if (!db.GetArtForItem(id, "album", "thumb").empty())
           continue;
         if (Fill(db, id, true))
@@ -289,6 +390,12 @@ int ScanXboxAlbumArt(const std::vector<std::string>&)
     CUtil::DeleteMusicDatabaseDirectoryCache();
     CGUIMessage update(GUI_MSG_NOTIFY_ALL, 0, 0, GUI_MSG_UPDATE, 0);
     CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(update);
+  }
+  if (descriptions)
+  {
+    CGUIDialogOK::ShowAndGetInput("Find album descriptions",
+        message + fmt::format("{} descriptions added. {} albums without a match. {} lookups failed.", saved, skipped, failed));
+    return 0;
   }
   kodi::web::RecordSetupResult("album_art",saved,skipped,message);
   CGUIDialogOK::ShowAndGetInput(

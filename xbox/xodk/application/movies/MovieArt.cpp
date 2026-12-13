@@ -565,7 +565,7 @@ std::string TvPoster(Catalog& catalog, const Json& item, const std::string& key)
 int ScanXboxTvArt(const std::vector<std::string>&)
 {
   const std::string title = "Find TV artwork";
-  unsigned int saved = 0, plots = 0;
+  unsigned int saved = 0, plots = 0, seriesPlots = 0;
   std::string error;
   try
   {
@@ -598,9 +598,19 @@ int ScanXboxTvArt(const std::vector<std::string>&)
         CFileItemList episodes;
         if (!db.GetEpisodesByWhere("videodb://tvshows/titles/", filter, episodes))
           throw std::runtime_error("Could not read episodes missing a synopsis.");
-        if (!needsShow && missing.empty() && episodes.IsEmpty()) continue;
+        if (!needsShow && !tag->m_strPlot.empty() && missing.empty() && episodes.IsEmpty()) continue;
         const auto show = FindSeries(catalog, *tag);
         if (show.is_null()) continue;
+        if (tag->m_strPlot.empty())
+        {
+          const auto plot = Synopsis(show, "summary");
+          if (!plot.empty())
+          {
+            if (!db.SetSingleValue(VideoDbContentType::TVSHOWS, id, VIDEODB_ID_TV_PLOT, plot))
+              throw std::runtime_error("Could not save the series synopsis.");
+            ++seriesPlots;
+          }
+        }
         const auto providerId = std::to_string(show.at("id").get<int>());
         for (const auto& episode : episodes)
         {
@@ -646,7 +656,7 @@ int ScanXboxTvArt(const std::vector<std::string>&)
   }
   catch (const Cancelled&) { error = "Stopped. "; }
   catch (const std::exception& e) { error = std::string(e.what()) + "[CR]"; }
-  if (saved || plots) Refresh();
-  CGUIDialogOK::ShowAndGetInput(title, error + fmt::format("{} posters and {} episode synopses added from TVmaze.", saved, plots));
+  if (saved || plots || seriesPlots) Refresh();
+  CGUIDialogOK::ShowAndGetInput(title, error + fmt::format("{} posters, {} series synopses and {} episode synopses added from TVmaze.", saved, seriesPlots, plots));
   return 0;
 }

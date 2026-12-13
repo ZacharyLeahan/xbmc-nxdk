@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxGameLibrary.h"
 #include "XboxTitleImage.h"
+#include "SnesLibrary.h"
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
@@ -607,6 +608,19 @@ std::string GetXboxGameOverview(const std::string& path)
   return overview;
 }
 
+std::string ReadGameOverview(const std::string& path, const std::string& synopsis,
+                             const std::string& platform, const std::string& title)
+{
+  std::string overview;
+  if (!synopsis.empty())
+    overview = ReadSnesOverview(synopsis);
+  if (overview.empty() && URIUtils::HasExtension(path, ".xbe"))
+    overview = GetXboxGameOverview(path);
+  if (overview.empty() && !platform.empty())
+    overview = GetRomOverview(platform, title);
+  return overview;
+}
+
 bool ShowXboxGameInfo(const CFileItem& item)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(
@@ -627,7 +641,8 @@ bool ShowXboxGameInfo(const CFileItem& item)
     text += (text.empty() ? "" : "\n") + features;
   // The overview can run to several paragraphs. Read only the selected game's
   // text, even when the full library is open on a 64 MiB console.
-  const auto overview = GetXboxGameOverview(item.GetPath());
+  const auto overview = ReadGameOverview(item.GetPath(), item.GetProperty("snes.synopsis").asString(),
+                                         item.GetProperty("game.platform").asString(), item.GetLabel());
   if (!text.empty() && !overview.empty())
     text += "\n\n";
   text += overview;
