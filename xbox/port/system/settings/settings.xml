@@ -308,7 +308,7 @@
         </setting>
         <setting id="musicplayer.visualisation" type="addon" label="250" help="36273">
           <level>0</level>
-          <default>visualization.xbox.levels</default>
+          <default>visualization.xbox.projectm</default>
           <constraints>
             <addontype>xbmc.player.musicviz</addontype>
             <allowempty>true</allowempty>
@@ -1507,7 +1507,7 @@
       <group id="4" label="128">
         <setting id="musicfiles.selectaction" type="boolean" label="12381" help="38112">
           <level>0</level>
-          <default>false</default>
+          <default>true</default>
           <control type="toggle" />
         </setting>
         <setting id="musicfiles.trackformat" type="string" label="13307" help="36275">
