@@ -25,6 +25,7 @@
 #include <xodk/graphics/gpu.hpp>
 #include <xodk/graphics/video.h>
 #include <xodk/console/system.hpp>
+#include <xodk/input/xid.hpp>
 #include "platform/xbox/storage/XboxStorageProvider.h"
 #include "programs/GUIWindowPrograms.h"
 #include "PlayListPlayer.h"
@@ -735,11 +736,48 @@ Json Methods(const std::string& method, const Json& args)
   throw -32601;
 }
 
+Json ControllerPorts()
+{
+  namespace xid = xodk::input::xid;
+  Json ports = Json::array();
+  for (int port = 1; port <= 4; ++port)
+    ports.push_back({{"port", port}, {"devices", Json::array()}});
+  Json unmapped = Json::array();
+  int controllers = 0;
+  // Inspect the current XID list on the GUI thread. SDL owns its event queue and input reports.
+  for (auto* device = xid::FirstDevice(); device; device = xid::NextDevice(device))
+  {
+    const auto deviceClass = xid::GetClass(device);
+    const bool controller = deviceClass == xid::DeviceClass::GAME_CONTROLLER ||
+                            deviceClass == xid::DeviceClass::STEEL_BATTALION;
+    const char* name = nullptr;
+    switch (xid::GetType(device))
+    {
+      case xid::DeviceType::DUKE: name = "Xbox Controller (Duke)"; break;
+      case xid::DeviceType::CONTROLLER_S: name = "Xbox Controller S"; break;
+      case xid::DeviceType::WHEEL: name = "Xbox Racing Wheel"; break;
+      case xid::DeviceType::ARCADE_STICK: name = "Xbox Arcade Stick"; break;
+      case xid::DeviceType::STEEL_BATTALION: name = "Steel Battalion Controller"; break;
+      case xid::DeviceType::DVD_REMOTE: name = "Xbox DVD Remote"; break;
+      default: break;
+    }
+    Json info = {{"name", name ? Json(name) : Json(nullptr)}, {"is_controller", controller}};
+    const int port = xid::GetPort(device);
+    if (port >= 1 && port <= 4)
+      ports[port - 1]["devices"].push_back(std::move(info));
+    else
+      unmapped.push_back(std::move(info));
+    if (controller) ++controllers;
+  }
+  return {{"controller_count", controllers}, {"ports", ports}, {"unmapped_devices", unmapped}};
+}
+
 Json Dashboard(const Json& args)
 {
   if (args.size() != 1) throw -32602;
   const auto action = args.at("action").get<std::string>();
   if (action == "status") return Methods("Xbox.GetDashboardStatus", empty);
+  if (action == "controllers") return ControllerPorts();
   if (action == "thermals")
   {
     const auto sampled = KeQueryInterruptTime();
@@ -902,11 +940,11 @@ std::string DispatchMcp(const std::string& body)
   else if (method == "tools/list")
   {
     Json tool = {{"name", "dashboard_status"},
-                 {"description", "Read Xbox status (window, uptime, RAM, FTP, volume), thermals (CPU temperature, board temperature, fan speed), storage (drive capacity and free space), or video_output (resolution, refresh rate and AV pack)."},
+                 {"description", "Read Xbox status (window, uptime, RAM, FTP, volume), thermals (CPU temperature, board temperature, current fan duty percentage only), controllers (connected Xbox input devices by physical port 1-4, empty device lists mean no detected XID device), storage (drive capacity and free space), or video_output (resolution, refresh rate and AV pack)."},
                  {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
                  {"annotations", {{"readOnlyHint", true}}}};
     tool["name"] = "dashboard";
-    Json action = {{"type", "string"}, {"enum", {"status", "thermals", "storage", "video_output"}}};
+    Json action = {{"type", "string"}, {"enum", {"status", "thermals", "controllers", "storage", "video_output"}}};
     tool["inputSchema"]["properties"]["action"] = action;
     tool["inputSchema"]["required"] = {"action"};
     action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus", "launch"};

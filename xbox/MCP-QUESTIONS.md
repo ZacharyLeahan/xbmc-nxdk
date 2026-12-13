@@ -9,6 +9,7 @@ Each question was mapped to MCP calls and checked against the returned fields or
 | Tool | Action | Result |
 | --- | --- | --- |
 | dashboard | thermals | Live CPU and board readings in Celsius, fan duty percentage, and sample age in milliseconds. An unavailable reading is null. |
+| dashboard | controllers | Lists the Xbox input devices detected on physical ports 1–4, their reported types, the controller count, and any device whose port could not be determined. An empty device list means no XID device was detected on that port. |
 | dashboard | storage | Mounted user-visible hard disk volumes with free and total bytes. |
 | dashboard | video_output | GUI width and height, output timing and detected AV pack. |
 | media | search, recent | Movie IDs and titles, paged with offset and limit. Search takes a title substring. |
@@ -16,6 +17,8 @@ Each question was mapped to MCP calls and checked against the returned fields or
 | games | details, launch | Use the game ID from search and the version index from details. Multiple versions require an explicit choice. Launch returns queued before Kodi hands the console to the game. |
 
 On December 13 the physical Xbox served the new temperature, storage, display and movie responses over its authenticated ngrok endpoint. Two pause requests held the same playback position in *Parasite*. Resume advanced the clock. A request for the second installed version of *Snowboard Kids 2* queued the launch and the game appeared on the TV.
+
+On the physical 128 MiB Xbox, the public MCP endpoint reported four Controller S devices. During a six-second USB disconnect of the port 4 receiver, it reported three controllers and an empty port 4. Ports 1–3 retained their original entries. The four-device result returned after the receiver reattached.
 
 ## Earlier test findings
 
