@@ -1,6 +1,6 @@
 # Kodi Omega for the original Xbox
 
-Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to browse and play movies. Open **Listen** to play music on the Xbox or choose an album from your phone. [FLAC albums and phone controls](xbox/README.md#flac-albums)
+Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to see movies and TV shows together. Select a series poster to open its seasons. Open **Listen** to play music on the Xbox or choose an album from your phone. [FLAC albums and phone controls](xbox/README.md#flac-albums)
 
 ## Project intent
 
@@ -10,7 +10,7 @@ Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projec
 
 ### Design principles
 
-- Use fewer controller presses and fewer decisions to reach a collection. Give Home entries names that tell people where one press will take them. **Play** opens the game chooser, **Watch** opens the movie poster wall, and **Photos** opens your picture sources. Offer filters where people browse, so they can narrow a collection when they want to. Keep secondary destinations such as Weather optional in Skin settings.
+- Use fewer controller presses and fewer decisions to reach a collection. Give Home entries names that tell people where one press will take them. **Play** opens the game chooser, **Watch** opens the All videos poster wall, and **Photos** opens your picture sources. Offer filters where people browse, so they can narrow a collection when they want to. Keep secondary destinations such as Weather optional in Skin settings.
 - Show one cover per game. When multiple versions are installed, offer a choice at launch and remember the selection. Start a preview when focus settles and stop it when the player moves on.
 - Keep filters checked across fields. Match any selected value within a field and every selected field. Show the resulting game count before selection.
 - Measure speed by what players see. On a 128 MiB Xbox at 720p, the next tile highlighted in **138 ms** and the All games wall reopened in **370 ms** (medians). [Benchmarks](xbox/RESPONSIVENESS.md)
@@ -22,7 +22,9 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
-To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. The scanner automatically accepts a filename IMDb ID or a unique exact title-and-year match. For ambiguous titles, compare poster thumbnails on the TV. To fix an existing poster, open **Watch → Options → Find movie artwork → Change or remove a movie poster**. [Movie artwork guide](xbox/README.md#movie-artwork)
+For indexed TV shows, use **Watch → Find TV artwork** to fill missing series and season posters. The Xbox looks up series on TVmaze and keeps posters already in the library. [TV artwork provider](https://www.tvmaze.com/api)
+
+To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. The scanner automatically accepts a filename IMDb ID or a unique exact title-and-year match. For ambiguous titles, compare poster thumbnails on the TV. To fix an existing poster, open **Watch → Find movie artwork → Change or remove a movie poster**. [Movie artwork guide](xbox/README.md#movie-artwork)
 
 On the Xbox, the splash shows **Original Xbox** and the Omega version. When Home opens on **Play**, the first screen includes the Recently played grid. [Physical Xbox startup comparison](xbox/OMEGA-PARITY.md#startup)
 
