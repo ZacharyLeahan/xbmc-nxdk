@@ -120,7 +120,9 @@ void Notifications::Adopt(int fd)
 void Notifications::Announce(ANNOUNCEMENT::AnnouncementFlag flag, const std::string& sender,
                              const std::string& message, const CVariant& data)
 {
-  if (flag != ANNOUNCEMENT::Player && flag != ANNOUNCEMENT::Input)
+  const bool albumArt = flag == ANNOUNCEMENT::AudioLibrary &&
+                        (message == "OnScanFinished" || message == "OnAlbumArtUpdated");
+  if (!albumArt && flag != ANNOUNCEMENT::Player && flag != ANNOUNCEMENT::Input)
     return;
   std::lock_guard lock(m_mutex);
   if (m_peers.empty())

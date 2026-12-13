@@ -12,6 +12,7 @@
 #include "filesystem/File.h"
 #include "guilib/JpegIO.h"
 #include "guilib/TextureFormats.h"
+#include "interfaces/AnnouncementManager.h"
 #include "music/Album.h"
 #include "music/MusicDatabase.h"
 #include "music/tags/MusicInfoTag.h"
@@ -283,6 +284,7 @@ int ScanXboxAlbumArt(const std::vector<std::string>&)
   }
   if (saved)
   {
+    CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::AudioLibrary, "OnAlbumArtUpdated");
     CUtil::DeleteMusicDatabaseDirectoryCache();
     CGUIMessage update(GUI_MSG_NOTIFY_ALL, 0, 0, GUI_MSG_UPDATE, 0);
     CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(update);

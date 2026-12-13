@@ -316,7 +316,7 @@ Json HomeAlbums(CMusicDatabase& db, const std::vector<std::string>& folders, int
       const auto& tag = *item->GetMusicInfoTag();
       const int id = tag.GetDatabaseId();
       rows.push_back({{"id",std::to_string(id)}, {"folder",true}, {"label",item->GetLabel()},
-                      {"detail",tag.GetAlbumArtistString()}, {"art",ArtToken(db.GetArtForItem(id,"album","thumb"))}});
+                      {"detail",tag.GetAlbumArtistString()}, {"art",ArtToken(item->GetArt("thumb"))}});
     }
     return {{"items",rows},{"total",items.GetProperty("total").asInteger()}};
   }

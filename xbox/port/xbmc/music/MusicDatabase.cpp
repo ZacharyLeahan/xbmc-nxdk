@@ -5833,6 +5833,9 @@ bool CMusicDatabase::GetAlbumsByWhere(
     std::string strFields = "albumview.*";
     if (!extFilter.fields.empty() && extFilter.fields.compare("*") != 0)
       strFields = "albumview.*, " + extFilter.fields;
+    // Supply album artwork with the displayed row, including locally cached online covers.
+    strFields += ", (SELECT url FROM art WHERE media_id = albumview.idAlbum "
+                 "AND media_type = 'album' AND type = 'thumb' LIMIT 1) AS albumCover";
     strSQL = "SELECT " + strFields + " FROM albumview " + strSQLExtra;
 
     // run query
@@ -5883,6 +5886,9 @@ bool CMusicDatabase::GetAlbumsByWhere(
         CFileItemPtr pItem(new CFileItem(itemUrl.ToString(), GetAlbumFromDataset(record)));
         // Set icon now to avoid slow per item processing in FillInDefaultIcon later
         pItem->SetProperty("icon_never_overlay", true);
+        const auto cover = record->back().get_asString();
+        if (!cover.empty())
+          pItem->SetArt("thumb", cover);
         pItem->SetArt("icon", "DefaultAlbumCover.png");
         items.Add(pItem);
       }

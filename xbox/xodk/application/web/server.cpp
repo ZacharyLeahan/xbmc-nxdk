@@ -302,7 +302,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       mime +
       "\r\n" + (startupAsset ? "Vary: Accept-Encoding\r\nCache-Control: private, max-age=300\r\n" : "") +
       (path.rfind("/voice-v1/", 0) == 0 ? "Cache-Control: private, max-age=31536000, immutable\r\n" : "") +
-      (gzip ? "Content-Encoding: gzip\r\n" : "") + (!cookie.empty() && path == "/index.html" ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
+      (gzip ? "Content-Encoding: gzip\r\n" : "") + (!cookie.empty() && (path == "/index.html" || path == "/dashboard.html") ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
   if (!Send(fd, header.data(), header.size()) || method == "HEAD")
     return;
   ssize_t n;

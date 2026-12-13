@@ -130,6 +130,44 @@ async function play(item, tile) {
     launching = false;
   }
 }
+let albumEvents;
+const missingCoverPages = new Map();
+
+function stopCoverUpdates() {
+  if (albumEvents) albumEvents.close();
+  albumEvents = undefined;
+}
+
+function watchMissingCovers() {
+  if (albumEvents || document.hidden || !missingCoverPages.size) return;
+  const version = generation;
+  const socket = new WebSocket(new URL("/jsonrpc", location.href).href.replace(/^http/, "ws"));
+  albumEvents = socket;
+  async function update() {
+    for (const [offset, tiles] of missingCoverPages) {
+      if (version !== generation || albumEvents !== socket) return;
+      const {items} = await rpc("Xbox.HomeMusic", {folders:["albums"], offset});
+      if (version !== generation || albumEvents !== socket) return;
+      for (const row of items) {
+        const image = tiles.get(row.id);
+        if (!image || !row.art) continue;
+        image.classList.remove("placeholder");
+        image.src = "/image/" + encodeURIComponent(row.art);
+        tiles.delete(row.id);
+      }
+      if (!tiles.size) missingCoverPages.delete(offset);
+    }
+    if (!missingCoverPages.size) stopCoverUpdates();
+  }
+  socket.onopen = () => update().catch(() => {});
+  socket.onmessage = event => {
+    const method = JSON.parse(event.data).method;
+    if (method === "AudioLibrary.OnScanFinished" || method === "AudioLibrary.OnAlbumArtUpdated")
+      update().catch(() => {});
+  };
+  socket.onclose = () => { if (albumEvents === socket) albumEvents = undefined; };
+}
+
 async function page(offset, version) {
   const movies=active==="movies";
   const pictures=active==="pictures";
@@ -158,6 +196,10 @@ async function page(offset, version) {
         else {byId("photoImage").src="/image/"+row.art;byId("photoImage").alt=row.label;byId("photo").showModal();}
       });
       byId("grid").append(tile);
+      if (music && folders.length === 1 && folders[0] === "albums" && !row.art) {
+        if (!missingCoverPages.has(offset)) missingCoverPages.set(offset, new Map());
+        missingCoverPages.get(offset).set(row.id, tile.querySelector("img"));
+      }
       continue;
     }
     byId("grid").append(movies ? card(row.label,row.thumbnail,"movies","",null,"/chorus.html#movie/"+row.movieid) :
@@ -177,7 +219,7 @@ async function page(offset, version) {
   if ((pictures || music) && folders.length)
     byId("actions").append(button("Up one folder",()=>{location.hash=["home",active,...folders.slice(0,-1)].join("/");}));
   if (movies) byId("actions").append(link("Movie library in Chorus2","/chorus.html#movies"));
-  if (music) await musicControls(version);
+  if (music) { watchMissingCovers(); await musicControls(version); }
   if (active === "games" && collection === "recent" && !offset) {
     firstGamePage("all").then(result => {
       if (version !== generation) return;
@@ -218,6 +260,8 @@ async function musicControls(version, starting=false) {
   byId("actions").append(controls);
 }
 async function render() {
+  stopCoverUpdates();
+  missingCoverPages.clear();
   const version=++generation;
   const [,section,...parts]=location.hash.slice(1).split("/");
   const list=parts[0];folders=(section==="pictures" || section==="music")?parts:[];
@@ -406,6 +450,7 @@ byId("voice").onclick = () => {
 };
 window.addEventListener("pageshow",event=>{if(event.persisted) {gamePages.clear();start();}});
 document.addEventListener("visibilitychange",()=>{
+  if (document.hidden) stopCoverUpdates(); else watchMissingCovers();
   if (!document.hidden && sections.length && active==="games" && collection!=="search") {gamePages.clear();render();}
 });
 byId("remote").onclick=remote;
