@@ -102,7 +102,9 @@ public:
         if (item->HasProperty("node.visible"))
           item->SetVisibleCondition(item->GetProperty("node.visible").asString(), m_parentID);
 
-        getThumbLoader(item)->LoadItem(item.get());
+        // The Xbox game directory has already resolved the cover for this tile.
+        if (m_url != "consoles://library/recent/" || !item->HasArt("icon"))
+          getThumbLoader(item)->LoadItem(item.get());
 
         m_items.push_back(item);
       }
@@ -267,10 +269,21 @@ bool CDirectoryProvider::Update(bool forceRefresh)
     CLog::Log(LOGDEBUG, "CDirectoryProvider[{}]: refreshing..", m_currentUrl);
     if (m_jobID)
       CServiceBroker::GetJobManager()->CancelJob(m_jobID);
-    m_jobID = CServiceBroker::GetJobManager()->AddJob(
-        new CDirectoryJob(m_currentUrl, m_target.GetLabel(m_parentID, false), m_currentSort,
-                          m_currentLimit, m_currentBrowse, m_parentID),
-        this);
+    auto job = std::make_unique<CDirectoryJob>(m_currentUrl, m_target.GetLabel(m_parentID, false),
+                                               m_currentSort, m_currentLimit, m_currentBrowse, m_parentID);
+#ifdef KODI_XODK_APPLICATION
+    // Populate the startup panel in the same update that binds it to Home.
+    // Subsequent refreshes keep the existing tiles visible while they run.
+    if (m_parentID == WINDOW_HOME && m_currentUrl == "consoles://library/recent/" &&
+        m_items.empty() && !m_jobID)
+    {
+      lock.unlock();
+      const bool success = job->DoWork();
+      OnJobComplete(0, success, job.get());
+      return success;
+    }
+#endif
+    m_jobID = CServiceBroker::GetJobManager()->AddJob(job.release(), this);
   }
 
   if (!changed)
