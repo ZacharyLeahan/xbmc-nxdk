@@ -54,6 +54,14 @@ A combined genre and publisher search returned the predicted count. Every ID and
 
 Kodi opened its own ngrok SSH tunnel. Over public HTTPS, the Python MCP client discovered both tools and returned matching games for a publisher-only search. Anonymous requests to `/mcp` returned 401 and `/jsonrpc` returned 404. Reconnect after network loss and performance on a 64 MiB console remain open. [Hardware result and merged implementation](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/32) · [Pairing instructions](tools/xssh-xodk/README.md)
 
+### MCP skills on the physical Xbox
+
+The Xbox answered 2026-07-28 discovery requests over LAN and authenticated ngrok HTTPS. A host retrieved the cooling skill and verified its byte size and SHA-256 against the manifest. Native Muse import and a second authenticated client connection over Tailscale remain unverified. [Client test procedure](README.md#test-mcp-skills-with-a-local-model)
+
+## First-time album artwork
+
+On the physical Xbox, a temporary music library started with four indexed albums and four blank covers. Each album had a verified MusicBrainz release ID. One controller action under **Listen → Options → Find album artwork** fetched the covers from Cover Art Archive. Kodi reported four added and zero skipped. HDMI showed all four covers, and the music database contained four thumbnail assignments. A matched run on Windows Omega remains open.
+
 ## Music playback
 
 ### CD-quality FLAC on the physical Xbox
