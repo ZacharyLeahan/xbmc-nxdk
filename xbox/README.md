@@ -23,6 +23,12 @@ and generates default.xbe, its companion xiso directory and Kodi.iso in the
 corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
+## FLAC albums
+
+Copy the album folder to `F:\Music` and scan it into the music library. **Listen** reads the artist, album, track numbers and embedded JPEG or PNG cover from the FLAC files. CD-quality stereo uses 16-bit audio at 44.1 kHz.
+
+On your phone, open the Xbox web dashboard and choose **Listen → Albums**. Open an album and tap a track to play it on the Xbox. Use **Seek**, **Previous** and **Next** to move through the album.
+
 ## Album artwork
 
 Open **Listen**, then **Options → Find album artwork** to fill missing covers in the music library. Kodi keeps folder images such as `cover.jpg` and covers embedded in the tracks. If a release ID is present in the tags, the Xbox requests that edition’s front cover. Otherwise it searches by album artist and title and uses the tagged year when available. For an uncertain match, choose a cover or skip the album.

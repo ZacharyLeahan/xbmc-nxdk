@@ -60,7 +60,7 @@ IMusicInfoTagLoader* CMusicInfoTagLoaderFactory::CreateLoader(const CFileItem& i
 #endif
 
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-  if (strExtension == "mp3")
+  if (strExtension == "mp3" || strExtension == "flac")
     return new CMusicInfoTagLoaderFFmpeg();
 #endif
 

@@ -3,13 +3,13 @@
 #include "XboxFFmpegIO.h"
 #include <algorithm>
 
-// The MS dashboard writes ASF containers with Windows Media Audio v2.
+// Stream WMA v2 and native FLAC through Kodi file I/O.
 // Frames can be larger than the music player's output block. Keep the
 // unconsumed part of one decoded frame between calls.
-class CXboxWma
+class CXboxFFmpegAudio
 {
 public:
-  ~CXboxWma()
+  ~CXboxFFmpegAudio()
   {
     av_frame_free(&m_frame);
     av_packet_free(&m_packet);
@@ -19,7 +19,7 @@ public:
     avio_context_free(&m_io);
   }
 
-  bool Open(XFILE::CFile& file, int& rate, double& duration)
+  bool Open(XFILE::CFile& file, bool flac, int& rate, double& duration)
   {
     m_format = avformat_alloc_context();
     m_packet = av_packet_alloc();
@@ -36,12 +36,16 @@ public:
     }
     m_format->pb = m_io;
     m_format->flags |= AVFMT_FLAG_CUSTOM_IO;
-    if (avformat_open_input(&m_format, nullptr, av_find_input_format("asf"), nullptr) < 0)
+    if (avformat_open_input(&m_format, nullptr, av_find_input_format(flac ? "flac" : "asf"), nullptr) < 0)
       return false;
-    m_index = av_find_best_stream(m_format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
-    if (m_index < 0 || !XboxFFmpeg::OpenDecoder(m_format->streams[m_index], AV_CODEC_ID_WMAV2, m_codec))
+    // The native FLAC demuxer creates its audio stream first. Its decoder
+    // reads the channel count and rate from STREAMINFO when opened.
+    m_index = flac && m_format->nb_streams > 0 ? 0 :
+        av_find_best_stream(m_format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    if (m_index < 0 || !XboxFFmpeg::OpenDecoder(m_format->streams[m_index], flac ? AV_CODEC_ID_FLAC : AV_CODEC_ID_WMAV2, m_codec))
       return false;
-    if (m_codec->sample_fmt != AV_SAMPLE_FMT_FLTP || m_codec->ch_layout.nb_channels < 1 ||
+    if ((flac ? (m_codec->sample_fmt != AV_SAMPLE_FMT_S16 && m_codec->sample_fmt != AV_SAMPLE_FMT_S32)
+              : m_codec->sample_fmt != AV_SAMPLE_FMT_FLTP) || m_codec->ch_layout.nb_channels < 1 ||
         m_codec->ch_layout.nb_channels > 2 || m_codec->sample_rate <= 0)
       return false;
     rate = m_codec->sample_rate;
@@ -85,7 +89,7 @@ public:
         if (avcodec_send_packet(m_codec, rc == AVERROR_EOF ? nullptr : m_packet) < 0) return -1;
         continue;
       }
-      if (rc < 0 || m_frame->format != AV_SAMPLE_FMT_FLTP ||
+      if (rc < 0 || m_frame->format != m_codec->sample_fmt ||
           m_frame->ch_layout.nb_channels != m_codec->ch_layout.nb_channels ||
           m_frame->sample_rate != m_codec->sample_rate) return -1;
       m_offset = 0;
@@ -102,13 +106,32 @@ public:
       }
     }
     const int count = std::min(capacity, m_frame->nb_samples - m_offset);
-    const auto* left = reinterpret_cast<const float*>(m_frame->extended_data[0]) + m_offset;
-    const auto* right = m_frame->ch_layout.nb_channels == 2
-        ? reinterpret_cast<const float*>(m_frame->extended_data[1]) + m_offset : left;
-    for (int i = 0; i < count; ++i)
+    const int channels = m_frame->ch_layout.nb_channels;
+    if (m_frame->format == AV_SAMPLE_FMT_FLTP)
     {
-      pcm[2*i] = left[i];
-      pcm[2*i+1] = right[i];
+      const auto* left = reinterpret_cast<const float*>(m_frame->extended_data[0]) + m_offset;
+      const auto* right = channels == 2
+          ? reinterpret_cast<const float*>(m_frame->extended_data[1]) + m_offset : left;
+      for (int i = 0; i < count; ++i)
+      {
+        pcm[2*i] = left[i];
+        pcm[2*i+1] = right[i];
+      }
+    }
+    else
+    {
+      const auto convert = [&](auto* input, float scale) {
+        input += m_offset * channels;
+        for (int i = 0; i < count; ++i, input += channels)
+        {
+          pcm[2*i] = input[0] * scale;
+          pcm[2*i+1] = input[channels-1] * scale;
+        }
+      };
+      if (m_frame->format == AV_SAMPLE_FMT_S16)
+        convert(reinterpret_cast<const int16_t*>(m_frame->data[0]), 1.0f / 32768);
+      else
+        convert(reinterpret_cast<const int32_t*>(m_frame->data[0]), 1.0f / 2147483648.0f);
     }
     m_offset += count;
     return count;

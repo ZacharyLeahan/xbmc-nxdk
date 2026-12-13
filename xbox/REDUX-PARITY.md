@@ -41,6 +41,8 @@ Around each of the 11 historical checkpoints, the capture analysis checked a ten
 
 ### Tagged album in Music and Listen
 
+Omega also played a 20-track CD-quality FLAC album with the 64 MiB title limit on the physical Xbox. The matched Redux comparison below used MP3. The same FLAC album still needs a Redux run for a direct comparison. [Omega FLAC test](OMEGA-PARITY.md#cd-quality-flac-on-the-physical-xbox)
+
 Both scanners received the same folder in a fresh music database. Its only files were two 18-second stereo MP3s tagged as *North Window* by Signal Trio. The ID3v2.3 track numbers and titles deliberately reversed the alphabetical order of the filenames. Both songs contained the same JPEG cover; the folder contained no separate cover image.
 
 | Physical test | Installed Redux | Omega |

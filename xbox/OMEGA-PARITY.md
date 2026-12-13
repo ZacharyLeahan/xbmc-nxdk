@@ -56,6 +56,14 @@ Kodi opened its own ngrok SSH tunnel. Over public HTTPS, the Python MCP client d
 
 ## Music playback
 
+### CD-quality FLAC on the physical Xbox
+
+A physical 128 MiB Xbox running the XODK player with the 64 MiB title limit played a full local stereo FLAC album at 16-bit/44.1 kHz. All 20 tracks advanced in tagged order and stopped naturally after 59 minutes 50 seconds of music. HDMI samples contained audio on every track.
+
+A 390 × 844 Chromium browser opened Listen on the Xbox, started a track, sought to 50.2%, skipped forward and returned to the previous track. Both the TV album list and the mobile Albums view displayed the embedded cover with no folder image present. A remote status request timed out during track 14. HDMI playback continued and the endpoint recovered without a restart.
+
+The regular dashboard also indexed the original 20-track 24-bit/96 kHz album and played one track over HDMI. Full-album high-resolution playback and physical iPhone Safari remain unverified. [Listen setup](README.md#flac-albums)
+
 **MP3 albums on the physical Xbox.** The December 11 test used two generated 18-second, 44.1 kHz stereo MP3 tracks in an M3U playlist. HDMI audio on a 128 MiB Xbox contained the first track’s 440 Hz tone followed by the second track’s 880 Hz tone. This passed with both local file paths and LAN HTTP URLs. During the local album, the Programs window was visible and the second tone played while browsing. During the LAN album, pause silenced the capture and resume restored the first tone before the track handoff. Before the playlist fix, the same local fixture played 18 seconds of the first tone and then went silent.
 
 On the physical Xbox’s Visualisation screen, controller A paused and resumed the first LAN track. D-pad Up advanced to the second track early. The HDMI recording contained five seconds of 440 Hz, twelve seconds of silence, another second of 440 Hz, then 880 Hz. The LAN host received a request for the second MP3 during the skip. On a 128 MiB xemu guest, frame captures also showed the upper and lower meters responding to their respective channels and clearing during silence. With automatic visualisation enabled, Back returned to Home during playback. With it disabled, the song started in the browser. [Playback instructions](SCREENSAVERS.md#play-an-mp3-with-stereo-levels)

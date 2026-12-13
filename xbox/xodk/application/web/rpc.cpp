@@ -394,7 +394,7 @@ Json HomeMediaFiles(const Json& args, bool music)
     if (it == items.end()) throw -32602;
     const auto path = (*it)->GetPath();
     items.Clear();
-    if (!XFILE::CDirectory::GetDirectory(path, items, music ? ".mp3|.wma" : ".jpg|.jpeg|.png|.gif|.webp",
+    if (!XFILE::CDirectory::GetDirectory(path, items, music ? ".mp3|.wma|.flac" : ".jpg|.jpeg|.png|.gif|.webp",
                                          XFILE::DIR_FLAG_NO_FILE_DIRS)) throw -32603;
   }
   items.Sort(SortByLabel, SortOrderAscending);
@@ -665,6 +665,30 @@ Json Methods(const std::string& method, const Json& args)
     if (!playlists.Play(position, ""))
       throw -32603;
     return "OK";
+  }
+  if (method == "Player.GoTo" || method == "Player.Seek")
+  {
+    if (Arg(args, "playerid", 0) != 0 || !player->IsPlayingAudio())
+      throw -32602;
+    if (method == "Player.GoTo")
+    {
+      auto target = Arg(args, "to", 1);
+      if (playlists.GetCurrentPlaylist() != PLAYLIST::TYPE_MUSIC ||
+          (target != "next" && target != "previous"))
+        throw -32602;
+      if (!(target == "next" ? playlists.PlayNext() : playlists.PlayPrevious()))
+        throw -32603;
+      return "OK";
+    }
+    auto value = Arg(args, "value", 1);
+    if (!value.is_object() || !value.contains("percentage") ||
+        !value["percentage"].is_number() || !player->CanSeek())
+      throw -32602;
+    const double percent = value["percentage"];
+    if (percent < 0 || percent > 100) throw -32602;
+    player->SeekPercentage(percent);
+    return {{"percentage", percent}, {"time", Clock(player->GetTotalTime()*percent/100)},
+            {"totaltime", Clock(player->GetTotalTime())}};
   }
   if (method == "Player.PlayPause" || method == "Player.Stop" || method == "Player.GetItem" ||
       method == "Player.GetProperties")

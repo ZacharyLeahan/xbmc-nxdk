@@ -250,7 +250,24 @@ async function musicControls(version, starting=false) {
       pause.textContent=result.speed?"Pause":"Resume";
     } catch(e) {status(errorMessage(e));}
   });
-  controls.append(pause,button("Stop",async()=>{
+  const skip = (label, to) => button(label, async () => {
+    try { await rpc("Player.GoTo", {playerid:0, to}); }
+    catch (e) { status(errorMessage(e)); }
+  });
+  if (properties.canseek && properties.totaltime &&
+      Object.values(properties.totaltime).some(value => value > 0)) {
+    const label = document.createElement("label");
+    label.textContent = "Seek ";
+    const seek = document.createElement("input");
+    seek.type = "range";
+    seek.min = 0; seek.max = 100; seek.value = Math.round(properties.percentage);
+    seek.addEventListener("change", async () => {
+      try { await rpc("Player.Seek", {playerid:0, value:{percentage:Number(seek.value)}}); }
+      catch (e) { status(errorMessage(e)); }
+    });
+    label.append(seek); controls.append(label);
+  }
+  controls.append(skip("Previous", "previous"),pause,skip("Next", "next"),button("Stop",async()=>{
     try {await rpc("Player.Stop",{playerid:0});controls.remove();status("");}
     catch(e) {status(errorMessage(e));}
   }),button("Show on TV",async()=>{

@@ -1,6 +1,6 @@
 # Kodi Omega for the original Xbox
 
-Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to browse and play movies.
+Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to browse and play movies. Open **Listen** to play music on the Xbox or choose an album from your phone. [FLAC albums and phone controls](xbox/README.md#flac-albums)
 
 ## Project intent
 

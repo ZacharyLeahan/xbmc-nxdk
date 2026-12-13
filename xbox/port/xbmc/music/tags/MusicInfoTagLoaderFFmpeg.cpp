@@ -27,8 +27,9 @@ bool CMusicInfoTagLoaderFFmpeg::Load(const std::string& strFileName, CMusicInfoT
 {
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
   tag.SetLoaded(false);
-  const auto* format = av_find_input_format("mp3");
-  if (!format || !StringUtils::EndsWithNoCase(strFileName, ".mp3"))
+  const bool flac = StringUtils::EndsWithNoCase(strFileName, ".flac");
+  const auto* format = av_find_input_format(flac ? "flac" : "mp3");
+  if (!format || (!flac && !StringUtils::EndsWithNoCase(strFileName, ".mp3")))
     return false;
   CFile file;
   if (!file.Open(strFileName))

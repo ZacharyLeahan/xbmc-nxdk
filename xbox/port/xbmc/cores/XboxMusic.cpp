@@ -9,7 +9,7 @@
 #include <cstring>
 #include <mutex>
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-#include "XboxWma.h"
+#include "XboxFFmpegAudio.h"
 #endif
 #define DR_MP3_IMPLEMENTATION
 #define DR_MP3_NO_SIMD
@@ -85,7 +85,8 @@ struct CXboxMusic::Decoder
   std::array<float, 2048> pcm;
   unsigned channels{};
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-  std::unique_ptr<CXboxWma> wma;
+  std::unique_ptr<CXboxFFmpegAudio> audio;
+  bool flac{false};
 #endif
 };
 CXboxMusic::CXboxMusic() : m_decoder(std::make_unique<Decoder>()) {}
@@ -102,7 +103,7 @@ std::array<float, 2> CXboxMusic::Levels()
 bool CXboxMusic::Supports(const std::string& path)
 {
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-  if (StringUtils::EndsWithNoCase(path, ".wma")) return true;
+  if (StringUtils::EndsWithNoCase(path, ".wma") || StringUtils::EndsWithNoCase(path, ".flac")) return true;
 #endif
   return StringUtils::EndsWithNoCase(path, ".mp3");
 }
@@ -110,7 +111,7 @@ bool CXboxMusic::Supports(const std::string& path)
 const char* CXboxMusic::CodecName() const
 {
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-  if (m_decoder->wma) return "wmav2";
+  if (m_decoder->audio) return m_decoder->flac ? "flac" : "wmav2";
 #endif
   return "mp3";
 }
@@ -120,12 +121,14 @@ bool CXboxMusic::Open(const std::string& path, CNXDKPlayer& p)
   auto& mp3 = m_decoder->mp3;
   if (!p.m_file.Open(path)) return false;
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-  if (StringUtils::EndsWithNoCase(CURL(path).GetFileName(), ".wma"))
+  const auto filename = CURL(path).GetFileName();
+  m_decoder->flac = StringUtils::EndsWithNoCase(filename, ".flac");
+  if (m_decoder->flac || StringUtils::EndsWithNoCase(filename, ".wma"))
   {
-    m_decoder->wma = std::make_unique<CXboxWma>();
-    // The WMA reader returns interleaved stereo, including for mono files.
+    m_decoder->audio = std::make_unique<CXboxFFmpegAudio>();
+    // The FFmpeg reader returns interleaved stereo, including for mono files.
     m_decoder->channels = 2;
-    return m_decoder->wma->Open(p.m_file, p.m_rate, p.m_duration);
+    return m_decoder->audio->Open(p.m_file, m_decoder->flac, p.m_rate, p.m_duration);
   }
 #endif
   if (!drmp3_init(&mp3, Read, Seek, Tell, nullptr, &p.m_file, nullptr))
@@ -168,7 +171,7 @@ bool CXboxMusic::Run(CNXDKPlayer& p)
       const int64_t target = seek * p.m_rate / 1000;
       const bool moved =
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-          m_decoder->wma ? m_decoder->wma->Seek(target) :
+          m_decoder->audio ? m_decoder->audio->Seek(target) :
 #endif
           drmp3_seek_to_pcm_frame(&mp3, target);
       if (moved)
@@ -187,7 +190,7 @@ bool CXboxMusic::Run(CNXDKPlayer& p)
     }
     const int frames =
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
-        m_decoder->wma ? m_decoder->wma->Read(pcm.data(), pcm.size() / 2) :
+        m_decoder->audio ? m_decoder->audio->Read(pcm.data(), pcm.size() / 2) :
 #endif
         static_cast<int>(drmp3_read_pcm_frames_f32(&mp3, pcm.size() / 2, pcm.data()));
     if (frames < 0) return false;
@@ -227,6 +230,6 @@ bool CXboxMusic::Run(CNXDKPlayer& p)
 #ifdef KODI_XODK_APPLICATION
   PublishWaveform(nullptr, 0);
 #endif
-  CLog::Log(LOGINFO, "Xbox {} playback finished at PCM frame {}", m_decoder->initialized ? "MP3" : "WMA", cursor);
+  CLog::Log(LOGINFO, "Xbox {} playback finished at PCM frame {}", CodecName(), cursor);
   return true;
 }
