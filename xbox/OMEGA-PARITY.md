@@ -86,6 +86,8 @@ In a separate soundtrack test, mobile-width Chromium opened Listen → Xbox soun
 
 **➕ Xbox build identification.** The splash identifies Kodi Omega for the original Xbox and displays the version from `version.txt`. The new caption has been verified in the generated 1280 x 720 artwork. [Splash generator](tools/build_splash.py)
 
+**Recently played on the first Home frame.** Two 30 fps HDMI recordings used the same physical Xbox, profile and skin. On the previous build, Home appeared at frame 692 and the complete grid at frame 921, a 7.63-second wait. The development build showed Home and all 12 tiles together at frame 783. It reads the initial list while the splash is visible. These timings measure the visible wait after Home appears.
+
 ## Menu navigation
 
 ✅ **Controller navigation sounds.** The Xbox reads the action bindings and WAV files from Team Kodi’s [default Omega sound pack](https://github.com/xbmc/xbmc/tree/21.3-Omega/addons/resource.uisounds.kodi). Six alternating Down and Up presses on a retail Xbox produced six cursor sounds in a Cam Link HDMI audio capture. Window transitions and sound settings during movie playback still need a hardware check.
