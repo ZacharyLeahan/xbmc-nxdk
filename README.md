@@ -22,7 +22,7 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
-To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. In an existing library, open **Watch → Options → Find movie artwork**. [Movie artwork guide](xbox/README.md#movie-artwork)
+To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. The scanner automatically accepts a filename IMDb ID or a unique exact title-and-year match. For ambiguous titles, compare poster thumbnails on the TV. To fix an existing poster, open **Watch → Options → Find movie artwork → Change or remove a movie poster**. [Movie artwork guide](xbox/README.md#movie-artwork)
 
 On the Xbox, the splash shows **Original Xbox** and the Omega version. When Home opens on **Play**, the first screen includes the Recently played grid. [Physical Xbox startup comparison](xbox/OMEGA-PARITY.md#startup)
 

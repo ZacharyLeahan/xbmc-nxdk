@@ -10,6 +10,8 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 ✅ On a physical Xbox with an empty library and two movie files without artwork, **Watch → Find movie artwork** matched both by title and year. The wall displayed both downloaded posters. A second folder scan added no duplicates. After restarting Kodi, both 300 × 450 posters, titles, years, genres and plots were available. The XODK build uses Cinemeta for this workflow. [Setup and provider credits](README.md#movie-artwork)
 
+**Correcting an ambiguous match.** On the physical Xbox, the picker showed distinct posters for the 2024, 2012 and 2026 releases. Selecting the 2024 film replaced the 2026 poster on the movie wall. A readback of the video database confirmed the same movie entry pointed to the 2024 poster (IMDb ID `tt30057084`). In a separate 64 MiB emulator test, *Metropolis (1927)* received its poster automatically. A matched Windows correction run remains open.
+
 ## TV Shows library
 
 🔍 **Unverified on Xbox.** The Xbox scanner includes series and episode handling and the package manifest names the local metadata provider. Estuary includes widgets for in-progress shows and recent unwatched episodes, but the Xbox Home menu has no TV Shows entry. A populated widget, an existing movie bookmark or opening an episode through Files would each prove only part of the journey. [Scanner](port/xbmc/video/VideoInfoScanner.cpp) · [Add-on manifest](port/system/addon-manifest.xml) · [Xbox Home menu](port/addons/skin.estuary/xml/Home.xml)
