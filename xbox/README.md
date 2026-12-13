@@ -8,7 +8,7 @@ The current hardware-tested application uses [XODK](#xodk-application). The NXDK
 
 ## Build the Xbox application
 
-Both Xbox build scripts use Python and Pillow (9.2 or newer) to stamp the boot splash with the upstream Omega version and the checked-out fork commit. Install Pillow in the Python environment used by the build (`python3 -m pip install "Pillow>=9.2"`).
+Both Xbox build scripts use Python and Pillow (9.2 or newer) to render the Kodi Omega boot splash with the platform name and the packaged version. Install Pillow in the Python environment used by the build (`python3 -m pip install "Pillow>=9.2"`).
 
 From the repository root on an NXDK build host:
 

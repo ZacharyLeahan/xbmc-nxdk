@@ -84,7 +84,7 @@ In a separate soundtrack test, mobile-width Chromium opened Listen → Xbox soun
 
 ## Startup
 
-**➕ Xbox build identification.** The packaged splash shows the upstream Omega version and the fork commit ID and subject. The generated image matched the copy read back from the test Xbox. Its appearance during boot still needs a Cam Link capture. [Splash generator](tools/build_splash.py)
+**➕ Xbox build identification.** The splash identifies Kodi Omega for the original Xbox and displays the version from `version.txt`. The new caption has been verified in the generated 1280 x 720 artwork. [Splash generator](tools/build_splash.py)
 
 ## Menu navigation
 
