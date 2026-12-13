@@ -131,7 +131,14 @@ The host test compared dense and compact demuxing at seven forward/backward seek
 
 #### Mixed workload on the compact-index player
 
-A fresh title-limited 64 MiB xemu guest alternates the 6,780-game wall, page and selection changes with artwork and previews enabled, an HTTP movie, two local album tracks, and the 3.7 GB local AVI. Each cycle requires successful player transitions and returns to Home. The eight-hour acceptance clock starts before the first wall visit. At the recorded checkpoint, **15 complete cycles in 16.1 minutes** had passed. Home had 2900 KiB free after the first cycle and 2852 KiB at the checkpoint. Eight-hour completion is pending.
+A fresh title-limited 64 MiB xemu guest alternates the 6,780-game wall, page and selection changes with artwork and previews enabled, an HTTP movie, two local album tracks, and the 3.7 GB local AVI. Each cycle requires successful player transitions and returns to Home. The eight-hour acceptance clock starts before the first wall visit. Both runs failed the eight-hour target. Elapsed time and free RAM below come from Home checkpoints after fully completed cycles.
+
+| Run | Uninterrupted cycles | Elapsed at last completed cycle | Free RAM at Home | First failed step |
+| --- | ---: | ---: | ---: | --- |
+| Original | 16 | 17 min 04 s | 2,848 to 2,900 KiB | Cycle 17, Games wall. Input.Select timed out after 15 s. |
+| Fresh retry | 86 | 1 h 29 min 48 s | 2,468 to 3,020 KiB | Cycle 87, Games wall. A directional input in the Down/Up loop timed out after 15 s. The traceback does not identify which direction. |
+
+The retry allowed 60 seconds for Select. All 174 measured Select calls returned within 1.44 seconds. The final Kodi log recorded the Games view opening in 1,415 ms with 2,972 KiB free, then menu sounds. FTP responded and the harness retrieved the log before shutting down xemu in both runs. The underlying cause of the missed input response remains open. The next diagnostic should timestamp each individual direction and check GUI responsiveness at the timeout before closing the guest.
 
 #### Physical Xbox overnight run, December 11–12, 2026
 
