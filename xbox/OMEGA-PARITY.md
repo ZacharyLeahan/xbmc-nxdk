@@ -14,7 +14,7 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 ## TV Shows library
 
-🟡 **Local scan and season navigation passed on Xbox.** A physical Xbox scanned one series from local NFOs and three playable files. The HDMI season list showed two episodes in season 28 and one in season 29. The first episode started from its library entry. The tests below describe the remaining comparison with Windows Omega and episode progress checks. [Scanner](port/xbmc/video/VideoInfoScanner.cpp) · [Add-on manifest](port/system/addon-manifest.xml) · [Xbox Home menu](port/addons/skin.estuary/xml/Home.xml)
+🟡 **Local scan and season navigation passed on Xbox.** A physical Xbox scanned one series from local NFOs and three playable files. The HDMI season list showed two episodes in season 28 and one in season 29. On the stable dashboard, stopping episode 1 saved a 185.045-second bookmark. Episode 2 started at the beginning. After a console reboot, episode 1 offered Resume at 3:05 and its first sampled clock was 185.045 seconds, advancing to 187.093 seconds. Completion and watched-state isolation remain open. Limited-720p episode playback separately encountered a [decoder memory error](tools/gui-parity/RESULTS.md#large-avi-after-movie-and-album-playback). The tests below describe the remaining comparison with Windows Omega and episode progress checks. [Scanner](port/xbmc/video/VideoInfoScanner.cpp) · [Add-on manifest](port/system/addon-manifest.xml) · [Xbox Home menu](port/addons/skin.estuary/xml/Home.xml)
 
 | Next proof | Original Xbox acceptance test |
 | --- | --- |
