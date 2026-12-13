@@ -66,7 +66,7 @@ To reach Kodi outside your home with an SSH-enabled build, open **Settings → S
 | [XBMC4Xbox Redux](xbox/REDUX-PARITY.md) | Games, save management, FTP and dashboard behavior |
 | [XBMC4Gamers](xbox/XBMC4GAMERS-PARITY.md) | Per-profile saves, artwork, synopsis metadata and game utilities |
 | [XBMC-Emustation](xbox/XBMC-EMUSTATION-PARITY.md) | Cross-console discovery, artwork, gameplay previews and direct launch |
-| [Kodi4Xbox NXDK port](xbox/KODI4XBOX-PARITY.md) | Original roadmap, implementation progress and open issues |
+| [Kodi4Xbox NXDK port](xbox/KODI4XBOX-PARITY.md) | Milestones 0–7, all six upstream issues, SDK patch links and remaining hardware checks |
 
 ## Project credits
 
