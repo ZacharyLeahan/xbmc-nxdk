@@ -6,7 +6,7 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 **🟡 Partial · Repeated Games wall previews.** The Xbox Games wall redrew Estuary Home on all 30 returns in each arm of a 64 MiB xemu test. With a preview active, the wall used 256 KiB more texture storage. The extra storage was released on every return. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md) A subsequent 6,780-entry guest run also exercised paging and missing-to-playable preview transitions. [Overnight Games wall](tools/preview-memory/RESULTS.md#overnight-games-wall-in-64-mib-xemu)
 
-**🟡 Partial · Games wall cover sizes.** A horizontal stick tilt changed size and kept the third game selected in a 17-game filter on the physical Xbox. Under the 64 MiB title limit, a later transition from an active preview to a different page froze the console. The page-release fix passed repeated emulator cycles. Its physical retest is open. [Measurements and reproduction steps](tools/games-wall-timing/COVER-SIZES.md)
+**🟡 Partial · Games wall cover sizes.** A horizontal stick tilt changed size and kept the third game selected in a 17-game filter on the physical Xbox. Under the 64 MiB title limit, a later transition from an active preview to a different page froze the console. The follow-up passed the same transition and all 40 physical return-to-Home cycles. Limited startup still logged Home artwork allocation failures, including one candidate fallback to the unrestricted dashboard. A 64 MiB control boot with the original stable build and skin also logged a failed cover allocation. [Measurements and reproduction steps](tools/games-wall-timing/COVER-SIZES.md)
 
 ## Movie artwork
 
