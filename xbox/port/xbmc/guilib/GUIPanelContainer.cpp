@@ -50,7 +50,7 @@ void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dir
   int offset = (int)(m_scroller.GetValue() / m_layout->Size(m_orientation));
 
   int cacheBefore, cacheAfter;
-  GetCacheOffsets(cacheBefore, cacheAfter);
+  GetCacheOffsets(cacheBefore, cacheAfter, m_itemsPerRow);
 
   // Free memory not used on screen
   if ((int)m_items.size() > m_itemsPerPage + cacheBefore + cacheAfter)
@@ -106,7 +106,7 @@ void CGUIPanelContainer::Render()
   int offset = (int)(m_scroller.GetValue() / m_layout->Size(m_orientation));
 
   int cacheBefore, cacheAfter;
-  GetCacheOffsets(cacheBefore, cacheAfter);
+  GetCacheOffsets(cacheBefore, cacheAfter, m_itemsPerRow);
 
   if (CServiceBroker::GetWinSystem()->GetGfxContext().SetClipRegion(m_posX, m_posY, m_width, m_height))
   {

@@ -47,13 +47,17 @@
 #include "utils/XBMCTinyXML.h"
 #ifdef KODI_XODK_APPLICATION
 #include "NativePorts.h"
+#include "application/ApplicationComponents.h"
+#include "application/ApplicationPlayer.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
+#include "settings/SkinSettings.h"
 #include "input/keyboard/KeyIDs.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include <nlohmann/json.hpp>
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
 #ifdef KODI_XBOX_FFMPEG
-#include "application/ApplicationComponents.h"
 #include "application/ApplicationPowerHandling.h"
 #include "programs/GamePreviewRepair.h"
 #include <random>
@@ -130,6 +134,28 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
     }
   }
   const auto& pad = CServiceBroker::GetPeripherals();
+  const bool smaller = action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT &&
+                       action.GetID() == ACTION_ANALOG_SEEK_BACK;
+  const bool larger = action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT &&
+                      action.GetID() == ACTION_ANALOG_SEEK_FORWARD;
+  if ((smaller || larger) && GetFocusedControlID() == 500 && m_vecItems->GetContent() == "games" &&
+      !CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->IsPlaying())
+  {
+    if (pad.BeganHorizontalStickMove())
+    {
+      auto& skin = CSkinSettings::GetInstance();
+      const int setting = skin.TranslateString("XboxGameCoverSize");
+      const auto& current = skin.GetString(setting);
+      const char* next = smaller ? (current == "large" ? "medium" : "small")
+                                 : (current == "small" ? "medium" : "large");
+      if (current != next)
+      {
+        skin.SetString(setting, next);
+        CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
+      }
+    }
+    return true;
+  }
   if (GetFocusedControlID() == 50 && m_vecItems->GetContent() == "games" &&
       pad.IsTriggerDown() && (action.GetID() == ACTION_SCROLL_UP || action.GetID() == ACTION_SCROLL_DOWN))
   {
@@ -625,11 +651,17 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   {
     const auto id = args.at("game_id").get<std::string>();
     if (!onWall()) throw std::runtime_error("Show results on the Games wall before focusing a game");
-    if (disk)
+    if (disk && !std::any_of(m_vecItems->begin(), m_vecItems->end(), [&](const auto& item) {
+          return !item->m_bIsFolder && item->GetPath() == id;
+        }))
     {
+#if defined(KODI_XBOX_FFMPEG)
+      m_preview.Clear();
+#endif
       const int index = disk->Position(id, {}, m_gameFilters,
                                        m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
       if (index < 0) throw std::runtime_error("Game ID is not on the current wall");
+      disk.reset();
       m_gamePageOffset = (index / GameWallPageSize) * GameWallPageSize;
       OnFilterItems("");
     }
@@ -865,6 +897,13 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
   const auto& filters = items.IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   if (items.GetProperty("wall.paged").asBoolean())
   {
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+    m_preview.Clear();
+#endif
+    // The unfiltered first page can retain the same items. Release their image
+    // layouts before allocating the replacement page on a limited-memory title.
+    for (const auto& previous : *m_vecItems)
+      previous->FreeMemory();
     const auto platform = items.GetProperty("wall.platform").asString();
     auto query = filters;
     if (!filter.empty() && query[TITLE].empty()) query[TITLE] = {filter};

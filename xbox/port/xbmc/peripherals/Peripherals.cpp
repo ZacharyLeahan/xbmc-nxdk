@@ -56,6 +56,11 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     buttonCode = m_joystick.TranslateButton();
   }
 
+  const auto horizontal = (buttonCode == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT ||
+                           buttonCode == KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT) ? buttonCode : 0;
+  m_newHorizontalStick = horizontal && horizontal != m_horizontalStick;
+  m_horizontalStick = horizontal;
+
   const auto trigger = (buttonCode == KEY_BUTTON_LEFT_ANALOG_TRIGGER ||
                         buttonCode == KEY_BUTTON_RIGHT_ANALOG_TRIGGER) ? buttonCode : 0;
   if (trigger != m_triggerCode)

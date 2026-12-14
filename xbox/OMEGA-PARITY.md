@@ -116,6 +116,8 @@ HD menu resolution describes the user interface and HDMI output. The decoder sti
 
 ## Games and Estuary
 
+Small, Medium and Large Games walls retain the selected title when resized. Physical tests cover a 6,780-game library with and without the 64 MiB title limit. [Cover sizes and matched landings](tools/games-wall-timing/COVER-SIZES.md)
+
 On a 128 MiB original Xbox browsing a mixed-platform library, the median wait from releasing RT to seeing the surrounding covers settle fell from 1,131 ms to 732 ms across 14 holds. See the [paired measurements, preview checks and stock-memory results](tools/games-wall-timing/RESULTS.md).
 
 The mixed Games browser is an Xbox dashboard feature. Its retail results establish what works on the console. A matched Windows Games test using the same artwork and layout remains open.

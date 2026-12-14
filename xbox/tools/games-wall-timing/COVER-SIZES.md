@@ -1,0 +1,41 @@
+# Games wall cover sizes
+
+The Games wall fits 9 × 5 covers in Small, 5 × 3 in Medium and 4 × 2 in Large. Medium is the default for an existing profile without a saved size. On the physical Xbox, a held right-stick tilt advanced one size at a time. All three sizes kept *007 World is Not Enough* selected at position 3 in a 17-game filter. A separate 64 MiB xemu fixture kept *007: From Russia with Love* at position 3 of 8. The View options button cycled through all three sizes in the guest.
+
+## Full-library HDMI run
+
+The expanded original Xbox displayed 6,780 games at 720p. Each arm started at the same game. A virtual controller sent six full-pressure right-trigger holds and four left-trigger holds, with 2.6 seconds between holds. The holds lasted 400, 950, 1,400, 650, 900, 1,100, 900, 650, 1,100 and 450 ms. Actual input timestamps were logged. Different row widths and scroll speeds can produce different landing titles.
+
+| Candidate, unrestricted 128 MiB | Medium | Small |
+| --- | ---: | ---: |
+| Visible games | 15 | 45 |
+| Holds with a visible item-counter change | 10/10 | 10/10 |
+| Median input to first visible counter change | 177 ms | 173 ms |
+| Median release to settled sampled cover regions | 1,217 ms | 1,403 ms |
+
+The Cam Link recorded HDMI with host-clock frame timestamps. The settling measurement compares a center patch in each tile against its appearance near the end of each dwell. It counts patches that changed across the movement and were stable across the final reference frames. This measures sampled artwork; it does not measure every pixel. Controller input to HDMI includes the KVM and capture path. Measurements depend on the artwork at each landing and the captured frame interval.
+
+The stable executable with the dense skin froze at item 91 during the initial Small run. Only the first of ten holds produced visible movement; FTP and the web server stopped responding. The compact candidate completed the ten-hold repeat. The first candidate recording was incomplete under host load and is excluded from the table. These comparisons use the compact candidate for both columns.
+
+## Full library under a 64 MiB title limit
+
+The same HD-menu build used the XBE 64 MiB flag on the expanded physical console. The Xbox still reports 128 MiB installed. The index returned all 6,780 games and the controller wall loaded 48 games per page with page-navigation tiles. Consecutive trigger holds can reach the last row of a page and then leave the counter unchanged. To compare equivalent landings, the test focused ten specific games spread across the library at both sizes. The HDMI capture measured elapsed time from the start of the RPC to the sampled covers settling, including the lookup and page change.
+
+| Same ten game IDs, 720p | Medium | Small |
+| --- | ---: | ---: |
+| Matched landings with changed, settled artwork | 10/10 | 10/10 |
+| Median request to settled cover samples | 1,074 ms | 1,321 ms |
+| Free RAM sampled immediately after the ten landings | 4,005,888 bytes | 856,064 bytes |
+
+The reference at each landing was the wall roughly 4.4 seconds after the focus request returned. These memory readings are individual checkpoints. The data includes each selected library index, the measured request or hold duration, the item-counter result and the number of changed cover patches. [Per-landing CSV](cover-size-landings.csv)
+
+To repeat the analysis, record a 480 × 270 RGB HDMI capture and keep an FFmpeg showinfo log with a host-clock timestamp for each saved frame. Save the log beside the MKV as `.frames`. Save the input events as `.events.json`, with the start and release times in Unix milliseconds and the dwell duration in milliseconds. For a focus RPC, release is the time the response arrives. Run `python measure_cover_sizes.py recording.mkv small` with Pillow and FFmpeg installed. A missing counter change can occur when two selections have the same position within their respective pages.
+
+The first physical soak hit a failure after those benchmark runs. The controller had resized the wall to Small and the selected arcade game was showing its preview. The tester then requested a game on a different page. The HDMI picture stopped on the original selection; the next status, HTTP and FTP checks timed out. The last successful memory sample was 2,433,024 bytes free. The trigger and matched-index runs above completed before this failure. The log does not establish its cause.
+
+## Follow-up work from the parity reports
+
+1. Verify sustained TV episode playback at limited 720p. The recorded failure is decoder error -12 after starting an episode from the library. [Video playback results](../gui-parity/RESULTS.md)
+2. Add opt-in lookup for missing game footage. Test accepting a proposed clip, cancelling another lookup and reopening both games. [ES-DE comparison](../../ES-DE-PARITY.md#next-two-improvements-ranked-for-controller-browsing)
+3. Save named Games filters across restart and library updates. Test one new matching game and one nonmatching game. [ES-DE comparison](../../ES-DE-PARITY.md#next-two-improvements-ranked-for-controller-browsing)
+4. Verify cross-console Favourites with a non-default ROM version and core. The acceptance test ends in playable games on the Xbox. [XBMC-Emustation comparison](../../XBMC-EMUSTATION-PARITY.md)

@@ -43,6 +43,7 @@ public:
   bool GetNextKeypress(float frameTime, CKey& key);
 
   unsigned int GetTriggerStart() const { return m_triggerStart; }
+  bool BeganHorizontalStickMove() const { return m_newHorizontalStick; }
   bool IsTriggerDown() const { return m_triggerCode != 0; }
 
   inline void UpdateJoystick(SDL_Event& joyEvent)
@@ -53,6 +54,8 @@ public:
 private:
   unsigned int m_triggerStart{};
   uint32_t m_triggerCode{};
+  uint32_t m_horizontalStick{};
+  bool m_newHorizontalStick{};
   CJoystick m_joystick;
 };
 } // namespace PERIPHERALS

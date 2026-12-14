@@ -1,6 +1,31 @@
 <?xml version='1.0' encoding='utf-8'?>
 <includes>
+  <variable name="XboxGameCoverSizeLabel">
+    <value condition="String.IsEqual(Skin.String(XboxGameCoverSize),small)">Small</value>
+    <value condition="String.IsEqual(Skin.String(XboxGameCoverSize),large)">Large</value>
+    <value>Medium</value>
+  </variable>
+  <include name="XboxSizedGameCover">
+    <definition>
+      <control type="image">
+        <visible>$PARAM[focused]</visible>
+        <left>2</left><top>0</top><width>$PARAM[width]</width><height>$PARAM[highlight_height]</height>
+        <texture colordiffuse="button_focus">colors/white.png</texture>
+      </control>
+      <control type="image">
+        <gamepreview>$PARAM[focused]</gamepreview>
+        <left>4</left><top>$PARAM[top]</top><width>$PARAM[width]</width><height>$PARAM[height]</height>
+        <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxGameWallImage]</texture>
+      </control>
+      <control type="label">
+        <left>4</left><top>$PARAM[labeltop]</top><width>$PARAM[width]</width><height>36</height>
+        <font>$PARAM[font]</font><align>center</align><aligny>center</aligny><label>$INFO[ListItem.Label]</label>
+        <textcolor>white</textcolor><selectedcolor>button_focus</selectedcolor>
+      </control>
+    </definition>
+  </include>
   <variable name="XboxGameWallImage">
+    <value condition="Control.IsVisible(500) + String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEmpty(ListItem.Art(compactgamewall))">$INFO[ListItem.Art(compactgamewall)]</value>
     <value condition="!String.IsEmpty(ListItem.Art(wall))">$INFO[ListItem.Art(wall)]</value>
     <value>$INFO[ListItem.Icon]</value>
   </variable>
@@ -118,13 +143,13 @@
   <include name="XboxGamePlatformTile">
     <control type="label">
       <visible>!String.IsEmpty(ListItem.Property(native.badge))</visible>
-      <left>12</left><top>377</top><width>330</width><height>32</height>
+      <left>12</left><top>268</top><width>330</width><height>32</height>
       <font>font12</font><align>center</align><label>$INFO[ListItem.Property(native.badge)]</label>
     </control>
     <control type="group">
       <visible>String.IsEmpty(ListItem.Property(native.badge)) + [String.IsEqual(Container.Property(XboxMixedPlatforms),true) | ListItem.Property(game.mamebadge)] + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
       <left>99</left>
-      <top>380</top>
+      <top>268</top>
       <width>156</width>
       <height>32</height>
       <control type="label">

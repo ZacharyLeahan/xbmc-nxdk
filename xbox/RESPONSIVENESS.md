@@ -1,5 +1,7 @@
 # Games responsiveness benchmarks
 
+Physical tests cover three Games wall sizes on a 6,780-game library with and without the 64 MiB title limit. [Cover sizes and matched landings](tools/games-wall-timing/COVER-SIZES.md)
+
 Physical 128 MiB original Xbox, 720p Estuary, five-column wall with local artwork. Timings run from the LAN command to the visible HDMI result at 30 fps (about 33 ms per frame). [Tested build](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/44)
 
 | Action | Time | Runs |
