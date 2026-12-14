@@ -33,6 +33,19 @@ To repeat the analysis, record a 480 × 270 RGB HDMI capture and keep an FFmpeg 
 
 The first physical soak hit a failure after those benchmark runs. The controller had resized the wall to Small and the selected arcade game was showing its preview. The tester then requested a game on a different page. The HDMI picture stopped on the original selection. The next status, HTTP and FTP checks timed out. The last successful memory sample was 2,433,024 bytes free. The trigger and matched-index runs above completed before this failure. The log does not establish its cause.
 
+## Tested binaries
+
+Both builds used XODK v0.1.14. The timed runs above used compact cover decoding. The follow-up also releases the previous paged wall's layouts and cancels its preview before populating another page. A focus request for an item already on the page reuses the current items.
+
+| SHA-256 of the XBE | Unrestricted | With 64 MiB title flag |
+| --- | --- | --- |
+| Compact cover benchmark | `ca2331abb7650a1e1d7c9406990fe0c5fa8c4f4013c5de96cf6f4f01662c40d2` | `c2946934102f101ca123e9a56e51d9bc6fe00170b8fb0b81a45d162bf9907fb6` |
+| Page-transition follow-up | `c3252423d878455c983e3a9c1da86f1454a6455432cb8bec3f459adb3838b50c` | `327eac115db66a1f09a6a32917920be59fcfb9f450c31af7337877f09efbab6f` |
+
+A 720p xemu guest with 64 MiB allocated ran the follow-up with the unrestricted header. Its fixture contained 966 games plus 5,814 synthetic entries sharing 144 distinct test covers. The route alternated Small and Medium, focused a calibrated preview, jumped to one of ten spread-out game IDs, navigated, and returned Home. Every sixth cycle also applied a title filter. During cycles 290 and 291 two framebuffer samples showed the expected blue and red clips moving. Inside the preview, 4,443 of 5,734 pixels changed by more than 40 channel levels in Medium and 1,418 of 1,976 in Small.
+
+At the 109-minute checkpoint the emulator had completed 369 returns to Home on one boot. Two requests timed out and subsequent cycles completed. The lowest sampled wall reading was 4,140 KiB free. The first and last 20 warm Home samples had medians of 8,020 and 7,212 KiB, respectively. The physical follow-up still awaits a power cycle.
+
 ## Repeating the preview and page-transition test
 
 Choose a wall size in View options and identify a game ID with a working preview. Run the script against that profile, then repeat with the other size. The test opens All games, dwells on the preview, visits the requested library offsets, navigates with four directional inputs and returns Home each cycle. It records free memory and dashboard uptime as JSON lines and stops on the first failed request or unexpected window. Review HDMI or framebuffer samples separately to confirm preview movement.
