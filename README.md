@@ -2,6 +2,8 @@
 
 Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to see movies and TV shows together. Select a series poster to open its seasons. Open **Listen** to play music on the Xbox or choose an album from your phone. [FLAC albums and phone controls](xbox/README.md#flac-albums)
 
+In the Games wall, tilt the right stick left for smaller covers or right for larger covers. Each tilt changes one size. The wall remembers your choice. Small fits 45 games, Medium fits 15, and Large fits 8. During music or video playback, use **View options → Cover size** so the stick stays available for seeking.
+
 ## Project intent
 
 Windows Kodi Omega is our first reference for the skin, navigation, and controller conventions. ES-DE is our reference for game discovery and library maintenance. For original-Xbox behavior, we look to XBMC4Xbox Redux, Rocky5’s XBMC4Gamers, and Rocky5’s XBMC-Emustation.

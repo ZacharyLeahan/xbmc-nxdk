@@ -1238,9 +1238,8 @@ void CGUIBaseContainer::FreeMemory(int keepStart, int keepEnd)
 #ifdef KODI_XODK_APPLICATION
   if (m_parentID == WINDOW_PROGRAMS && (GetID() == 500 || GetID() == 50))
   {
-    // The fixed list can begin above its first item. Clamp its non-wrapping
-    // range so scrolling at the top also avoids walking the whole library.
-    if (GetID() == 50 && keepStart < keepEnd)
+    // Preloading can begin above the first item in either non-wrapping view.
+    if (keepStart < keepEnd)
       keepStart = std::max(0, keepStart);
     const int previousStart = m_keptStart;
     const int previousEnd = m_keptEnd;
@@ -1415,22 +1414,28 @@ int CGUIBaseContainer::GetCurrentPage() const
   return GetOffset() / m_itemsPerPage + 1;
 }
 
-void CGUIBaseContainer::GetCacheOffsets(int &cacheBefore, int &cacheAfter) const
+void CGUIBaseContainer::GetCacheOffsets(int &cacheBefore, int &cacheAfter, int columns) const
 {
+  int cacheRows = m_cacheItems;
+#ifdef KODI_XODK_APPLICATION
+  // A wider Games wall should preload about as many covers as the five-column wall.
+  if (m_parentID == WINDOW_PROGRAMS && GetID() == 500 && columns > 5 && m_cacheItems > 0)
+    cacheRows = std::max(1, m_cacheItems * 5 / columns);
+#endif
   if (m_scroller.IsScrollingDown())
   {
     cacheBefore = 0;
-    cacheAfter = m_cacheItems;
+    cacheAfter = cacheRows;
   }
   else if (m_scroller.IsScrollingUp())
   {
-    cacheBefore = m_cacheItems;
+    cacheBefore = cacheRows;
     cacheAfter = 0;
   }
   else
   {
-    cacheBefore = m_cacheItems / 2;
-    cacheAfter = m_cacheItems / 2;
+    cacheBefore = cacheRows / 2;
+    cacheAfter = cacheRows / 2;
   }
 }
 

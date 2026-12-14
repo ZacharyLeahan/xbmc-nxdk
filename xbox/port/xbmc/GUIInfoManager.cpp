@@ -11,6 +11,7 @@
 #include "FileItem.h"
 #include "ServiceBroker.h"
 #include "URL.h"
+#include "TextureDatabase.h"
 #include "Util.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
@@ -11349,6 +11350,19 @@ std::string CGUIInfoManager::GetMultiInfoItemLabel(const CFileItem *item, int co
         return strThumb;
       }
       case LISTITEM_ART:
+#ifdef KODI_XODK_APPLICATION
+        if (info.GetData3() == "compactgamewall")
+        {
+          auto path = item->GetArt("wall");
+          if (path.empty())
+            path = item->GetArt("icon");
+          if (StringUtils::StartsWith(path, "image://gamewall@"))
+            path = CURL(path).GetHostName();
+          if (URIUtils::IsDOSPath(path))
+            return CTextureUtils::GetWrappedImageURL(path, "compactgamewall");
+          return path;
+        }
+#endif
         return item->GetArt(info.GetData3());
       case LISTITEM_OVERLAY:
         return item->GetOverlayImage();

@@ -35,10 +35,11 @@
 
 namespace
 {
-enum class GamePoster { None, Small, Full, Wall };
+enum class GamePoster { None, Small, Full, Wall, CompactWall };
 
 GamePoster XboxPosterType(const std::string& path)
 {
+  if (StringUtils::StartsWith(path, "image://compactgamewall@")) return GamePoster::CompactWall;
   if (StringUtils::StartsWith(path, "image://gamewall@")) return GamePoster::Wall;
   if (!URIUtils::IsDOSPath(path)) return GamePoster::None;
   const auto dir = URIUtils::GetDirectory(path);
@@ -88,7 +89,8 @@ bool CImageLoader::DoWork()
   const bool smallGamePoster = poster == GamePoster::Small;
   const bool fullGamePoster = poster == GamePoster::Full;
   const bool nativeIcon = URIUtils::IsDOSPath(texturePath) && URIUtils::HasExtension(texturePath, ".xbe|.xbx");
-  if (poster == GamePoster::Wall)
+  const bool wall = poster == GamePoster::Wall || poster == GamePoster::CompactWall;
+  if (wall)
     loadPath = CURL(texturePath).GetHostName();
   else if (m_use_cache && !smallGamePoster && !fullGamePoster && !nativeIcon)
     loadPath = CServiceBroker::GetTextureCache()->CheckCachedImage(texturePath, needsChecking);
@@ -101,17 +103,18 @@ bool CImageLoader::DoWork()
     auto start = std::chrono::steady_clock::now();
     unsigned int width = CServiceBroker::GetWinSystem()->GetGfxContext().GetWidth();
     unsigned int height = CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight();
-    if (poster == GamePoster::Wall)
+    if (wall)
     {
-      width = 128;
-      height = 128;
+      // Small shows 45 tiles. Limit its decode independently of the full cover
+      // and use a distinct texture key so switching back restores detail.
+      width = height = poster == GamePoster::CompactWall ? 64 : 128;
     }
     else if (fullGamePoster)
     {
       width = 256;
       height = 384;
     }
-    if (smallGamePoster || fullGamePoster || poster == GamePoster::Wall)
+    if (smallGamePoster || fullGamePoster || wall)
     {
       KODI::MEMORY::MemoryStatus memory{};
       KODI::MEMORY::GetMemoryStatus(&memory);
@@ -335,7 +338,8 @@ void CGUILargeTextureManager::ReleaseImage(const std::string &path, bool immedia
     CLargeTexture *image = *it;
     if (image->GetPath() == path)
     {
-      immediately |= XboxPosterType(path) == GamePoster::Wall;
+      const auto poster = XboxPosterType(path);
+      immediately |= poster == GamePoster::Wall || poster == GamePoster::CompactWall;
       if (image->DecrRef(immediately) && immediately)
         m_allocated.erase(it);
       return;

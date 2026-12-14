@@ -50,6 +50,8 @@
 			<include content="View_500_Wall">
 				<param name="animate" value="false" />
 				<param name="preload" value="4" />
+				<param name="panel_top" value="88" />
+				<param name="panel_height" value="906" />
 			</include>
 			<control type="group">
 				<visible>Control.IsVisible(560)</visible>
@@ -157,6 +159,15 @@
 						<label>$LOCALIZE[31020]</label>
 						<visible>Control.IsVisible(621)</visible>
 					</control>
+                    <control type="button" id="639">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>Cover size</label>
+                        <label2>$VAR[XboxGameCoverSizeLabel]</label2>
+                        <visible>Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+                        <onclick condition="!String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">Skin.SetString(XboxGameCoverSize,small)</onclick>
+                        <onclick condition="String.IsEqual(Skin.String(XboxGameCoverSize),small)">Skin.SetString(XboxGameCoverSize,large)</onclick>
+                        <onclick condition="String.IsEqual(Skin.String(XboxGameCoverSize),large)">Skin.SetString(XboxGameCoverSize,medium)</onclick>
+                    </control>
                     <control type="button" id="638">
                         <include>MediaMenuItemsCommon</include>
                         <label>$INFO[ListItem.Property(native.secondary)]</label>
@@ -251,6 +262,12 @@
 				<include>MediaMenuNowPlaying</include>
 			</control>
 		</control>
+        <control type="label">
+            <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
+            <align>center</align><aligny>center</aligny><font>font25</font>
+            <visible>Control.HasFocus(500) + Container.Content(games) + !Player.HasMedia + !System.HasActiveModalDialog</visible>
+            <label>Right stick: smaller / larger</label>
+        </control>
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
             <align>right</align><aligny>center</aligny><font>font25</font>

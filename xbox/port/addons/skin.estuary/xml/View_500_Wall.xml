@@ -4,6 +4,8 @@
 	<include name="View_500_Wall">
 		<param name="animate">true</param>
 		<param name="preload">2</param>
+		<param name="panel_top">0</param>
+		<param name="panel_height">100%</param>
 		<definition>
 		<control type="group">
 			<include condition="$PARAM[animate]">OpenClose_Right</include>
@@ -13,9 +15,9 @@
 			<include condition="$PARAM[animate]">Visible_Right</include>
 			<control type="panel" id="500">
 				<left>0</left>
-				<top>0</top>
+				<top>$PARAM[panel_top]</top>
 				<width>98%</width>
-				<height>100%</height>
+				<height>$PARAM[panel_height]</height>
 				<onleft>9000</onleft>
 				<onright>531</onright>
 				<onup condition="Integer.IsGreater(Container.NumPages,1)">500</onup>
@@ -26,16 +28,60 @@
 				<pagecontrol>531</pagecontrol>
 				<scrolltime tween="cubic" easing="out">500</scrolltime>
 				<visible>Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | Container.Content(episodes) | Container.Content(artists) | Container.Content(albums) | Container.Content(musicvideos) | Container.Content(addons) | Container.Content(images) | Container.Content(videos) | Container.Content(games) | Container.Content(favourites)</visible>
-				<itemlayout width="355" height="360" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]">
-                    <control type="image"><left>14</left><top>95</top><width>326</width><height>236</height><aspectratio>keep</aspectratio><texture background="true">$VAR[XboxGameWallImage]</texture></control>
-                    <control type="label"><left>12</left><top>334</top><width>330</width><height>42</height><align>center</align><font>font27</font><label>$INFO[ListItem.Label]</label></control>
+				<itemlayout width="355" height="302" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)] + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <control type="image"><left>14</left><top>2</top><width>326</width><height>236</height><aspectratio>keep</aspectratio><texture background="true">$VAR[XboxGameWallImage]</texture></control>
+                    <control type="label"><left>12</left><top>237</top><width>330</width><height>42</height><align>center</align><font>font27</font><label>$INFO[ListItem.Label]</label></control>
                     <include>XboxGamePlatformTile</include>
                 </itemlayout>
-                <focusedlayout width="355" height="360" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]">
-                    <control type="image"><left>5</left><top>87</top><width>345</width><height>332</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
-                    <control type="image"><gamepreview>true</gamepreview><left>14</left><top>95</top><width>326</width><height>236</height><aspectratio>keep</aspectratio><texture background="true">$VAR[XboxGameWallImage]</texture></control>
-                    <control type="label"><left>12</left><top>334</top><width>330</width><height>42</height><align>center</align><font>font27</font><label>$INFO[ListItem.Label]</label></control>
+                <focusedlayout width="355" height="302" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)] + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <control type="image"><left>5</left><top>0</top><width>345</width><height>299</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                    <control type="image"><gamepreview>true</gamepreview><left>14</left><top>2</top><width>326</width><height>236</height><aspectratio>keep</aspectratio><texture background="true">$VAR[XboxGameWallImage]</texture></control>
+                    <control type="label"><left>12</left><top>237</top><width>330</width><height>42</height><align>center</align><font>font27</font><label>$INFO[ListItem.Label]</label></control>
                     <include>XboxGamePlatformTile</include>
+                </focusedlayout>
+                <itemlayout width="194" height="181" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)] + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxSizedGameCover">
+                        <param name="focused" value="false" />
+                        <param name="width" value="186" />
+                        <param name="highlight_height" value="178" />
+                        <param name="top" value="3" />
+                        <param name="height" value="146" />
+                        <param name="labeltop" value="147" />
+                        <param name="font" value="font12" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="194" height="181" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)] + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxSizedGameCover">
+                        <param name="focused" value="true" />
+                        <param name="width" value="186" />
+                        <param name="highlight_height" value="178" />
+                        <param name="top" value="3" />
+                        <param name="height" value="146" />
+                        <param name="labeltop" value="147" />
+                        <param name="font" value="font12" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="446" height="453" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)] + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxSizedGameCover">
+                        <param name="focused" value="false" />
+                        <param name="width" value="438" />
+                        <param name="highlight_height" value="449" />
+                        <param name="top" value="4" />
+                        <param name="height" value="393" />
+                        <param name="labeltop" value="399" />
+                        <param name="font" value="font27" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="446" height="453" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)] + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxSizedGameCover">
+                        <param name="focused" value="true" />
+                        <param name="width" value="438" />
+                        <param name="highlight_height" value="449" />
+                        <param name="top" value="4" />
+                        <param name="height" value="393" />
+                        <param name="labeltop" value="399" />
+                        <param name="font" value="font27" />
+                    </include>
                 </focusedlayout>
                 <itemlayout height="445" width="300" condition="[Container.Content(games) + !String.StartsWith(Container.FolderPath,consoles://)] | Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | [Container.Content(musicvideos) + Skin.HasSetting(show_musicvideoposter)]">
 					<control type="group">
