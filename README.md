@@ -10,6 +10,8 @@ Windows Kodi Omega is our first reference for the skin, navigation, and controll
 
 Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
 
+For Games wall performance, the 6,780-game benchmark compares how quickly Small and Medium respond to the controller, how long covers take to appear, and where paging failed under the 64 MiB title limit. It covers the candidate builds in [PR #64](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/64). [Measurements and hardware test procedure](xbox/tools/games-wall-timing/COVER-SIZES.md)
+
 ### Design principles
 
 - Use fewer controller presses and fewer decisions to reach a collection. Give Home entries names that tell people where one press will take them. **Play** opens the game chooser, **Watch** opens the All videos poster wall, and **Photos** opens your picture sources. Offer filters where people browse, so they can narrow a collection when they want to. Keep secondary destinations such as Weather optional in Skin settings.
