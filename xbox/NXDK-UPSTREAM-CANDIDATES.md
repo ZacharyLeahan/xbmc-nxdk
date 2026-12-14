@@ -1,6 +1,10 @@
 # NXDK upstream candidates
 
-The comparison build pins NXDK `848bc0e9`. At this review libc++ #13, PDCLib #64 and #66, and NXDK #806 and #810 were open. Start with the first item that has an outstanding action. Keep dated results in the history when a PR merges, NXDK updates a submodule, or a local workaround is retired. The [improvement ledger](port/docs/NXDK-IMPROVEMENT-LEDGER.md) retains the broader port investigations.
+The comparison build pins NXDK `848bc0e9`. This matches XboxDev/nxdk master on December 13, 2026. At this review libc++ #13, PDCLib #64 and #66, and NXDK #806 and #810 were open. Start with the first item that has an outstanding action. Keep dated results in the history when a PR merges, NXDK updates a submodule, or a local workaround is retired. The [improvement ledger](port/docs/NXDK-IMPROVEMENT-LEDGER.md) retains the broader port investigations.
+
+## Count on December 13, 2026
+
+**5 active Kodi-tracked SDK candidates** appear in the priority table. Three have open upstream PRs (steady clock, bulk reads with pushback, and UTC conversion). Two are local investigations (integer rounding and repeated EOF). Repeated EOF still needs an independent reproduction. AC’97 and memory primitives add **2 open upstream PRs** with completed hardware contributions, bringing the broader watchlist to **7 distinct items**. The clock PR appears again in history and counts once. The second-interface feasibility check and parked investigations are outside these totals.
 
 ## In priority order
 

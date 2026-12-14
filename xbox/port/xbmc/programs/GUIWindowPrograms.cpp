@@ -60,7 +60,7 @@
 #endif
 #include "input/actions/Action.h"
 #include "utils/TimeUtils.h"
-#include <xodk/title/title.hpp>
+#include <xodk/title/title.h>
 #endif
 #include "platform/xbox/filesystem/XboxDirectory.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
@@ -1769,13 +1769,13 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       char rom[300]{}, returnTitle[100]{}, returnDirectory[350]{};
       uint8_t options[3]{}, reserved[2315]{};
     } data;
-    static_assert(sizeof(data) == xodk::title::LAUNCH_DATA_BYTES);
+    static_assert(sizeof(data) == XODK_TITLE_LAUNCH_DATA_BYTES);
     char image[512]{};
     const bool n64 = launchMode == "surreal64" ||
                      (launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo 64");
     const bool nes = launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo (NES)";
     const auto dir = URIUtils::GetDirectory(emulator);
-    std::array<uint32_t, xodk::title::LAUNCH_DATA_BYTES / sizeof(uint32_t)> mame{};
+    std::array<uint32_t, XODK_TITLE_LAUNCH_DATA_BYTES / sizeof(uint32_t)> mame{};
     const bool useMame = StringUtils::StartsWith(launchMode, "mame2026:");
     if (useMame)
     {
@@ -1806,7 +1806,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       const auto closed = fclose(history);
       if (bytes < 0 || closed != 0) return false;
     }
-    if (!xodk::title::GetImagePath(image, sizeof(image)))
+    if (!xodk_title_get_image_path(image, sizeof(image)))
       return false;
     const std::string current(image);
     const auto split = current.find_last_of("\\/;");
