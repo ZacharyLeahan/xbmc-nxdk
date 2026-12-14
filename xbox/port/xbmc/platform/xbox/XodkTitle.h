@@ -2,7 +2,7 @@
 #pragma once
 
 #include <xodk/console/storage.hpp>
-#include <xodk/title/title.hpp>
+#include <xodk/title/title.h>
 
 #include "utils/StringUtils.h"
 
@@ -23,12 +23,12 @@ inline bool LaunchTitle(const std::string& path)
     // boot sequence. Subdirectory executables still use an explicit path.
     if (StringUtils::EqualsNoCase(device, "\\Device\\CdRom0") &&
         StringUtils::EqualsNoCase(path.substr(3), "default.xbe"))
-      xodk::title::Reboot();
+      xodk_title_reboot();
     if (device.back() != '\\')
       device += '\\';
     device.append(path, 3);
-    return xodk::title::LaunchTitle(device.c_str(), nullptr);
+    return xodk_title_launch(device.c_str(), nullptr);
   }
-  return xodk::title::LaunchTitle(path.c_str(), nullptr);
+  return xodk_title_launch(path.c_str(), nullptr);
 }
 }

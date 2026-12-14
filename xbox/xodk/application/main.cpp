@@ -8,7 +8,7 @@
 #include <cstdio>
 
 #include <xodk/console/storage.hpp>
-#include <xodk/title/title.hpp>
+#include <xodk/title/title.h>
 #include <xodk/network/network.h>
 
 int main()
@@ -52,5 +52,5 @@ int main()
     checkpoint("Configured dashboard launch failed");
   }
   checkpoint("Launching system dashboard");
-  xodk::title::LaunchDashboard(xodk::title::DashboardPage::MAIN);
+  xodk_title_launch_dashboard(XODK_TITLE_DASHBOARD_PAGE_MAIN);
 }

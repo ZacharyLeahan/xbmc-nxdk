@@ -40,7 +40,7 @@ Each SDK has a report tracking proposed fixes, test evidence and when local work
 
 | Build | SDK version | Upstream commit | Upstream patch candidates |
 | --- | --- | --- | --- |
-| Hardware-tested Kodi player | Koos’s [XODK v0.1.11](https://github.com/kooscode/xodk/releases/tag/v0.1.11) | [`384362beb7613fea3a4dabc43f4b5b6ab648748e`](https://github.com/kooscode/xodk/commit/384362beb7613fea3a4dabc43f4b5b6ab648748e) | [XODK candidates](xbox/XODK-UPSTREAM-CANDIDATES.md) |
+| Kodi player build | Koos’s [XODK v0.1.14](https://github.com/kooscode/xodk/releases/tag/v0.1.14) | [`eda0ea11a809d4f6afe111524ed0b3c1c7f83cd0`](https://github.com/kooscode/xodk/commit/eda0ea11a809d4f6afe111524ed0b3c1c7f83cd0) | [XODK candidates](xbox/XODK-UPSTREAM-CANDIDATES.md) |
 | NXDK comparison build | XboxDev/nxdk, pinned by commit, plus local runtime and library patches | [`848bc0e9b4cfbc07905b95acd63d7a08f82f89dc`](https://github.com/XboxDev/nxdk/commit/848bc0e9b4cfbc07905b95acd63d7a08f82f89dc) | [NXDK candidates](xbox/NXDK-UPSTREAM-CANDIDATES.md) |
 
 The pinned NXDK runtime passed all 12 exception, RTTI and library checks in xemu. [Runtime validation](xbox/port/tools/nxdk/VALIDATION.md)
