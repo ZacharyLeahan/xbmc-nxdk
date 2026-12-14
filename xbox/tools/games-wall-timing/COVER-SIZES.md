@@ -46,6 +46,12 @@ A 720p xemu guest with 64 MiB allocated ran the follow-up with the unrestricted 
 
 At the 109-minute checkpoint the emulator had completed 369 returns to Home on one boot. Two requests timed out and subsequent cycles completed. The lowest sampled wall reading was 4,140 KiB free. The first and last 20 warm Home samples had medians of 8,020 and 7,212 KiB, respectively. The physical follow-up still awaits a power cycle.
 
+### Resizing while music plays
+
+In a separate 720p, 64 MiB guest, a filtered eight-game wall showed the third game selected while a six-minute FLAC played. The right-stick resize hint disappeared during playback. The View options menu showed Medium, then Small after selecting Cover size. The first run lost both the guest HTTP connection and the emulator monitor after the Small screenshot. The cause is unresolved. After restarting that guest, the saved preference read Small. The repeat completed the menu change and returned focus to the grid while the audio clock advanced from 6.657 to 13.399 seconds at normal speed. This tested the menu fallback during music. Physical stick seeking during music still needs a controller check.
+
+The standalone reproduction script also passed three complete preview-to-page cycles on this guest with 966 entries, visiting offsets 196, 503 and 900.
+
 ## Repeating the preview and page-transition test
 
 Choose a wall size in View options and identify a game ID with a working preview. Run the script against that profile, then repeat with the other size. The test opens All games, dwells on the preview, visits the requested library offsets, navigates with four directional inputs and returns Home each cycle. It records free memory and dashboard uptime as JSON lines and stops on the first failed request or unexpected window. Review HDMI or framebuffer samples separately to confirm preview movement.
