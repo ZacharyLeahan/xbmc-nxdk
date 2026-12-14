@@ -44,7 +44,7 @@ Both builds used XODK v0.1.14. The timed runs above used compact cover decoding.
 
 A 720p xemu guest with 64 MiB allocated ran the follow-up with the unrestricted header. Its fixture contained 966 games plus 5,814 synthetic entries sharing 144 distinct test covers. The route alternated Small and Medium, focused a calibrated preview, jumped to one of ten spread-out game IDs, navigated, and returned Home. Every sixth cycle also applied a title filter. During cycles 290 and 291 two framebuffer samples showed the expected blue and red clips moving. Inside the preview, 4,443 of 5,734 pixels changed by more than 40 channel levels in Medium and 1,418 of 1,976 in Small.
 
-At the 109-minute checkpoint the emulator had completed 369 returns to Home on one boot. Two requests timed out and subsequent cycles completed. The lowest sampled wall reading was 4,140 KiB free. The first and last 20 warm Home samples had medians of 8,020 and 7,212 KiB, respectively. The physical follow-up still awaits a power cycle.
+At the four-hour checkpoint the emulator had completed 794 returns to Home on one boot. Six requests timed out and subsequent cycles completed. The lowest sampled wall reading was 4,132 KiB free. The first and last 20 warm Home samples had medians of 8,020 and 6,960 KiB, respectively. At cycles 610 and 611 a second set of captures still showed both previews moving. Over roughly half a second, 5,637 of 7,474 selected preview pixels changed by more than 40 channel levels in Medium and 1,967 of 2,655 in Small. The physical follow-up still awaits dashboard recovery.
 
 ### Resizing while music plays
 
