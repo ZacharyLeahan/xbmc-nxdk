@@ -6,6 +6,8 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 **🟡 Partial · Repeated Games wall previews.** The Xbox Games wall redrew Estuary Home on all 30 returns in each arm of a 64 MiB xemu test. With a preview active, the wall used 256 KiB more texture storage. The extra storage was released on every return. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md) A subsequent 6,780-entry guest run also exercised paging and missing-to-playable preview transitions. [Overnight Games wall](tools/preview-memory/RESULTS.md#overnight-games-wall-in-64-mib-xemu)
 
+**🟡 Partial · Games wall cover sizes.** A horizontal stick tilt changed size and kept the third game selected in a 17-game filter on the physical Xbox. Under the 64 MiB title limit, a later transition from an active preview to a different page froze the console. The page-release fix passed repeated emulator cycles. Its physical retest is open. [Measurements and reproduction steps](tools/games-wall-timing/COVER-SIZES.md)
+
 ## Movie artwork
 
 ✅ On a physical Xbox with an empty library and two movie files without artwork, **Watch → Find movie artwork** matched both by title and year. The wall displayed both downloaded posters. A second folder scan added no duplicates. After restarting Kodi, both 300 × 450 posters, titles, years, genres and plots were available. The XODK build uses Cinemeta for this workflow. [Setup and provider credits](README.md#movie-artwork)
