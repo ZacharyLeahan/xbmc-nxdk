@@ -13,7 +13,7 @@ The expanded original Xbox displayed 6,780 games at 720p. Each arm started at th
 | Median input to first visible counter change | 177 ms | 173 ms |
 | Median release to settled sampled cover regions | 1,217 ms | 1,403 ms |
 
-The Cam Link recorded HDMI with host-clock frame timestamps. The settling measurement compares a center patch in each tile against its appearance near the end of each dwell. It counts patches that changed across the movement and were stable across the final reference frames. This measures sampled artwork; it does not measure every pixel. Controller input to HDMI includes the KVM and capture path. Measurements depend on the artwork at each landing and the captured frame interval.
+The Cam Link recorded HDMI with host-clock frame timestamps. The settling measurement compares a center patch in each tile against its appearance near the end of each dwell. It counts patches that changed across the movement and were stable across the final reference frames. The sampled patches cover the center of each tile. Controller input to HDMI includes the KVM and capture path. Measurements depend on the artwork at each landing and the captured frame interval.
 
 The stable executable with the dense skin froze at item 91 during the initial Small run. Only the first of ten holds produced visible movement; FTP and the web server stopped responding. The compact candidate completed the ten-hold repeat. The first candidate recording was incomplete under host load and is excluded from the table. These comparisons use the compact candidate for both columns.
 
@@ -31,7 +31,17 @@ The reference at each landing was the wall roughly 4.4 seconds after the focus r
 
 To repeat the analysis, record a 480 × 270 RGB HDMI capture and keep an FFmpeg showinfo log with a host-clock timestamp for each saved frame. Save the log beside the MKV as `.frames`. Save the input events as `.events.json`, with the start and release times in Unix milliseconds and the dwell duration in milliseconds. For a focus RPC, release is the time the response arrives. Run `python measure_cover_sizes.py recording.mkv small` with Pillow and FFmpeg installed. A missing counter change can occur when two selections have the same position within their respective pages.
 
-The first physical soak hit a failure after those benchmark runs. The controller had resized the wall to Small and the selected arcade game was showing its preview. The tester then requested a game on a different page. The HDMI picture stopped on the original selection; the next status, HTTP and FTP checks timed out. The last successful memory sample was 2,433,024 bytes free. The trigger and matched-index runs above completed before this failure. The log does not establish its cause.
+The first physical soak hit a failure after those benchmark runs. The controller had resized the wall to Small and the selected arcade game was showing its preview. The tester then requested a game on a different page. The HDMI picture stopped on the original selection. The next status, HTTP and FTP checks timed out. The last successful memory sample was 2,433,024 bytes free. The trigger and matched-index runs above completed before this failure. The log does not establish its cause.
+
+## Repeating the preview and page-transition test
+
+Choose a wall size in View options and identify a game ID with a working preview. Run the script against that profile, then repeat with the other size. The test opens All games, dwells on the preview, visits the requested library offsets, navigates with four directional inputs and returns Home each cycle. It records free memory and dashboard uptime as JSON lines and stops on the first failed request or unexpected window. Review HDMI or framebuffer samples separately to confirm preview movement.
+
+```sh
+python soak_cover_sizes.py http://XBOX:8080/jsonrpc --preview-game GAME_ID --cycles 30 --offsets 196 503 1031 1754 2780
+```
+
+Set `KODI_HTTP_USER` and `KODI_HTTP_PASSWORD` in the environment if the local server requires HTTP authentication. Select smaller offsets for a shorter library.
 
 ## Follow-up work from the parity reports
 
