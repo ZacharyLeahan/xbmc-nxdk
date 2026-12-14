@@ -12,8 +12,9 @@
 
 class CFileItem;
 class CTexture;
+struct SDL_AudioStream;
 
-// A muted preview has no application player, bookmarks, or playlist state.
+// A preview has no application player, bookmarks, or playlist state.
 class CGamePreview
 {
 public:
@@ -36,12 +37,19 @@ private:
   struct Frames
   {
     std::atomic<bool> cancel{false}, ended{false};
+    std::atomic<bool> withAudio{false};
     std::mutex mutex;
+    std::vector<float> samples;
+    int sampleRate{};
     std::vector<uint8_t> pixels;
     float aspect{1};
     std::atomic<unsigned> serial{0};
   };
   static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe = false, bool firstOnly = false);
+  void StopAudio();
+  void PumpAudio();
+  SDL_AudioStream* m_audio{};
+  std::vector<float> m_samples;
   std::string m_path;
   std::chrono::steady_clock::time_point m_since;
   std::shared_ptr<Frames> m_frames;

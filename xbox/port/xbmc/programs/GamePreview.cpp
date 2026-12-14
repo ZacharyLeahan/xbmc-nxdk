@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GamePreview.h"
 #include "guilib/JpegIO.h"
+#include "GamePreviewAudio.h"
+#include "application/ApplicationComponents.h"
+#include "application/ApplicationPlayer.h"
+#include "application/ApplicationVolumeHandling.h"
+#include <SDL3/SDL.h>
 #include "platform/xbox/XboxMemoryBudget.h"
 
 #include "FileItem.h"
@@ -115,6 +120,8 @@ struct Decoder
   AVIOContext* io{};
   AVFormatContext* format{};
   AVCodecContext* codec{};
+  AVCodecContext* audio{};
+  AVFrame* samples{};
   AVPacket* packet{};
   AVFrame* frame{};
   SwsContext* scaler{};
@@ -123,6 +130,8 @@ struct Decoder
     sws_freeContext(scaler);
     av_frame_free(&frame);
     av_packet_free(&packet);
+    av_frame_free(&samples);
+    avcodec_free_context(&audio);
     avcodec_free_context(&codec);
     avformat_close_input(&format);
     if (io) av_freep(&io->buffer);
@@ -154,9 +163,68 @@ bool CGamePreview::CanDecode(const std::string& path)
 CGamePreview::CGamePreview() = default;
 CGamePreview::~CGamePreview() { Clear(); }
 
+// The window owns the SDL device. Only decoded PCM crosses the worker boundary.
+void CGamePreview::StopAudio()
+{
+  if (!m_audio) return;
+  SDL_ClearAudioStream(m_audio);
+  SDL_DestroyAudioStream(m_audio);
+  m_audio = nullptr;
+  SDL_QuitSubSystem(SDL_INIT_AUDIO);
+}
+
+void CGamePreview::PumpAudio()
+{
+  if (!m_frames->withAudio || !m_serial) return;
+  auto& components = CServiceBroker::GetAppComponents();
+  const auto player = components.GetComponent<CApplicationPlayer>();
+  const auto volume = components.GetComponent<CApplicationVolumeHandling>();
+  const float gain = !volume || volume->IsMuted() || (player && player->IsPlaying())
+                         ? 0.0f : volume->GetVolumeRatio();
+  if (gain <= 0.0f)
+  {
+    StopAudio();
+    std::lock_guard<std::mutex> lock(m_frames->mutex);
+    m_frames->samples.clear();
+    return;
+  }
+  if (m_audio) SDL_SetAudioStreamGain(m_audio, gain);
+  int rate;
+  {
+    std::lock_guard<std::mutex> lock(m_frames->mutex);
+    if (m_frames->samples.empty()) return;
+    rate = m_frames->sampleRate;
+    m_samples.swap(m_frames->samples);
+  }
+  if (!m_audio && SDL_InitSubSystem(SDL_INIT_AUDIO))
+  {
+    const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, rate};
+    m_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    if (!m_audio)
+      SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    else
+    {
+      SDL_SetAudioStreamGain(m_audio, gain);
+      CLog::Log(LOGNOTICE, "Games preview audio opened at {} Hz", rate);
+    }
+  }
+  // Discard stale sound if the output stalled. Never let it follow the next tile.
+  if (m_audio && SDL_GetAudioStreamQueued(m_audio) > rate * 2)
+    SDL_ClearAudioStream(m_audio);
+  if (!m_audio || !SDL_PutAudioStreamData(m_audio, m_samples.data(), m_samples.size() * sizeof(float)) ||
+      !SDL_ResumeAudioStreamDevice(m_audio))
+  {
+    CLog::Log(LOGWARNING, "Games preview audio unavailable: {}", SDL_GetError());
+    m_frames->withAudio = false;
+    StopAudio();
+  }
+  m_samples.clear();
+}
+
 void CGamePreview::Clear()
 {
   if (m_frames) m_frames->cancel = true;
+  StopAudio();
   m_frames.reset();
   m_texture.reset();
   m_path.clear();
@@ -173,7 +241,12 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
     m_since = Clock::now();
   }
   if (m_frames && m_frames->ended)
+  {
+    StopAudio();
     m_texture.reset();
+  }
+  else if (m_frames)
+    PumpAudio();
   if (!m_frames && (immediate || Clock::now() - m_since >= std::chrono::milliseconds(1200)))
   {
     if (m_worker.valid() && m_worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -189,6 +262,7 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
       m_frames->ended = true;
       return;
     }
+    m_frames->withAudio = !immediate;
     // Keep the active preview independent of the library thumbnail job queue.
     std::vector<std::string> versions{m_path};
     const auto& others = item->GetProperty("game.other");
@@ -265,6 +339,34 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     if (!probe && !firstOnly) CLog::Log(LOGNOTICE, "Games preview opened {}", path);
     d.frame = av_frame_alloc();
     if (!d.frame) return;
+    // XMV exposes audio streams only after the first packet. Scan/repair probes
+    // and the full-screen gameplay screensaver must never open audio.
+    const AVCodec* soundCodec{};
+    int sound = frames->withAudio
+                    ? av_find_best_stream(d.format, AVMEDIA_TYPE_AUDIO, -1, video, &soundCodec, 0)
+                    : -1;
+    if (sound >= 0)
+    {
+      const auto* params = d.format->streams[sound]->codecpar;
+      d.audio = avcodec_alloc_context3(soundCodec);
+      d.samples = av_frame_alloc();
+      if (!d.audio || !d.samples || avcodec_parameters_to_context(d.audio, params) < 0 ||
+          avcodec_open2(d.audio, soundCodec, nullptr) < 0)
+        sound = -1;
+    }
+    auto decodeAudio = [&](const AVPacket* packet) {
+      if (avcodec_send_packet(d.audio, packet) < 0) return;
+      while (!frames->cancel && avcodec_receive_frame(d.audio, d.samples) == 0)
+      {
+        const auto& f = *d.samples;
+        std::lock_guard<std::mutex> lock(frames->mutex);
+        if (!PreviewAudio::Append(frames->samples, frames->sampleRate, f))
+        {
+          sound = -1;
+          break;
+        }
+      }
+    };
     const double fps = av_q2d(av_guess_frame_rate(d.format, stream, nullptr));
     const double step = std::isfinite(fps) && fps >= 1 && fps <= 120 ? 1.0 / fps : 1.0 / 30;
     // Only seek in indexed MP4 stills. Keep XMV's first packet and leave
@@ -285,11 +387,13 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
         if (status < 0)
         {
           eof = true;
+          if (sound >= 0 && frames->withAudio) decodeAudio(nullptr);
           avcodec_send_packet(d.codec, nullptr);
         }
         else
         {
           if (d.packet->stream_index == video) status = avcodec_send_packet(d.codec, d.packet);
+          else if (d.packet->stream_index == sound && frames->withAudio) decodeAudio(d.packet);
           av_packet_unref(d.packet);
           if (status < 0) break;
         }
@@ -365,6 +469,9 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
       lastShown = t;
     }
     if (lastShown >= 0) return;
+    std::lock_guard<std::mutex> lock(frames->mutex);
+    frames->samples.clear();
+    frames->sampleRate = 0;
   }
 }
 
