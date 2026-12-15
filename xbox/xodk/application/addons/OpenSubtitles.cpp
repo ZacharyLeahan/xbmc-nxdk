@@ -141,18 +141,17 @@ bool Activate(const std::string& movie, const std::string& file)
     throw std::runtime_error("Kodi could not load this subtitle.");
   SubtitleStreamInfo active{};
   player->GetSubtitleStreamInfo(index, active);
-  if (!player->GetSubtitleVisible() || !active.valid || active.name != URIUtils::GetFileName(file))
+  if (!player->GetSubtitleVisible() || !active.valid || active.name != TrackName(file))
     throw std::runtime_error("Kodi could not select this SRT.");
   return true;
 }
 
 bool Find()
 {
-  const auto account = Load();
   const auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
   if (!player->IsPlayingVideo())
   {
-    AddonUI::Notice(title, account.key.empty() ? instructions :
+    AddonUI::Notice(title, Load().key.empty() ? instructions :
         "Key configured. During a video open Subtitle settings and choose Download subtitle.");
     return false;
   }
@@ -160,33 +159,20 @@ bool Find()
   const auto movie = item.GetDynPath();
   const auto folder = CSpecialProtocol::TranslatePath("special://profile/SubtitleCache/");
   const auto prefix = hash::FormatDigestHex(hash::HashBytesSHA256(movie)).substr(0, 16) + "-";
-  WIN32_FIND_DATA entry{};
-  std::vector<std::string> cached;
-  auto handle = FindFirstFileA((folder + prefix + "*.srt").c_str(), &entry);
-  if (handle != INVALID_HANDLE_VALUE)
-  {
-    do
-    {
-      const std::string leaf(entry.cFileName);
-      if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-          leaf.starts_with(prefix) && leaf.ends_with(".srt") &&
-          leaf.find_first_not_of("0123456789-abcdefghijklmnopqrstuvwxyz.") == leaf.npos)
-        cached.emplace_back(leaf);
-    } while (cached.size() < 50 && FindNextFileA(handle, &entry));
-    FindClose(handle);
-  }
+  const auto cached = Cached(movie);
   if (!cached.empty())
   {
     std::vector<std::string> choices;
     for (const auto& file : cached)
-      choices.push_back("Saved · " + file.substr(prefix.size()));
+      choices.push_back(TrackName(file));
     choices.emplace_back("Search OpenSubtitles");
     const auto choice = AddonUI::Choose(title, choices);
     if (choice < 0)
       return false;
     if (static_cast<size_t>(choice) < cached.size())
-      return Activate(movie, folder + cached[choice]);
+      return Activate(movie, cached[choice]);
   }
+  const auto account = Load();
   if (account.key.empty())
   {
     AddonUI::Notice(title, instructions);
@@ -256,6 +242,40 @@ bool Find()
   return Activate(movie, file);
 }
 } // namespace
+
+std::vector<std::string> Cached(const std::string& source)
+{
+  if (source.empty())
+    return {};
+  const auto folder = CSpecialProtocol::TranslatePath("special://profile/SubtitleCache/");
+  const auto prefix = hash::FormatDigestHex(hash::HashBytesSHA256(source)).substr(0, 16) + "-";
+  WIN32_FIND_DATA entry{};
+  std::vector<std::string> cached;
+  auto handle = FindFirstFileA((folder + prefix + "*.srt").c_str(), &entry);
+  if (handle != INVALID_HANDLE_VALUE)
+  {
+    do
+    {
+      const std::string leaf(entry.cFileName);
+      if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+          leaf.find("..") == leaf.npos && leaf.starts_with(prefix) && leaf.ends_with(".srt") &&
+          leaf.find_first_not_of("0123456789-abcdefghijklmnopqrstuvwxyz.") == leaf.npos)
+        cached.emplace_back(folder + leaf);
+    } while (cached.size() < 50 && FindNextFileA(handle, &entry));
+    FindClose(handle);
+  }
+  std::sort(cached.begin(), cached.end());
+  return cached;
+}
+
+std::string TrackName(const std::string& path)
+{
+  const auto file = URIUtils::GetFileName(path);
+  // Hide the per-video key. Retain the provider ID to distinguish releases.
+  if (file.size() > 21 && file[16] == '-' && file.ends_with(".srt"))
+    return "Saved · " + file.substr(17, file.size() - 21);
+  return file;
+}
 
 bool Browse()
 {

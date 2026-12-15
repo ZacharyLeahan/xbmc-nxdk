@@ -66,7 +66,7 @@ private:
   mutable std::mutex m_streamLock;
   AudioStreamInfo m_audioInfo;
   VideoStreamInfo m_videoInfo;
-  void OpenSubtitles(const std::string& movie);
+  void OpenSubtitles(const std::string& movie, const std::string& source);
   void DrawSubtitle();
   void CloseSubtitles(const CFileItem* item);
   mutable std::mutex m_subtitleLock;

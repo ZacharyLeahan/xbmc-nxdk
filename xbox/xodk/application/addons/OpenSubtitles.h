@@ -2,9 +2,13 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace KODI::Xbox::Subtitles
 {
+// Reuse profile downloads without loading an API key or contacting the provider.
+std::vector<std::string> Cached(const std::string& source);
+std::string TrackName(const std::string& path);
 bool Browse();
 namespace Provider
 {

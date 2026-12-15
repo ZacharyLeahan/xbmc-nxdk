@@ -387,6 +387,23 @@ remained in the cache and it played without a key. No live API account
 was used. The production build was reconfigured and checked for the real
 API host and the absence of fixture strings.
 
+### Saved tracks in the player
+
+Downloaded tracks are available on replay in the ordinary subtitle selector.
+Adjacent movie sidecars keep priority. The profile lookup hashes the original
+video path and runs before any account check. Results display a language and
+release ID. Changing a path or profile can change the set of available tracks.
+A malformed account file blocks online search but does not block saved tracks.
+
+Physical Xbox build
+`43d917b458ba64ad9c03ccd9429c23d76c6b17d166c552f2f184c155eceaed55`
+showed the saved English cue at 00:02.792 on reopening the generated clip
+and listed en-31337 in Subtitle settings. After disabling captions, selecting
+the saved entry with a deliberately malformed account file brought the cue
+back at 00:35.917. Disabling captions, stopping and reopening the clip
+kept them off while retaining the track in the selector. The test account
+file was removed. No live provider request was made.
+
 ## Weather
 
 Physical 128 MiB, build `ee7a3ebe80ec7d8d00bfc2f93010d3ba6e0bf0ecb4188acd80479fbecff6972a`.

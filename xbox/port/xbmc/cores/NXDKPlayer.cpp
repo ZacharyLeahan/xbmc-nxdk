@@ -239,7 +239,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   CLog::Log(LOGINFO, "NXDKPlayer: open {} ({}x{}, {} fps, {} Hz, {} seconds)",
             path, m_width, m_height, fps, m_rate, m_duration);
   CLog::Log(LOGDEBUG, "NXDKPlayer: starting decoder worker");
-  if (HasVideo()) OpenSubtitles(path);
+  if (HasVideo()) OpenSubtitles(path, file.GetDynPath());
   if (GetSubtitleCount() > 0)
     m_callback.RequestVideoSettings(file);
   m_playing = true;
