@@ -81,7 +81,7 @@ constexpr Tool tools[] = {
      "Preview colors or sounds before keeping them. Install, enable or remove bundled packs here. Select classic MilkDrop to use the presets.",
      nullptr},
     {"controller", "Controller shortcuts", "DefaultAddonGame.png",
-     "Customize buttons on Home and in Games, Videos and Music. Restore defaults anytime.",
+     "Customize buttons for browsing, full-screen video and music visualizations.",
      "Choose a button and action, then review and save. Back stays available to exit. These shortcuts do not change gameplay controls.",
      ControllerMap::Edit},
 };

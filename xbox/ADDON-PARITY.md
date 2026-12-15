@@ -235,13 +235,23 @@ A final restore cleared all 20 positions. This samples every input and screen,
 without claiming every possible combination or a change to emulator controls.
 
 
-In Add-ons → Xbox add-ons → Controller shortcuts, select Home, Games, Videos
-or Music. Choose Black, White, Y, Start or left stick click. The action list
+In Add-ons → Xbox add-ons → Controller shortcuts, select Home, Games, Videos,
+Music, Full-screen video or Music visualization. Choose Black, White, Y, Start or left stick click. The action list
 includes **Use existing keymap** to clear a single override. **Restore all**
 clears the current profile's overrides. The custom choices live in the
-24-byte xbox-shortcuts.dat file. Kodi overlays its allowed commands after
+xbox-shortcuts.dat file. Kodi overlays its allowed commands after
 normal XML keymap loading. A bad length, version or index disables the entire
 overlay. No XML or console-wide controller settings change.
+
+**Playback shortcuts.** On physical Xbox build
+`5ae0f84f56b3982730ee7aee1a41f2d48df9de75535162d679bcf8eca7d8ae3d`,
+Black opened Subtitle settings during Clockwork and the MilkDrop preset list
+during a live station. After reboot the same button still opened Subtitle
+settings. Restore all cleared both bindings. The editor keeps the original
+24-byte XKS1 format for browsing alone. The first playback shortcut adds ten
+positions in XKS2, five per screen. Restoring them returns to XKS1 without
+discarding library shortcuts. The host regression checks both formats,
+truncation and unexpected command bytes.
 
 On the 64 MiB xemu guest, declining Home → Black → Add-ons created no file.
 Accepting wrote exactly one override and the normal Kodi input manager

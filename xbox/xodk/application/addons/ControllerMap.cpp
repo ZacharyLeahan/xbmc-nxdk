@@ -27,14 +27,15 @@ namespace KODI::Xbox::ControllerMap
 {
 namespace
 {
-// Persisted positions in XKS1. Append actions only. No custom built-ins from disk.
+// Persisted positions in XKS1 and XKS2. Append actions only. No custom built-ins from disk.
 constexpr struct { const char* name; int id; } screens[] = {
     {"Home", WINDOW_HOME}, {"Games", WINDOW_PROGRAMS}, {"Videos", WINDOW_VIDEO_NAV},
-    {"Music", WINDOW_MUSIC_NAV}};
+    {"Music", WINDOW_MUSIC_NAV}, {"Full-screen video", WINDOW_FULLSCREEN_VIDEO},
+    {"Music visualization", WINDOW_VISUALISATION}};
 constexpr struct { const char* name; uint32_t id; } keys[] = {
     {"Black", KEY_BUTTON_BLACK}, {"White", KEY_BUTTON_WHITE}, {"Y", KEY_BUTTON_Y},
     {"Start", KEY_BUTTON_START}, {"Left stick click", KEY_BUTTON_LEFT_THUMB_BUTTON}};
-constexpr struct { const char* name; const char* command; } actions[] = {
+constexpr struct { const char* name; const char* command; int window = 0; } actions[] = {
     {"Use existing keymap", ""},
     {"Add-ons", "ActivateWindow(AddonBrowser)"},
     {"Settings", "ActivateWindow(Settings)"},
@@ -50,7 +51,33 @@ constexpr struct { const char* name; const char* command; } actions[] = {
     {"Consoles", "ActivateWindow(Programs,consoles://platforms/,return)"},
     {"File manager", "ActivateWindow(FileManager)"},
     {"Weather", "ActivateWindow(Weather)"},
-    {"Favorites", "ActivateWindow(FavouritesBrowser)"}};
+    {"Favorites", "ActivateWindow(FavouritesBrowser)"},
+    {"Playback controls", "OSD", -1},
+    {"Subtitle settings", "ActivateWindow(osdsubtitlesettings)", WINDOW_FULLSCREEN_VIDEO},
+    {"Audio settings", "ActivateWindow(osdaudiosettings)", WINDOW_FULLSCREEN_VIDEO},
+    {"Skip back", "StepBack", WINDOW_FULLSCREEN_VIDEO},
+    {"Skip forward", "StepForward", WINDOW_FULLSCREEN_VIDEO},
+    {"Playback diagnostics", "PlayerProcessInfo", WINDOW_FULLSCREEN_VIDEO},
+    {"Choose a preset", "ShowPreset", WINDOW_VISUALISATION},
+    {"Next preset", "NextPreset", WINDOW_VISUALISATION},
+    {"Previous preset", "PreviousPreset", WINDOW_VISUALISATION},
+    {"Lock or unlock preset", "LockPreset", WINDOW_VISUALISATION}};
+
+bool Allowed(int screen, size_t index)
+{
+  const bool playing = screen == WINDOW_FULLSCREEN_VIDEO || screen == WINDOW_VISUALISATION;
+  if (playing)
+    return index == 0 || index == 4 || index == 5 || index == 7 ||
+           actions[index].window == -1 || actions[index].window == screen;
+  return actions[index].window == 0;
+}
+
+const char* ActionName(int screen, size_t index)
+{
+  if (index == 4 && (screen == WINDOW_FULLSCREEN_VIDEO || screen == WINDOW_VISUALISATION))
+    return "Return to library";
+  return actions[index].name;
+}
 
 constexpr size_t slots = std::size(screens) * std::size(keys);
 static_assert(std::size(actions) <= Layout::codes.size());
@@ -72,11 +99,18 @@ bool Read(std::string& data)
     return true;
   }
   char raw[Layout::bytes];
-  if (!file.Open(path) || file.GetLength() != sizeof(raw) ||
-      file.Read(raw, sizeof(raw)) != sizeof(raw) ||
-      !Layout::Valid({raw, sizeof(raw)}, std::size(actions)))
+  if (!file.Open(path))
     return false;
-  data.assign(raw + 4, slots);
+  const auto length = file.GetLength();
+  if (length < 4 || length > static_cast<int64_t>(sizeof(raw)) ||
+      file.Read(raw, length) != length ||
+      !Layout::Valid({raw, static_cast<size_t>(length)}, std::size(actions)))
+    return false;
+  data.assign(raw + 4, length - 4);
+  data.resize(slots, '0');
+  for (size_t i = 0; i < slots; ++i)
+    if (!Allowed(screens[i / std::size(keys)].id, Layout::Decode(data[i])))
+      return false;
   return true;
 }
 
@@ -84,7 +118,7 @@ bool Store(const std::string& data)
 {
   auto& input = CServiceBroker::GetInputManager();
   std::string readback;
-  if (!AtomicFile::WriteAtomic(Path(), "XKS1" + data) || !Read(readback) ||
+  if (!AtomicFile::WriteAtomic(Path(), Layout::Encode(data)) || !Read(readback) ||
       readback != data || !input.ReloadKeymaps())
     return false;
   for (size_t i = 0; i < slots; ++i)
@@ -187,7 +221,7 @@ void Edit()
             screens[screen].id, CKey(keys[i].id)).GetName();
         std::string label = active.empty() ? "Unassigned" : active;
         if (index)
-          label = active == actions[index].command ? actions[index].name : "Inactive shortcut";
+          label = active == actions[index].command ? ActionName(screens[screen].id, index) : "Inactive shortcut";
         buttons.emplace_back(std::string(keys[i].name) + "   ·   " + label);
       }
       button = Choose(*menu, screens[screen].name, buttons, button);
@@ -199,6 +233,8 @@ void Edit()
       int selected = 0;
       for (size_t i = 0; i < std::size(actions); ++i)
       {
+        if (!Allowed(screens[screen].id, i))
+          continue;
         // Keep an existing binding editable, but do not offer actions that
         // require a media list on Home, or a same-window jump in Games.
         if (Layout::Decode(data[slot]) == i)
@@ -207,7 +243,7 @@ void Edit()
                  (screens[screen].id == WINDOW_PROGRAMS && (i == 8 || i == 12)))
           continue;
         indexes.push_back(i);
-        options.emplace_back(actions[i].name);
+        options.emplace_back(ActionName(screens[screen].id, i));
       }
       const auto title = std::string(screens[screen].name) + "   ·   " + keys[button].name;
       const auto chosen = Choose(*menu, title, options, selected);
@@ -216,7 +252,7 @@ void Edit()
       const auto index = indexes[chosen];
       auto next = data;
       next[slot] = Layout::codes[index];
-      if (!Confirm(data, next, title + "[CR]" + actions[index].name + "?"))
+      if (!Confirm(data, next, title + "[CR]" + options[chosen] + "?"))
         return;
     }
   }
