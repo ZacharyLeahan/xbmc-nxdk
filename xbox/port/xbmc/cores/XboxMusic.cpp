@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxMusic.h"
+#ifdef KODI_XODK_APPLICATION
+#include "InternetRadio.h"
+#endif
 #include "NXDKPlayer.h"
 #include "XboxAudio.h"
 #include "cores/DataCacheCore.h"
@@ -80,6 +83,9 @@ void CXboxMusic::GetWaveform(short (&samples)[2][512])
 #endif
 struct CXboxMusic::Decoder
 {
+#ifdef KODI_XODK_APPLICATION
+  std::shared_ptr<KODI::Xbox::Radio::Stream> radio;
+#endif
   drmp3 mp3{};
   bool initialized{false};
   std::array<float, 2048> pcm;
@@ -119,6 +125,24 @@ const char* CXboxMusic::CodecName() const
 bool CXboxMusic::Open(const std::string& path, CNXDKPlayer& p)
 {
   auto& mp3 = m_decoder->mp3;
+#ifdef KODI_XODK_APPLICATION
+  if (path == KODI::Xbox::Radio::STREAM)
+  {
+    m_decoder->radio = KODI::Xbox::Radio::Open();
+    if (!m_decoder->radio ||
+        !drmp3_init(&mp3, KODI::Xbox::Radio::Read, nullptr, nullptr, nullptr,
+                    m_decoder->radio.get(), nullptr))
+      return false;
+    m_decoder->initialized = true;
+    if (mp3.channels < 1 || mp3.channels > 2 || !mp3.sampleRate)
+      return false;
+    m_decoder->channels = mp3.channels;
+    p.m_rate = mp3.sampleRate;
+    KODI::Xbox::Radio::Decoding(*m_decoder->radio);
+    p.m_duration = 0;
+    return true;
+  }
+#endif
   if (!p.m_file.Open(path)) return false;
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
   const auto filename = CURL(path).GetFileName();

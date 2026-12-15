@@ -11,6 +11,8 @@
 #include "cores/XboxMusic.h"
 #ifdef KODI_XODK_APPLICATION
 #include "XboxProjectM.h"
+#include "filesystem/File.h"
+#include <stdexcept>
 #include "filesystem/SpecialProtocol.h"
 #include "windowing/GraphicContext.h"
 #include "windowing/WinSystem.h"
@@ -289,6 +291,10 @@ void CGUIWindowVisualisation::Render()
       {
         m_startClassic = false;
         const auto path = CSpecialProtocol::TranslatePath("special://xbmc/addons/visualization.xbox.projectm/presets");
+        // Classic projectM silently falls back to a blank preset on missing files.
+        for (const auto* name : {"Circles", "Orbits", "Stereo lines"})
+          if (!XFILE::CFile::Exists(path + "\\" + name + ".milk"))
+            throw std::runtime_error("Incomplete classic preset installation");
         m_projectM = std::make_unique<XboxProjectM>(context.GetWidth(), context.GetHeight(), path);
       }
       short pcm[2][512];

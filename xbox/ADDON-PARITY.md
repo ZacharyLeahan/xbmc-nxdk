@@ -15,7 +15,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | Partial in xemu. See the install checks below. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Save, cancel, restart and restore tested in 64 MiB xemu. Physical button dispatch pending. |
-| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Open |
+| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | Open |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Open |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Open |
@@ -104,3 +104,30 @@ Home button list showed Black as unassigned again. Both previous media choices
 survived the reboot. This covers the editor via Kodi input actions, not a USB
 button press. Editing arbitrary keys, global macros and long presses is outside
 this first implementation.
+
+## Internet radio
+
+**Xbox add-ons → Internet radio** lists popular stations and supports a name
+search through the [Radio Browser API](https://docs.radio-browser.info/).
+This sends the search term to its de1 mirror. Select a station to contact
+the listed host. For personal stations place a UTF-8 radio.m3u file in the
+current profile, up to 64 KiB and 100 entries. Use one direct HTTPS MP3 URL
+per line with an optional #EXTINF:-1,Station name line immediately before it.
+Use public streams only. Do not store account tokens in playlists. Currently
+the reader accepts named hosts on port 443, audio/mpeg and a continuous stream
+without redirects, chunk framing or interleaved ICY metadata. The 128 KiB
+buffer has no time shifting or seeking. Pausing too long can drop the stream.
+
+With XODK 0.1.14, xemu opened Radio Browser's popular list and two individual
+listening links from [SomaFM Groove Salad](https://somafm.com/groovesalad/directstreamlinks.html)
+and [Drone Zone](https://somafm.com/dronezone/directstreamlinks.html) on a
+disposable profile. Neither recordings nor station URLs ship in this fork.
+The 128 MiB run decoded 1,304,576 and 1,319,936 PCM frames, respectively.
+Pause and resume returned the expected speed and Stop cleared active players.
+An invalid host showed a DNS error. On an incomplete guest installation the
+original renderer went blank. Removing a preset on a refreshed guest now
+shows both live level meters. With presets present, Drone Zone rendered
+MilkDrop on both RAM sizes. The 64 MiB guest reported 9,519,104 bytes free.
+No HDMI audio measurement yet. Two 64 MiB restarts could not seed the SDK's
+random generator and failed HTTPS closed. This remains a boot-dependent
+blocker in xemu. No certificate or random-source checks were disabled.

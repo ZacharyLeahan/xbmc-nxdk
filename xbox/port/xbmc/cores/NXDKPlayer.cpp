@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "XboxMpeg2.h"
 #include "XboxMusic.h"
+#ifdef KODI_XODK_APPLICATION
+#include "InternetRadio.h"
+#endif
 #include "XboxYuy2.h"
 #define PL_MPEG_IMPLEMENTATION
 #include "NXDKPlayer.h"
@@ -43,6 +46,11 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   std::string mediaName = path;
 #ifdef XODK
   const CURL url(path);
+#ifdef KODI_XODK_APPLICATION
+  if (path == KODI::Xbox::Radio::STREAM)
+    mediaName = "stream.mp3";
+  else
+#endif
   if (url.IsProtocol("http"))
   {
     mediaName = url.GetFileName();
