@@ -8,6 +8,18 @@
 
 #include "Settings.h"
 
+#ifdef KODI_XODK_APPLICATION
+#include "dialogs/GUIDialogOK.h"
+#include "dialogs/GUIDialogSelect.h"
+#include "dialogs/GUIDialogYesNo.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
+#include "guilib/LocalizeStrings.h"
+#include "guilib/WindowIDs.h"
+#include "settings/lib/ISettingCallback.h"
+#include <windows.h>
+#endif
+
 #include "Autorun.h"
 #include "GUIPassword.h"
 #include "LangInfo.h"
@@ -55,6 +67,120 @@
 
 using namespace KODI;
 using namespace XFILE;
+
+#ifdef KODI_XODK_APPLICATION
+namespace
+{
+constexpr ULONG SPEAKERS = 3;
+constexpr ULONG DOLBY_DIGITAL = 0x10000;
+constexpr ULONG DTS_AUDIO = 0x20000;
+constexpr ULONG AUDIO_MASK = SPEAKERS | DOLBY_DIGITAL | DTS_AUDIO;
+
+bool ReadXboxAudio(ULONG& value)
+{
+  ULONG type{}, length{};
+  return NT_SUCCESS(ExQueryNonVolatileSetting(XC_AUDIO, &type, &value, sizeof(value), &length)) &&
+         type == REG_DWORD && length == sizeof(value) && (value & SPEAKERS) != SPEAKERS;
+}
+
+// Only a confirmed action writes console settings. Kodi profile loads and resets never do.
+int SaveXboxAudio(ULONG original, ULONG draft)
+{
+  ULONG current{};
+  if (!ReadXboxAudio(current))
+    return 39678;
+  if (current != original || ((original ^ draft) & ~AUDIO_MASK) || (draft & SPEAKERS) == SPEAKERS)
+    return 39679;
+  if (draft == original)
+    return 39683;
+
+  const auto result = ExSaveNonVolatileSetting(XC_AUDIO, REG_DWORD, &draft, sizeof(draft));
+  if (ReadXboxAudio(current))
+  {
+    if (NT_SUCCESS(result) && current == draft)
+      return 39682;
+    if (current == original)
+      return 39680;
+  }
+  ExSaveNonVolatileSetting(XC_AUDIO, REG_DWORD, &original, sizeof(original));
+  return ReadXboxAudio(current) && current == original ? 39680 : 39681;
+}
+
+class CXboxAudioSettings final : public ISettingCallback
+{
+public:
+  void OnSettingAction(const std::shared_ptr<const CSetting>&) override
+  {
+    auto* menu = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+        WINDOW_DIALOG_SELECT);
+    if (!menu)
+      return;
+    ULONG original{};
+    if (!ReadXboxAudio(original))
+    {
+      CGUIDialogOK::ShowAndGetInput(39666, 39678);
+      return;
+    }
+
+    const auto text = [](int id) { return g_localizeStrings.Get(id); };
+    const auto state = [&](ULONG flag) { return text(flag ? 16041 : 351); };
+    ULONG draft = original;
+    int focus = 0;
+    for (;;)
+    {
+      menu->Reset();
+      menu->SetHeading(39666);
+      menu->Add(StringUtils::Format(text(39684), text(39668), text(39669 + (draft & SPEAKERS))));
+      menu->Add(StringUtils::Format(text(39684), text(39672), state(draft & DOLBY_DIGITAL)));
+      menu->Add(StringUtils::Format(text(39684), text(39673), state(draft & DTS_AUDIO)));
+      menu->Add(text(39674));
+      menu->Add(text(draft == original ? 39683 : 39675));
+      menu->SetSelected(focus);
+      menu->Open();
+      if (!menu->IsConfirmed())
+        return;
+      focus = menu->GetSelectedItem();
+      switch (focus)
+      {
+        case 0:
+          draft = (draft & ~SPEAKERS) | (((draft & SPEAKERS) + 1) % 3);
+          break;
+        case 1:
+          draft ^= DOLBY_DIGITAL;
+          break;
+        case 2:
+          draft ^= DTS_AUDIO;
+          break;
+        case 3:
+          draft &= ~AUDIO_MASK;
+          break;
+        case 4:
+        {
+          if (draft == original)
+            return;
+          const auto summary = [&](ULONG flags) {
+            return StringUtils::Format(text(39685), text(39669 + (flags & SPEAKERS)),
+                                       state(flags & DOLBY_DIGITAL), state(flags & DTS_AUDIO));
+          };
+          bool cancelled = false;
+          const auto prompt = StringUtils::Format(text(39677), summary(original), summary(draft));
+          if (CGUIDialogYesNo::ShowAndGetInput(39676, prompt, cancelled, 222, 190, 0) && !cancelled)
+          {
+            CGUIDialogOK::ShowAndGetInput(39666, SaveXboxAudio(original, draft));
+            return;
+          }
+          break;
+        }
+        default:
+          return;
+      }
+    }
+  }
+};
+
+CXboxAudioSettings xboxAudioSettings;
+} // namespace
+#endif
 
 bool CSettings::Initialize()
 {
@@ -551,6 +677,9 @@ void CSettings::UninitializeISubSettings()
 
 void CSettings::InitializeISettingCallbacks()
 {
+#ifdef KODI_XODK_APPLICATION
+  GetSettingsManager()->RegisterCallback(&xboxAudioSettings, {"system.xboxaudio"});
+#endif
   // register any ISettingCallback implementations
   std::set<std::string> settingSet;
   settingSet.insert(CSettings::SETTING_MUSICLIBRARY_CLEANUP);
@@ -645,6 +774,9 @@ void CSettings::InitializeISettingCallbacks()
 
 void CSettings::UninitializeISettingCallbacks()
 {
+#ifdef KODI_XODK_APPLICATION
+  GetSettingsManager()->UnregisterCallback(&xboxAudioSettings);
+#endif
   GetSettingsManager()->UnregisterCallback(&CMediaSettings::GetInstance());
   GetSettingsManager()->UnregisterCallback(&CDisplaySettings::GetInstance());
   GetSettingsManager()->UnregisterCallback(&g_charsetConverter);
