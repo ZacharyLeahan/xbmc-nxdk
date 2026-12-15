@@ -17,7 +17,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 PAGES = {"catalog": "games/", "resources": "appearance/", "installed": "installed/",
-         "updates": "updates/"}
+         "updates": "updates/", "shortcuts": "shortcuts/"}
 MARKER = "qa-xbox-packages-"
 
 
@@ -101,6 +101,42 @@ def difference(first, second):
     return sum(delta.histogram()[15:])
 
 
+def visit_tools(client, out):
+    """Exercise White and Back for all nine tools, including hidden shortcuts.
+
+    Never press Select here. A wrong selection could change profile preferences.
+    Keep the before/after frames so a reviewer can check the actual labels.
+    """
+    checks = []
+    previous = []
+    for row in range(1, 10):
+        client.ready(10040)
+        prefix = out / f"tool-{row}"
+        image = client.capture(prefix.with_suffix(".png"))
+        if any(difference(image, old) < 1000 for old in previous):
+            raise RuntimeError(f"Repeated shortcut screen on row {row}")
+        previous.append(image)
+        client.press("ContextMenu")
+        dialog = client.capture(out / f"tool-{row}-details.png")
+        opened = difference(image, dialog)
+        if opened < 5000:
+            raise RuntimeError(f"No details dialog for shortcut {row}")
+        client.press("Back")
+        time.sleep(.7)
+        restored = client.capture(out / f"tool-{row}-return.png")
+        changed = difference(image, restored)
+        if changed > 4000:
+            raise RuntimeError(f"Back changed the shortcut selection on row {row}")
+        checks.append({"row": row, "dialog_changed_pixels": opened,
+                       "return_changed_pixels": changed,
+                       "browser": client.ready(10040)["available_bytes"]})
+        print("White and Back on shortcut", row, flush=True)
+        if row < 9:
+            client.press("Down")
+            time.sleep(.55)
+    return checks
+
+
 def run(args):
     client = Client(args.port)
     sections = {entry["id"] for entry in client.call("Xbox.HomeSections")}
@@ -131,6 +167,8 @@ def run(args):
             frames[page] = image
             check = {"round": number, "page": page,
                      "browser": client.ready(10040)["available_bytes"]}
+            if page == "shortcuts" and number == 1:
+                report["tools"] = visit_tools(client, args.out)
             if page in ("catalog", "resources"):
                 client.press("ContextMenu")
                 dialog = client.capture(Path(str(path) + "-details.png"))

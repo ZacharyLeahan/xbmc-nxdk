@@ -831,7 +831,7 @@ test process environment. Keep real credentials out of these fixtures.
 
 1. Run `python xbox/tools/test_addon_guest.py make-home STAGED_HOME_XML TEST_HOME_XML`
    using the staged Xbox skin. Install that copy as the disposable guest's
-   Estuary Home.xml only. It adds four QA links. Never ship that copy.
+   Estuary Home.xml only. It adds five QA links. Never ship that copy.
 2. Start at Home without a player, transfers or dialogs. Run
    `python xbox/tools/test_addon_guest.py run --port 48623 --ram 64 --rounds 2 --out xbox/build/check64`
    or supply the port and memory of a different xemu instance. Use a new
@@ -839,6 +839,13 @@ test process environment. Keep real credentials out of these fixtures.
 3. Inspect the PNGs. The test checks RAM, visible frame changes, the add-on
    browser window, the context menu, Back and Home. It records free bytes in
    report.json. Pixel differences do not assert specific labels or USB input.
+
+The first round also opens Manage shortcuts. For each of the nine tools,
+the test records the row, opens White, checks that a dialog appeared, then
+uses Back and compares the restored selection with the original. It never
+selects the action. In 128 MiB xemu this passed for all nine, including
+the hidden-tool management screen. Inspect the physical tests above for
+evidence of actual installation and playback.
 
 The first run detected an explicit shortcut starting on the parent folder.
 Omega's window state restoration had replaced the initial focus. The Xbox
