@@ -382,6 +382,25 @@ showed its own two entries. Restoring the recovery entry and reversing that
 operation reproduced both hashes. No console saves were used. Automatic
 UDATA switching, TDATA, signed-save conversion and cloud sync are absent.
 
+### Multiple slots and read-only verification
+
+For a game with multiple supported slots, choose the last entry to back up
+all its slots. Each verified slot is published separately. Cancellation,
+a read failure or full storage leaves already completed backups available
+and reports how many completed. **Check backups in this profile** validates
+records against their files and directories without restoring or deleting
+anything. An unreadable record and a mismatched digest are reported separately.
+
+On physical Xbox build
+`48b0bebf82e5eb5438a093304a29aa1b689b058dd6f05eff4470c6c42fc779d8`,
+the primary QA profile first checked three backups. An additional generated
+slot was then created under f00dca5e. Back up all saved two slots. A second
+check found five valid backups, excluding the sixth in the other profile.
+Independent FTP readback matched both originals and all six backup payloads.
+On 64 MiB xemu the same two-slot action passed. A single-byte change in one
+backup without changing its size produced one failure out of six. Restoring
+the byte resulted in six passes. The two live fixture slots did not change.
+
 ## OpenSubtitles
 
 In the video OSD select Subtitle settings → Download subtitle. The controller

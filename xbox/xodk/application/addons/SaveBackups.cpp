@@ -187,7 +187,7 @@ struct Tree
   }
 
   void Copy(const std::string& from, StagedTree& staged, const std::string& prefix,
-            const std::atomic<bool>& cancel, std::atomic<int>& progress) const
+            const std::atomic<bool>& cancel, std::atomic<int>& progress, size_t index = 0, size_t total = 1) const
   {
     auto space = StorageBudget::ForPath("E:\\");
     if (!space.Reserve(bytes) || !space.Reserve(files.size() * 16384ULL + 1048576))
@@ -210,7 +210,7 @@ struct Tree
           throw std::runtime_error("Could not read a save file.");
       }, cancel, [&](size_t count) {
         done += count;
-        progress = static_cast<int>(90 * done / std::max<uint64_t>(1, bytes));
+        progress = static_cast<int>((100 * index + 90 * done / std::max<uint64_t>(1, bytes)) / total);
       });
     }
   }
@@ -285,33 +285,106 @@ void Backup()
       labels.push_back(DisplayName(path, false, folder) + " · " + folder);
     }
   }
+  if (slots.empty())
+    throw std::runtime_error("The game no longer has any available saves.");
+  if (slots.size() > 1)
+    labels.emplace_back("Back up all " + std::to_string(slots.size()) + " slots for this game");
   const int selected = AddonUI::Choose("Choose a save slot", labels);
   if (selected < 0)
     return;
-  slot.folder = slots[selected];
-  if (!CGUIDialogYesNo::ShowAndGetInput(heading, "Copy " + labels[selected] +
-          " to this Kodi profile? The active Xbox save stays in place."))
+  if (static_cast<size_t>(selected) < slots.size())
+    slots = {slots[selected]};
+  const bool batch = slots.size() > 1;
+  if (!CGUIDialogYesNo::ShowAndGetInput(heading, batch ?
+          "Copy " + std::to_string(slots.size()) + " slots for " + games[chosen].first +
+          " to this profile? Active saves stay in place. Cancel keeps completed backups." :
+          "Copy " + labels[selected] + " to this Kodi profile? The active Xbox save stays in place."))
     return;
-  const auto destination = NewPath(slot);
-  std::unique_ptr<StagedTree> staged;
-  if (!AddonUI::Run(heading, "Copying and verifying the save…", [&](const auto& cancel, auto& percent) {
-        Tree live;
-        live.Read(slot.Live(), cancel);
-        const Record record{slot, live.Digest(slot)};
-        auto pending = std::make_unique<StagedTree>(destination);
-        pending->Folder("payload");
-        live.Copy(slot.Live(), *pending, "payload\\", cancel, percent);
-        Tree check;
-        check.Read(pending->Path() + "\\payload", cancel);
-        if (check.Digest(slot) != record.checksum ||
-            !AtomicFile::WriteAtomic(pending->Path() + "\\slot.txt", record.Encode()) ||
-            Metadata(pending->Path()).Encode() != record.Encode())
-          throw std::runtime_error("Backup verification failed.");
-        staged = std::move(pending);
+
+  // Complete a single snapshot at a time. Memory use stays bounded by the
+  // biggest slot. An interrupted batch never leaves a partly written payload.
+  size_t completed = 0;
+  const bool ok = AddonUI::Run(heading, "Copying and verifying saves…",
+      [&](const auto& cancel, auto& percent) {
+        for (const auto& name : slots)
+        {
+          if (cancel)
+            return;
+          slot.folder = name;
+          const auto destination = NewPath(slot);
+          Tree live;
+          live.Read(slot.Live(), cancel);
+          const Record record{slot, live.Digest(slot)};
+          StagedTree pending(destination);
+          pending.Folder("payload");
+          live.Copy(slot.Live(), pending, "payload\\", cancel, percent, completed, slots.size());
+          Tree check;
+          check.Read(pending.Path() + "\\payload", cancel);
+          if (check.Digest(slot) != record.checksum ||
+              !AtomicFile::WriteAtomic(pending.Path() + "\\slot.txt", record.Encode()) ||
+              Metadata(pending.Path()).Encode() != record.Encode())
+            throw std::runtime_error("Backup verification failed.");
+          if (cancel)
+            return;
+          pending.Commit();
+          ++completed;
+          percent = static_cast<int>(100 * completed / slots.size());
+        }
+      });
+  if (batch)
+    AddonUI::Notice(heading, std::to_string(completed) + " of " + std::to_string(slots.size()) +
+        " backups verified and saved. Active Xbox saves are unchanged.");
+  else if (ok || completed)
+    AddonUI::Notice(heading, "Backup verified and saved in this profile.");
+}
+
+void CheckBackups()
+{
+  const auto profile = Profile();
+  const auto folders = Folders(profile);
+  if (folders.empty())
+  {
+    AddonUI::Notice(heading, "No backups in this profile.");
+    return;
+  }
+  std::vector<std::string> failures;
+  if (!AddonUI::Run(heading, "Checking this profile's backup files…",
+      [&](const auto& cancel, auto& percent) {
+        size_t checked = 0;
+        for (const auto& folder : folders)
+        {
+          if (cancel)
+            return;
+          const auto path = profile + "\\" + folder;
+          try
+          {
+            const auto record = Metadata(path);
+            Tree snapshot;
+            snapshot.Read(path + "\\payload", cancel);
+            if (snapshot.Digest(record.slot) != record.checksum)
+              failures.emplace_back("Changed · " + folder);
+          }
+          catch (const std::runtime_error&)
+          {
+            if (cancel)
+              return;
+            failures.emplace_back("Unreadable · " + folder);
+          }
+          percent = static_cast<int>(100 * ++checked / folders.size());
+        }
       }))
     return;
-  staged->Commit();
-  AddonUI::Notice(heading, "Backup verified and saved in this profile.");
+  if (failures.empty())
+    AddonUI::Notice(heading, "All backup checksums match in this profile. Checked " +
+        std::to_string(folders.size()) + ". No changes made.");
+  else
+  {
+    const auto selected = AddonUI::Choose(std::to_string(failures.size()) + " of " +
+        std::to_string(folders.size()) + " failed · no changes made", failures);
+    if (selected >= 0)
+      AddonUI::Notice(heading, failures[selected] +
+          ". Keep this folder for investigation. Check storage or back up the current Xbox slot again.");
+  }
 }
 
 void Restore()
@@ -419,13 +492,15 @@ void Browse()
   try
   {
     const auto choice = AddonUI::Choose(heading, {"Back up a save", "Restore from backup",
-                                                   "Browse Xbox saves"});
+                                                   "Browse Xbox saves", "Check backups in this profile"});
     if (choice == 0)
       Backup();
     else if (choice == 1)
       Restore();
     else if (choice == 2)
       BrowseXboxGameSaves();
+    else if (choice == 3)
+      CheckBackups();
   }
   catch (const std::exception& error)
   {

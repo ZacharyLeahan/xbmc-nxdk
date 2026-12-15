@@ -65,7 +65,7 @@ constexpr Tool tools[] = {
      "Put your XISO backup in this profile's DiscImages folder. Choose a local Games source with enough free space.",
      Disc::Install},
     {"saves", "Save backups", "DefaultFolder.png",
-     "Keep snapshots of game saves and restore an earlier copy.",
+     "Back up one slot or a whole game, check the copies and restore a save.",
      "Backups are separate for each Kodi profile. Restoring affects the Xbox save for everyone. A recovery copy is made before replacement.",
      Saves::Browse},
     {"subtitles", "OpenSubtitles", "DefaultAddonSubtitles.png",
