@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// For a disposable Xbox guest only. A marker proves that the installed title ran.
+// Use only in a disposable test directory on an idle Xbox or guest. A marker proves that the installed title ran.
 #include <cstdio>
 #include <xodk/title/title.h>
 

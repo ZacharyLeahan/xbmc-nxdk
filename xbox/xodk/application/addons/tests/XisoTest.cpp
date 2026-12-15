@@ -36,7 +36,41 @@ int main(int argc, char** argv)
   assert(argc == 2);
   std::ifstream file(argv[1], std::ios::binary);
   const std::vector<char> good{std::istreambuf_iterator<char>(file), {}};
+  assert(PartNumber("Title.1.ISO") == 1 && PartNumber("T.2.iso") == 2);
+  assert(!PartNumber("T.iso") && !PartNumber("T.2026.iso") && !PartNumber("T.1.txt"));
   const auto result = Scan(good);
+  for (size_t cut : {65537U, 67583U, 89001U})
+  {
+    Parts split;
+    split.Add(cut);
+    split.Add(good.size() - cut);
+    Image image(split.Size(), [&](uint64_t offset, void* out, size_t count) {
+      split.Read(offset, out, count, [&](size_t i, uint64_t local, void* to, size_t n) {
+        assert(i < 2 && local + n <= (i ? good.size() - cut : cut));
+        memcpy(to, good.data() + (i ? cut : 0) + local, n);
+      });
+    });
+    const auto test = image.Walk([](const std::string&, bool, uint64_t, uint32_t) {});
+    assert(test.files == result.files && test.bytes == result.bytes && test.launcher == result.launcher);
+  }
+  Parts large;
+  large.Add(UINT32_MAX);
+  large.Add(20);
+  large.Add(500);
+  assert(large.Size() == 4294967815ULL);
+  unsigned char out[32]{};
+  large.Read(4294967294ULL, out, sizeof(out), [](size_t i, uint64_t local, void* to, size_t n) {
+    assert(local == (i ? 0 : 4294967294ULL));
+    memset(to, i, n);
+  });
+  assert(out[0] == 0 && out[1] == 1 && out[20] == 1 && out[21] == 2 && out[31] == 2);
+  try
+  {
+    large.Read(large.Size() - 1, out, 2, [](size_t, uint64_t, void*, size_t) { assert(false); });
+    assert(false);
+  }
+  catch (const std::runtime_error&) {}
+
   assert(result.files == 4 && result.folders == 2 && result.launcher == "default.xbe");
   for (auto name : {"", ".", "..", "C:evil", "a/b", "a\\b", "a.", "a ", "x*", " x"})
     assert(!SafeName(name));

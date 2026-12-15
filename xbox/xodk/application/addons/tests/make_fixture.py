@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Create an owned, deterministic directory layout for XisoTest and xemu."""
+"""Create deterministic test data for XisoTest and isolated Xbox runs."""
 
 import argparse
 from pathlib import Path
@@ -24,6 +24,13 @@ def main():
     (source / "readme.txt").write_bytes(b"Disposable Xbox QA media")
     image = out / "Omega Test Disc.iso"
     subprocess.run([args.extract_xiso, "-c", source, image], check=True)
+    # Non-sector boundaries deliberately divide the volume descriptor and data.
+    with image.open("rb") as stream:
+        for index, count in enumerate((65537, 136781 - 65537, -1), 1):
+            part = stream.read(count)
+            if not part:
+                raise RuntimeError("Expected an XISO larger than 136781 bytes.")
+            (out / f"Boundary Disc.{index}.iso").write_bytes(part)
     with image.open("rb") as stream:
         (out / "Invalid.iso").write_bytes(stream.read(66000))
 

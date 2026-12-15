@@ -37,12 +37,15 @@ std::string Pick()
     base += "\\";
   std::vector<std::string> images;
   WIN32_FIND_DATA entry{};
-  auto handle = FindFirstFileA((base + "*.iso").c_str(), &entry);
+  // The hardware FATX wildcard mask can omit multi-dot names like Game.1.iso.
+  // Enumerate all entries and filter the suffix ourselves.
+  auto handle = FindFirstFileA((base + "*").c_str(), &entry);
   if (handle != INVALID_HANDLE_VALUE)
   {
     do
     {
-      if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && SafeName(entry.cFileName))
+      if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && SafeName(entry.cFileName) &&
+          URIUtils::HasExtension(entry.cFileName, ".iso") && PartNumber(entry.cFileName) <= 1)
         images.emplace_back(entry.cFileName);
     } while (images.size() < 64 && FindNextFileA(handle, &entry));
     FindClose(handle);
@@ -103,17 +106,47 @@ void CopyDisc()
   URIUtils::RemoveExtension(name);
   if (!SafeName(name) || !URIUtils::IsDOSPath(path))
     throw std::runtime_error("Use a local XISO with a short FATX filename.");
-  XFILE::CFile source;
-  if (!source.Open(path, XFILE::READ_NO_BUFFER) || source.GetLength() <= 0)
-    throw std::runtime_error("Cannot open this disc image.");
-
-  auto read = [&](uint64_t offset, void* data, size_t count) {
-    const auto position = static_cast<int64_t>(offset);
-    if ((source.GetPosition() != position && source.Seek(position, SEEK_SET) != position) ||
-        source.Read(data, count) != static_cast<ssize_t>(count))
-      throw std::runtime_error("Could not read the disc image.");
+  Parts parts;
+  std::vector<std::unique_ptr<XFILE::CFile>> files;
+  auto open = [&](const std::string& file) {
+    auto stream = std::make_unique<XFILE::CFile>();
+    if (!stream->Open(file, XFILE::READ_NO_BUFFER) || stream->GetLength() <= 0)
+      throw std::runtime_error("Cannot open this disc image or one of its parts.");
+    parts.Add(stream->GetLength());
+    files.emplace_back(std::move(stream));
   };
-  Image image(source.GetLength(), read);
+  const int part = PartNumber(URIUtils::GetFileName(path));
+  if (part > 1)
+    throw std::runtime_error("Select the first part, ending in .1.iso.");
+  open(path);
+  if (part)
+  {
+    name.resize(name.size() - 2);
+    if (!SafeName(name))
+      throw std::runtime_error("Choose a shorter FATX disc name.");
+    const auto stem = path.substr(0, path.size() - 6);
+    for (size_t i = 2; i <= 10; ++i)
+    {
+      const auto next = fmt::format("{}.{}.iso", stem, i);
+      if (!XFILE::CFile::Exists(next))
+        continue;
+      if (files.size() + 1 != i || i > 9)
+        throw std::runtime_error("Missing XISO part or too many parts. Use consecutive parts 1 through 9.");
+      open(next);
+    }
+    if (files.size() == 1)
+      throw std::runtime_error("Missing .2.iso. For an unsplit disc, use a name without .1.iso.");
+  }
+  auto read = [&](uint64_t offset, void* data, size_t count) {
+    parts.Read(offset, data, count, [&](size_t index, uint64_t at, void* out, size_t n) {
+      auto& source = *files[index];
+      const auto position = static_cast<int64_t>(at);
+      if ((source.GetPosition() != position && source.Seek(position, SEEK_SET) != position) ||
+          source.Read(out, n) != static_cast<ssize_t>(n))
+        throw std::runtime_error("Could not read the disc image.");
+    });
+  };
+  Image image(parts.Size(), read);
   Summary info;
   if (!AddonUI::Run(title, "Checking the disc layout…", [&](const auto& cancel, auto&) {
         info = image.Walk([&](const auto&, bool, uint64_t, uint32_t) {
@@ -136,8 +169,9 @@ void CopyDisc()
       !space.Reserve((info.files + info.folders + 1ULL) * 16384 + 1048576))
     throw std::runtime_error("Not enough space for the extracted files and staging overhead.");
   if (!CGUIDialogYesNo::ShowAndGetInput(title,
-      fmt::format("Extract {} files ({} KiB) to {}? Keep the original image. Only install trusted discs you own.",
-                  info.files, (info.bytes + 1023) / 1024, dest)))
+      fmt::format("Extract {} files ({} KiB) to {}?{} Keep the source. Only install discs you own.",
+                  info.files, (info.bytes + 1023) / 1024, dest,
+                  part ? fmt::format(" Reading {} parts.", files.size()) : std::string{})))
     return;
   std::unique_ptr<StagedTree> staged;
   if (!AddonUI::Run(title, "Copying and verifying files…", [&](const auto& cancel, auto& progress) {
@@ -165,7 +199,7 @@ void CopyDisc()
   if (!XFILE::CDirectory::Exists(root) && !XFILE::CDirectory::Create(root))
     throw std::runtime_error("Cannot create the selected Games folder.");
   staged->Commit();
-  source.Close();
+  files.clear();
   XFILE::CXboxGamesDirectory::InvalidateCache();
   ClearGameCollectionSnapshot();
   if (CGUIDialogYesNo::ShowAndGetInput(title, name + " installed. Launch now and leave Kodi?"))

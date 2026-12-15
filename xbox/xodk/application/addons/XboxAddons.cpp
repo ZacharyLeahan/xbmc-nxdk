@@ -66,7 +66,7 @@ constexpr Tool tools[] = {
      Radio::Browse},
     {"xiso", "Install Xbox disc image", "DefaultDVDRom.png",
      "Install an Xbox disc backup in a new folder and launch it from Games.",
-     "Put your XISO backup in this profile's DiscImages folder. Choose a local Games source with enough free space.",
+     "Choose a local XISO, or place it in this profile's DiscImages folder. For split images pick Game.1.iso and keep Game.2.iso beside it.",
      Disc::Install},
     {"saves", "Save backups", "DefaultFolder.png",
      "Back up one slot or a whole game, check the copies and restore a save.",

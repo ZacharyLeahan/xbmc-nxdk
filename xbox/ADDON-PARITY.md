@@ -17,7 +17,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Genre browsing, favorites and playback passed on hardware and 64 MiB xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
-| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
+| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extraction, cancel, duplicate refusal, split-image launch and reboot passed. 64 MiB xemu passed both launches and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore, recovery and two-profile isolation verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London and Sydney selection, saved switching and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
@@ -397,14 +397,21 @@ both Kodi logs found none. The local test listeners were shut down.
 
 ## Disc installer
 
-**Install Xbox disc image** accepts a local single-part XDVDFS .iso. Select
+**Install Xbox disc image** accepts a local XDVDFS .iso or a byte-for-byte
+split image. For the [numbered XISO layout](https://consolemods.org/wiki/Xbox%3APlaying_Game_Backups)
+put Game.1.iso, Game.2.iso and any further parts together. Select the
+first part. The picker filters the .iso suffix itself because a wildcard
+on the physical Xbox omitted multi-dot filenames. Kodi opens up to nine
+consecutive parts as one stream. It rejects gaps, empty parts and invalid
+extents. There is no combined temporary ISO. Unnumbered discs keep their
+original filenames. Select
 one under DiscImages in your active profile or browse local drives. Choose
 an unlocked Games source on E, F or G. Confirm the destination and size,
 then choose whether to launch. The source is retained. Existing directories
 are never merged. This implementation extracts the file tree directly.
 It does not redistribute or depend on the embedded Cerbios attacher used
 by Rocky5's [installer](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/XISO%20to%20HDD%20Installer).
-No full retail dumps, split images, CCI, non-ASCII names or images requiring
+No full retail dumps, CCI, non-ASCII names or images requiring
 disc emulation. Each folder is limited to 4,096 entries, 16 nested levels
 and 256 KiB of directory records. The disc limit is 65,536 entries.
 Use trusted images only. File hashes check transfer integrity, not provenance.
@@ -414,8 +421,29 @@ as an XODK application and pass its XBE and a new directory to make_fixture.py
 with extract-xiso on PATH. Compile XisoTest.cpp with C++17 and run it with
 the generated Omega Test Disc.iso. The host reader accepted four files and
 two folders and rejected corrupted descriptors, invalid offsets, a directory
-cycle, unsafe names and truncation. Only launch this fixture in a disposable
-guest. It writes ran.ok in its game directory and reboots.
+cycle, unsafe names and truncation. Use a disposable guest or an isolated QA
+folder on an idle test console. Launching this example writes ran.ok in
+its own game directory and immediately reboots the Xbox.
+
+**Split regression.** make_fixture.py also produces Boundary Disc.1.iso,
+.2.iso and .3.iso split at bytes 65,537 and 136,781. The first cut divides
+the XDVDFS volume descriptor. The host test spans three segments across
+a 4 GiB boundary using virtual offsets. The generated disc used for console
+testing was 1,769,472 bytes. No multi-gigabyte physical image was tested.
+
+* 64 MiB xemu extracted the three parts, with 10,338,304 bytes free at
+  the launch prompt. Every source part and extracted file matched. Launch
+  produced ran.ok and rebooted into the test dashboard.
+* Physical Xbox, 128 MiB,
+  `4c0306b667926db50e02ef0d5e6306af9bc8bc1989431a58942e7440d2d9c5f3`.
+  Parts 1 and 3 without part 2 failed before installation. Supplying the
+  middle part produced one picker entry and a three-part confirmation.
+  FTP verified the four extracted files against the originals and all
+  three sources against the unsplit image before launch. Selecting Yes
+  on the launch prompt ran the owned title. Its ran.ok marker contained
+  the expected 23 bytes. Cam Link showed Play again after reboot. The
+  active Home.xml matched the stable dashboard and both Tailscale and
+  ngrok reported ready. This confirms the generated title only.
 
 64 MiB xemu rejected Invalid.iso, installed all four files (1,204,504 bytes)
 under the configured Games source, and launched the generated app. All files

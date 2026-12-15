@@ -40,7 +40,52 @@ struct Summary
   std::string launcher;
 };
 
-// Standalone reader for single-part XDVDFS images. Traverse each directory's
+// Treat .1.iso through .9.iso as a single byte stream. Offsets are absolute
+// XDVDFS positions and a read may span a descriptor, table or payload split.
+inline int PartNumber(const std::string& name)
+{
+  const auto n = name.size();
+  if (n < 7 || name[n - 6] != '.' || Fold(name.substr(n - 4)) != ".iso" ||
+      name[n - 5] < '1' || name[n - 5] > '9')
+    return 0;
+  return name[n - 5] - '0';
+}
+
+class Parts
+{
+public:
+  void Add(uint64_t bytes)
+  {
+    if (!bytes || bytes > UINT32_MAX || ends.size() == 9)
+      throw std::runtime_error("Invalid XISO part size or count.");
+    ends.push_back(Size() + bytes);
+  }
+  uint64_t Size() const { return ends.empty() ? 0 : ends.back(); }
+
+  template<typename Reader>
+  void Read(uint64_t offset, void* buffer, size_t count, const Reader& read) const
+  {
+    if (offset > Size() || count > Size() - offset)
+      throw std::runtime_error("Missing or truncated XISO part.");
+    auto out = static_cast<unsigned char*>(buffer);
+    size_t i = std::upper_bound(ends.begin(), ends.end(), offset) - ends.begin();
+    while (count)
+    {
+      const uint64_t local = offset - (i ? ends[i - 1] : 0);
+      const auto n = static_cast<size_t>(std::min<uint64_t>(count, ends[i] - offset));
+      read(i, local, out, n);
+      offset += n;
+      out += n;
+      count -= n;
+      ++i;
+    }
+  }
+
+private:
+  std::vector<uint64_t> ends;
+};
+
+// Standalone reader for XDVDFS images. Traverse each directory's
 // binary tree iteratively, bounding untrusted offsets before doing any I/O.
 class Image
 {
@@ -59,7 +104,7 @@ public:
     Check(65536, descriptor.size());
     read(65536, descriptor.data(), descriptor.size());
     if (memcmp(descriptor.data(), magic, 20) || memcmp(descriptor.data() + 2028, magic, 20))
-      throw std::runtime_error("Choose an extracted single-part Xbox XISO.");
+      throw std::runtime_error("Choose an XDVDFS Xbox disc image.");
     Directory("", U32(&descriptor[20]), U32(&descriptor[24]), 0, visitor);
     if (stats.launcher.empty())
       throw std::runtime_error("No root default.xbe in this image.");
