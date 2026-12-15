@@ -1,0 +1,35 @@
+name: Xbox add-on checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'xbox/**'
+      - '.github/workflows/xbox-addons.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'xbox/**'
+      - '.github/workflows/xbox-addons.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    if: github.repository == 'ZacharyLeahan/xbmc-nxdk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install FFmpeg development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libavutil-dev
+      - name: Test add-ons with synthetic data
+        run: python3 -B xbox/tools/test_addons.py --ffmpeg-include "$(pkg-config --variable=includedir libavutil)"
+      - name: Check emulator launch rules
+        run: python3 -B xbox/tools/test_emulator_launch_rules.py

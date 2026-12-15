@@ -821,6 +821,13 @@ the catalog, media pack, artwork, sound, radio, storage and preview audio
 checks. These tests cannot establish dashboard boot, service availability,
 controller behavior or decoder performance.
 
+The [Xbox checks workflow](../.github/workflows/xbox-addons.yml) runs on
+this fork for Xbox path changes targeting main, pushes to main and manual
+dispatch. It installs FFmpeg development headers and checks the synthetic
+disc, preview conversion and emulator handoffs. It requires no media, SDK,
+console or deployment credentials. Locally, actionlint 1.7.12 accepted the
+workflow. A hosted Actions run has not been performed.
+
 ## Repeatable xemu navigation check
 
 Use Python 3.11+ and Pillow on a disposable English Estuary guest. The runner

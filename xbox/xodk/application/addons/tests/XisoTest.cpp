@@ -39,8 +39,11 @@ int main(int argc, char** argv)
   assert(PartNumber("Title.1.ISO") == 1 && PartNumber("T.2.iso") == 2);
   assert(!PartNumber("T.iso") && !PartNumber("T.2026.iso") && !PartNumber("T.1.txt"));
   const auto result = Scan(good);
-  for (size_t cut : {65537U, 67583U, 89001U})
+  // The default in-memory fixture has only 39 sectors. Exercise the split
+  // through the descriptor and the XBE signature even on that smaller image.
+  for (size_t cut : {65537U, 67583U, 73729U})
   {
+    assert(cut < good.size());
     Parts split;
     split.Add(cut);
     split.Add(good.size() - cut);
