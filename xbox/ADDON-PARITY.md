@@ -246,7 +246,9 @@ In 64 MiB xemu the same directory selection launched MilkDrop with 10,199,040
 bytes free at one sample. Stop cleared the player. Canceling removal kept
 the favorite and confirming removed it without removing the imported playlist.
 RadioTest.cpp covers URL restrictions, size limits, M3U import and corrupt
-preferences. Country searches and typing a direct URL still need controller checks.
+preferences. The guest found stations in Canada and saved a typed HTTPS URL using Input.SendText.
+Opening the nonexistent station produced a connection error. The physical
+Xbox still listed the saved station after the next restart.
 
 ## Jellyfin
 
@@ -272,6 +274,26 @@ path. Searches for the server address, authorization header, token key and
 Quick Connect secret parameter were negative. Sign out returned to the browser.
 The Xbox player’s existing codec and resolution limits apply. Unsupported
 entries are labeled. Long-form resume follows the Kodi ignore thresholds.
+
+**TV shows and summaries.** All videos includes episodes. TV shows opens
+series → season → episode. Listings use Estuary's detailed chooser and show
+the server overview, or the supported format if no synopsis was supplied.
+Search includes episodes. Recently added sorts by creation date on the server.
+These lists use generic icons and fetch 12 records at a time.
+
+Build `899dbaba186900134e452561c58a9fc7fd68b010bd9aa36b1920b3f292800f32`
+on the 128 MiB Xbox and the corresponding 64 MiB guest used a non-admin
+test user, three generated episodes across two seasons and local NFO files.
+Internet metadata providers were disabled. On hardware, S02E01 and S01E01/02
+showed the correct descriptions. Back kept Season 2 focused. Playback
+stopped at 2:34 restarted at zero, matching Kodi's default three-minute
+bookmark threshold. Stopping at 4:03 and reopening through All videos offered
+4:03. Kodi reported 4:07.967 after resuming and Cam Link showed 4:08.250.
+The guest streamed S01E02 with 8,441,856 free bytes in one sample. Search
+found its 3:17 resume point and the player reached 3:22 five seconds later.
+Recently added showed the three episodes first. Both sign-outs returned
+HTTP 204. Checks for common authentication header and query markers in
+both Kodi logs found none. The local test listeners were shut down.
 
 ## Disc installer
 

@@ -4,11 +4,15 @@
 #include "AddonUI.h"
 #include "AtomicFile.h"
 #include "FileItem.h"
+#include "ServiceBroker.h"
 #include "URL.h"
 #include "application/Application.h"
+#include "dialogs/GUIDialogSelect.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include "filesystem/SpecialProtocol.h"
+#include "guilib/GUIComponent.h"
 #include "guilib/GUIKeyboardFactory.h"
+#include "guilib/GUIWindowManager.h"
 #include "utils/StringUtils.h"
 #include "utils/Variant.h"
 #include "video/Bookmark.h"
@@ -238,7 +242,7 @@ bool Connect(Session& server)
 
 struct Movie
 {
-  std::string title, id, extension;
+  std::string title, id, extension, description;
 };
 
 std::string Supported(const Json& source)
@@ -303,8 +307,147 @@ bool Play(const Session& server, const Movie& movie)
   return g_application.PlayFile(file, "");
 }
 
-bool List(const Session& server, const std::string& types, const std::string& query)
+std::string DisplayText(std::string value, size_t limit)
 {
+  if (value.size() > limit)
+  {
+    while (limit > 0 && (static_cast<unsigned char>(value[limit]) & 0xc0) == 0x80)
+      --limit;
+    value.resize(limit);
+    value += "…";
+  }
+  for (char& c : value)
+  {
+    if (static_cast<unsigned char>(c) < 32)
+      c = ' ';
+    else if (c == '[')
+      c = '(';
+    else if (c == ']')
+      c = ')';
+  }
+  StringUtils::Trim(value);
+  return value;
+}
+
+enum class View
+{
+  All,
+  Movies,
+  Shows,
+  Seasons,
+  Episodes,
+  Recent
+};
+
+struct Shelf
+{
+  View view;
+  std::string heading;
+  std::string parent;
+  std::string search;
+
+  bool Folder() const { return view == View::Shows || view == View::Seasons; }
+  const char* Types() const
+  {
+    switch (view)
+    {
+      case View::Shows:
+        return "Series";
+      case View::Seasons:
+        return "Season";
+      case View::Episodes:
+        return "Episode";
+      case View::Movies:
+        return "Movie";
+      default:
+        return "Movie,Episode,Video";
+    }
+  }
+  std::string Target(size_t start, size_t count) const
+  {
+    std::string target = "/Items?Fields=Overview";
+    if (!Folder())
+      target += ",MediaSources";
+    if (parent.empty())
+      target += "&Recursive=true";
+    else
+      target += "&Recursive=false&ParentId=" + parent;
+    target += view == View::Recent ? "&SortBy=DateCreated&SortOrder=Descending" : "&SortBy=SortName";
+    target += fmt::format("&IncludeItemTypes={}&Limit={}&StartIndex={}", Types(), count, start);
+    if (!search.empty())
+      target += "&SearchTerm=" + CURL::Encode(search);
+    return target;
+  }
+};
+
+Movie Describe(const Json& row, const Shelf& shelf)
+{
+  Movie entry;
+  entry.id = Field(row, "Id");
+  entry.title = DisplayText(Field(row, "Name"), 160);
+  if (entry.title.empty())
+    entry.title = "Untitled";
+  entry.description = DisplayText(Field(row, "Overview"), 384);
+  if (shelf.Folder())
+  {
+    if (entry.description.empty())
+      entry.description = shelf.view == View::Shows ? "Browse seasons" : "Browse episodes";
+    return entry;
+  }
+  std::string prefix;
+  if (shelf.parent.empty())
+  {
+    const auto series = DisplayText(Field(row, "SeriesName"), 100);
+    if (!series.empty())
+      prefix = series + " · ";
+  }
+  const auto season = row.find("ParentIndexNumber");
+  const auto episode = row.find("IndexNumber");
+  if (season != row.end() && season->is_number_unsigned() && episode != row.end() &&
+      episode->is_number_unsigned())
+    prefix += fmt::format("S{:02}E{:02}   ", season->get<unsigned>(), episode->get<unsigned>());
+  entry.title = prefix + entry.title;
+  const auto sources = row.find("MediaSources");
+  if (sources != row.end() && sources->is_array() && !sources->empty())
+    entry.extension = Supported(sources->front());
+  if (entry.extension.empty())
+    entry.description = "Unsupported for direct play. " + entry.description;
+  else if (entry.description.empty())
+    entry.description = entry.extension == "mp4" ? "MP4   ·   H.264 / AAC" : "AVI   ·   MPEG-4 / MP3";
+  return entry;
+}
+
+int ChooseTitle(const Shelf& shelf, const std::vector<Movie>& movies, int next, int back, int focus)
+{
+  auto* menu = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+      WINDOW_DIALOG_SELECT);
+  if (!menu)
+    return -1;
+  menu->Reset();
+  menu->SetHeading(shelf.heading);
+  menu->SetUseDetails(true);
+  for (const auto& entry : movies)
+  {
+    CFileItem item(entry.title);
+    item.SetLabel2(entry.description);
+    const auto* icon = shelf.Folder() ? "DefaultFolder.png" : "DefaultMovies.png";
+    item.SetArt("icon", icon);
+    item.SetArt("thumb", icon);
+    menu->Add(item);
+  }
+  if (next >= 0)
+    menu->Add("Next page");
+  if (back >= 0)
+    menu->Add("Previous page");
+  menu->SetSelected(focus);
+  menu->Open();
+  return menu->IsConfirmed() ? menu->GetSelectedItem() : -1;
+}
+
+bool List(const Session& server, const Shelf& shelf)
+{
+  // The view transitions below cap the depth at series -> seasons -> episodes.
+  // Keep the parent page and focus while browsing instead of fetching it again.
   constexpr size_t page = 12;
   size_t start = 0;
   for (;;)
@@ -312,58 +455,53 @@ bool List(const Session& server, const std::string& types, const std::string& qu
     std::vector<Movie> movies;
     size_t total = 0;
     if (!AddonUI::Run(name, "Reading library…", [&](const auto&, auto&) {
-          auto target = "/Items?Recursive=true&Fields=MediaSources&SortBy=SortName&IncludeItemTypes=" +
-                        types + "&Limit=" + std::to_string(page) + "&StartIndex=" + std::to_string(start);
-          if (!query.empty())
-            target += "&SearchTerm=" + CURL::Encode(query);
-          const auto data = Request(server, target);
-          if (!data.contains("Items") || !data.at("Items").is_array() ||
-              data.at("Items").size() > page)
+          const auto data = Request(server, shelf.Target(start, page));
+          const auto rows = data.find("Items");
+          if (rows == data.end() || !rows->is_array() || rows->size() > page)
             throw std::runtime_error("Invalid Jellyfin library.");
           if (data.contains("TotalRecordCount") && data.at("TotalRecordCount").is_number_unsigned())
             total = data.at("TotalRecordCount").get<unsigned>();
-          for (const auto& row : data.at("Items"))
+          for (const auto& row : *rows)
           {
-            Movie entry{Field(row, "Name"), Field(row, "Id"), {}};
-            if (!Identifier(entry.id))
-              continue;
-            auto series = Field(row, "SeriesName");
-            if (!series.empty())
-              entry.title = series + " · " + entry.title;
-            if (entry.title.empty() || entry.title.size() > 256)
-              entry.title = "Untitled video";
-            StringUtils::Replace(entry.title, "[", "(");
-            StringUtils::Replace(entry.title, "]", ")");
-            const auto sources = row.find("MediaSources");
-            if (sources != row.end() && sources->is_array() && !sources->empty())
-              entry.extension = Supported(sources->front());
-            movies.emplace_back(std::move(entry));
+            auto entry = Describe(row, shelf);
+            if (Identifier(entry.id))
+              movies.emplace_back(std::move(entry));
           }
         }))
       return false;
     if (movies.empty())
     {
-      AddonUI::Notice(name, "No videos found.");
+      AddonUI::Notice(shelf.heading, "No matching titles found.");
       return false;
     }
-    std::vector<std::string> rows;
-    for (const auto& movie : movies)
-      rows.push_back(movie.title + (movie.extension.empty() ? " · Unsupported" : ""));
-    const int next = start + page < total ? static_cast<int>(rows.size()) : -1;
-    if (next >= 0)
-      rows.emplace_back("Next page");
-    const int back = start ? static_cast<int>(rows.size()) : -1;
-    if (start)
-      rows.emplace_back("Previous page");
-    const int pick = AddonUI::Choose(name, rows);
-    if (pick < 0)
-      return false;
-    if (pick == next)
-      start += page;
-    else if (pick == back)
-      start -= page;
-    else if (Play(server, movies[pick]))
-      return true;
+    const int size = static_cast<int>(movies.size());
+    const int next = start + page < total ? size : -1;
+    const int back = start ? size + (next >= 0) : -1;
+    int focus = 0;
+    for (;;)
+    {
+      const int pick = ChooseTitle(shelf, movies, next, back, focus);
+      if (pick < 0)
+        return false;
+      if (pick == next || pick == back)
+      {
+        start = pick == next ? start + page : start - page;
+        break;
+      }
+      if (pick >= size)
+        return false;
+      focus = pick;
+      const auto& movie = movies[pick];
+      if (shelf.Folder())
+      {
+        const bool series = shelf.view == View::Shows;
+        const auto heading = series ? movie.title : shelf.heading + " · " + movie.title;
+        if (List(server, {series ? View::Seasons : View::Episodes, heading, movie.id, {}}))
+          return true;
+      }
+      else if (Play(server, movie))
+        return true;
+    }
   }
 }
 } // namespace
@@ -399,10 +537,12 @@ void Browse()
     return;
   for (;;)
   {
-    const int choice = AddonUI::Choose(name, {"All videos", "Movies", "Episodes", "Search", "Sign out"});
+    const std::vector<std::string> choices{"All videos", "Movies", "TV shows", "Episodes",
+                                           "Recently added", "Search", "Sign out"};
+    const int choice = AddonUI::Choose(name, choices);
     if (choice < 0)
       return;
-    if (choice == 4)
+    if (choice == 6)
     {
       {
         std::lock_guard<std::mutex> lock(stateLock);
@@ -415,11 +555,13 @@ void Browse()
       return;
     }
     std::string query;
-    if (choice == 3 &&
+    if (choice == 5 &&
         (!CGUIKeyboardFactory::ShowAndGetInput(query, CVariant{"Search Jellyfin"}, false) ||
          query.empty() || query.size() > 128))
       continue;
-    if (List(server, choice == 1 ? "Movie" : choice == 2 ? "Episode" : "Movie,Episode,Video", query))
+    constexpr View views[]{View::All, View::Movies, View::Shows, View::Episodes,
+                           View::Recent, View::All};
+    if (List(server, {views[choice], choices[choice], {}, query}))
       return;
   }
 }
