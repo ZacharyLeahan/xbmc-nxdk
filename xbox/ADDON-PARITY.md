@@ -16,7 +16,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Save, cancel, restart and restore tested in 64 MiB xemu. Physical button dispatch pending. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
-| Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | Open |
+| Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Open |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Open |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Open |
@@ -131,3 +131,28 @@ MilkDrop on both RAM sizes. The 64 MiB guest reported 9,519,104 bytes free.
 No HDMI audio measurement yet. Two 64 MiB restarts could not seed the SDK's
 random generator and failed HTTPS closed. This remains a boot-dependent
 blocker in xemu. No certificate or random-source checks were disabled.
+
+## Jellyfin
+
+**Xbox add-ons → Jellyfin** accepts an IPv4 address on a private LAN or
+tailnet and an optional port (8096 by default). Use only on a trusted network.
+This client uses HTTP. The server address is saved in jellyfin-server.txt
+in the current profile. A prompt warns before connecting. Approve the code
+in an existing [Quick Connect](https://jellyfin.org/docs/general/server/quick-connect/)
+client and select Yes on the Xbox. The Xbox keeps the session token in memory.
+Sign out explicitly to revoke the session. After restarting Kodi, pair again.
+The same Kodi profile and Jellyfin account can resume using the local video
+database. No remote progress sync, server transcoding, reverse proxy paths or
+HTTPS support yet. This is a native direct-play client inspired by JellyCon.
+See the [Jellyfin OpenAPI](https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json).
+
+In 128 MiB xemu, Jellyfin 12.4 served two generated MP4s from a loopback-only
+fixture. Quick Connect, All videos and 320×240 H.264/AAC streaming worked.
+A Player.Seek to 65% reached 3:57 on the six-minute file. Kodi saved 238.11
+seconds. After a guest reset and new approval the picker offered 3:58 and
+playback measured 4:00.179 roughly two seconds after selecting Resume.
+The local video database and Kodi log contained the stable opaque playback
+path. Searches for the server address, authorization header, token key and
+Quick Connect secret parameter were negative. Sign out returned to the browser.
+The Xbox player’s existing codec and resolution limits apply. Unsupported
+entries are labeled. Long-form resume follows the Kodi ignore thresholds.

@@ -2,6 +2,9 @@
 #include "XboxAddons.h"
 #include "ControllerMap.h"
 #include "InternetRadio.h"
+#ifdef KODI_XBOX_FFMPEG
+#include "Jellyfin.h"
+#endif
 
 #include "../nativeports/NativePorts.h"
 #include "FileItem.h"
@@ -42,6 +45,7 @@ bool List(const std::string& section, CFileItemList& items)
     Row(items, "installed/", "Installed games", "DefaultAddonsInstalled.png");
     Row(items, "updates/", "Available game updates", "DefaultAddonsUpdates.png");
 #ifdef KODI_XBOX_FFMPEG
+    Row(items, "jellyfin", "Jellyfin", "DefaultMovies.png", false);
     Row(items, "artwork", "Find game artwork and previews", "DefaultPicture.png", false);
 #endif
     Row(items, "radio", "Internet radio", "DefaultMusicSongs.png", false);
@@ -77,6 +81,11 @@ bool List(const std::string& section, CFileItemList& items)
 bool Open(const CFileItem& item)
 {
 #ifdef KODI_XBOX_FFMPEG
+  if (item.IsPath("addons://xbox/jellyfin"))
+  {
+    Jellyfin::Browse();
+    return true;
+  }
   if (item.IsPath("addons://xbox/artwork"))
   {
     AuditInstalledGameMedia();

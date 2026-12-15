@@ -685,7 +685,9 @@ Json Methods(const std::string& method, const Json& args)
   }
   if (method == "Player.GoTo" || method == "Player.Seek")
   {
-    if (Arg(args, "playerid", 0) != 0 || !player->IsPlayingAudio())
+    const auto id = Arg(args, "playerid", 0);
+    if (!(id == 0 && player->IsPlayingAudio()) &&
+        !(method == "Player.Seek" && id == 1 && player->IsPlayingVideo()))
       throw -32602;
     if (method == "Player.GoTo")
     {

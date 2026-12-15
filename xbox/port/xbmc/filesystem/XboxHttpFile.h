@@ -27,6 +27,6 @@ private:
   bool ConnectAndReadHeaders(int64_t start);
   int m_fd{-1}, m_port{80};
   int64_t m_position{0}, m_length{-1};
-  std::string m_host, m_target, m_pending, m_contentType;
+  std::string m_host, m_target, m_pending, m_contentType, m_auth;
 };
 } // namespace XFILE
