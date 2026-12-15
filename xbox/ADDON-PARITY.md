@@ -740,3 +740,32 @@ parser fixture. Both fixture variants passed on Windows with MinGW, including
 the catalog, media pack, artwork, sound, radio, storage and preview audio
 checks. These tests cannot establish dashboard boot, service availability,
 controller behavior or decoder performance.
+
+## Repeatable xemu navigation check
+
+Use Python 3.11+ and Pillow on a disposable English Estuary guest. The runner
+only connects to loopback. Use a local-only xemu port forward to guest
+10.0.2.15 port 8080. Enable the guest's HTTP and MCP services, HTTP
+authentication and a temporary user called test. Set KODI_QA_PASSWORD in the
+test process environment. Keep real credentials out of these fixtures.
+
+1. Run `python xbox/tools/test_addon_guest.py make-home STAGED_HOME_XML TEST_HOME_XML`
+   using the staged Xbox skin. Install that copy as the disposable guest's
+   Estuary Home.xml only. It adds four QA links. Never ship that copy.
+2. Start at Home without a player, transfers or dialogs. Run
+   `python xbox/tools/test_addon_guest.py run --port 48623 --ram 64 --rounds 2 --out xbox/build/check64`
+   or supply the port and memory of a different xemu instance. Use a new
+   output folder. Restore the original test skin after the run.
+3. Inspect the PNGs. The test checks RAM, visible frame changes, the add-on
+   browser window, the context menu, Back and Home. It records free bytes in
+   report.json. Pixel differences do not assert specific labels or USB input.
+
+The first run detected an explicit shortcut starting on the parent folder.
+Omega's window state restoration had replaced the initial focus. The Xbox
+browser now selects the first entry after window initialization. After
+rebuilding, two rounds on each guest passed catalog, resources, installed
+and updates. The lowest browser samples were 9,039,872 bytes free on
+64 MiB xemu and 61,526,016 on 128 MiB xemu. Physical 128 MiB build
+`3dcd3e58ba9ab883998fef442788e5ddfd7e5a02bd1b12aa4a73eeac91a05e22`
+opened Get games focused on Brick & Mortal. White immediately offered
+Manage game and About and requirements.

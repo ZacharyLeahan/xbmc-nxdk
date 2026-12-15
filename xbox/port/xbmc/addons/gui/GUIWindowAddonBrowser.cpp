@@ -169,6 +169,20 @@ bool CGUIWindowAddonBrowser::OnMessage(CGUIMessage& message)
     default:
       break;
   }
+#ifdef KODI_XODK_APPLICATION
+  // Explicit shortcuts must land at their destination, even when the last
+  // visit ended in a child folder. Omega restores the list selection *after*
+  // Update() during window init, so select an actionable row after that too.
+  if (message.GetMessage() == GUI_MSG_WINDOW_INIT && message.GetNumStringParams() &&
+      StringUtils::StartsWith(message.GetStringParam(0), "addons://xbox/"))
+  {
+    m_vecItems->SetPath(message.GetStringParam(0));
+    const bool handled = CGUIMediaWindow::OnMessage(message);
+    if (m_vecItems->Size() > 1 && m_vecItems->Get(0)->IsParentFolder())
+      m_viewControl.SetSelectedItem(1);
+    return handled;
+  }
+#endif
   return CGUIMediaWindow::OnMessage(message);
 }
 

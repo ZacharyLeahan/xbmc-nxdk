@@ -759,7 +759,7 @@ bool DownloadPack(Coverage& result, bool starter)
     if (!CGUIDialogYesNo::ShowAndGetInput(
             "Download game media?",
             starter ? "Get Brick & Mortal and Neverball title images from GitHub (276 KiB)? "
-                      "Both are cached. Only missing covers are offered for review." :
+                      "Save both to the cache and review missing covers only." :
             StringUtils::Format("Fetch {} {} (up to {} KiB) from GitHub? Requests reveal which "
                                 "files you selected. Only use packs you trust. Review before applying.",
                                 selected.size(), selected.size() == 1 ? "file" : "files",
