@@ -20,7 +20,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | 64 MiB xemu passed verified backup, corruption rejection, recovery and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | 128 MiB xemu passed the OSD with a test provider. Live account and download host pending. |
-| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Open |
+| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Live in 64 MiB xemu, saved forecast after reboot. Invalid CA test in 128 MiB. Physical pending. |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Open |
 
 For each package test, record the build, console RAM, target, input, expected and
@@ -236,3 +236,25 @@ rejected malformed SRT data and a lookalike host. Only the valid track
 remained in the cache and it played without a key. No live API account
 was used. The production build was reconfigured and checked for the real
 API host and the absence of fixture strings.
+
+## Weather
+
+Xbox add-ons → Weather uses the [Open-Meteo forecast API](https://open-meteo.com/en/docs)
+and its [GeoNames city search](https://open-meteo.com/en/docs/geocoding-api).
+Credit Open-Meteo and GeoNames under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+This implementation maps WMO codes to Kodi icons and converts temperatures and
+wind speeds to Kodi units. The free service is for non-commercial use.
+The user confirms a city query and selects a result. Only explicit updates send
+coordinates. The profile holds one atomic xbox-weather.json. The stamp is the
+provider's current interval in city time, preserved across reads. Select the
+conditions in Weather to refresh, change city or forget. No GPS, account,
+background location lookup or Python interpreter required.
+
+On a 64 MiB xemu cold boot, London returned eight choices. London, England
+displayed 55°F, overcast, 84% humidity and seven daily cards with 7,962,624
+bytes free at one sample. A reboot and View saved forecast preserved 02:30
+city time. A 128 MiB guest with a synthetic forecast refused an invalid CA,
+retained its cache byte for byte, and cleared the city on confirmation. The
+test restored its CA file. Earlier warm boots in both guests failed XODK
+random initialization before geocoding. A cold boot worked without changing
+TLS checks. A simulated trust failure is distinct from an unplugged network.

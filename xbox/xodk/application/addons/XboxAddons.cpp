@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
+#include "XboxWeather.h"
 #include "OpenSubtitles.h"
 #include "SaveBackups.h"
 #include "XisoInstaller.h"
@@ -55,6 +56,7 @@ bool List(const std::string& section, CFileItemList& items)
     Row(items, "xiso", "Install Xbox disc image", "DefaultDVDRom.png", false);
     Row(items, "saves", "Save backups", "DefaultFolder.png", false);
     Row(items, "subtitles", "OpenSubtitles", "DefaultAddonSubtitles.png", false);
+    Row(items, "weather", "Weather", "icons/sidemenu/weather.png", false);
     Row(items, "controller", "Controller shortcuts", "DefaultAddonGame.png", false);
     Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
     return true;
@@ -116,6 +118,11 @@ bool Open(const CFileItem& item)
   if (item.IsPath("addons://xbox/subtitles"))
   {
     Subtitles::Browse();
+    return true;
+  }
+  if (item.IsPath("addons://xbox/weather"))
+  {
+    Weather::Browse();
     return true;
   }
   if (item.IsPath("addons://xbox/controller"))
