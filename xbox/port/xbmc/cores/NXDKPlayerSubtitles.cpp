@@ -140,6 +140,10 @@ void CNXDKPlayer::GetSubtitleStreamInfo(int index, SubtitleStreamInfo& info) con
     info.valid = true;
     const auto details = CUtil::GetExternalStreamDetailsFromFilename(m_subtitleMovie, m_subtitlePaths[index]);
     info.name = details.name;
+#ifdef KODI_XODK_APPLICATION
+    if (StringUtils::EndsWithNoCase(URIUtils::GetDirectory(m_subtitlePaths[index]), "\\SubtitleCache\\"))
+      info.name = URIUtils::GetFileName(m_subtitlePaths[index]);
+#endif
     info.language = details.language;
     info.flags = static_cast<StreamFlags>(details.flag);
     info.codecName = "SubRip";

@@ -810,12 +810,14 @@ if(KODI_XODK)
   set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
   set(XBOX_ADDONS_DIR "${XBOX_WEB_DIR}/../addons")
   target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/AtomicFile.cpp" "${XBOX_ADDONS_DIR}/ControllerMap.cpp")
-  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/SaveBackups.cpp"
+  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/OpenSubtitles.cpp" "${XBOX_ADDONS_DIR}/SubtitleTransport.cpp"
+                           "${XBOX_ADDONS_DIR}/SaveBackups.cpp"
                            "${XBOX_ADDONS_DIR}/XisoInstaller.cpp" "${XBOX_ADDONS_DIR}/StagedTree.cpp"
                            "${XBOX_ADDONS_DIR}/AddonUI.cpp" "${XBOX_ADDONS_DIR}/InternetRadio.cpp")
   target_sources(xbmc PRIVATE ${XBOX_SERVICE_SOURCES})
   set_property(SOURCE ${XBOX_SERVICE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
-  set_property(SOURCE xbmc/cores/NXDKPlayer.cpp xbmc/cores/XboxMusic.cpp
+  set_property(SOURCE xbmc/video/dialogs/GUIDialogSubtitleSettings.cpp
+                      xbmc/cores/NXDKPlayer.cpp xbmc/cores/XboxMusic.cpp
                       xbmc/input/keymaps/ButtonTranslator.cpp
                       xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
+#include "OpenSubtitles.h"
 #include "SaveBackups.h"
 #include "XisoInstaller.h"
 #include "ControllerMap.h"
@@ -53,6 +54,7 @@ bool List(const std::string& section, CFileItemList& items)
     Row(items, "radio", "Internet radio", "DefaultMusicSongs.png", false);
     Row(items, "xiso", "Install Xbox disc image", "DefaultDVDRom.png", false);
     Row(items, "saves", "Save backups", "DefaultFolder.png", false);
+    Row(items, "subtitles", "OpenSubtitles", "DefaultAddonSubtitles.png", false);
     Row(items, "controller", "Controller shortcuts", "DefaultAddonGame.png", false);
     Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
     return true;
@@ -109,6 +111,11 @@ bool Open(const CFileItem& item)
   if (item.IsPath("addons://xbox/saves"))
   {
     Saves::Browse();
+    return true;
+  }
+  if (item.IsPath("addons://xbox/subtitles"))
+  {
+    Subtitles::Browse();
     return true;
   }
   if (item.IsPath("addons://xbox/controller"))

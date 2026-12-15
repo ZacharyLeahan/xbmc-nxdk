@@ -19,7 +19,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | 64 MiB xemu passed verified backup, corruption rejection, recovery and separate backup lists. |
-| Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Open |
+| Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | 128 MiB xemu passed the OSD with a test provider. Live account and download host pending. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Open |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Open |
 
@@ -210,3 +210,29 @@ no backups and created a separate one. Returning to the original profile
 showed its own two entries. Restoring the recovery entry and reversing that
 operation reproduced both hashes. No console saves were used. Automatic
 UDATA switching, TDATA, signed-save conversion and cloud sync are absent.
+
+## OpenSubtitles
+
+In the video OSD select Subtitle settings → Download subtitle. The controller
+can choose one of 13 languages, refine a title and review matching filenames.
+Search asks before submitting the title and language. Download asks separately
+before using any account quota. This does not automatically send file hashes,
+paths or personal videos. Use [OpenSubtitles developer documentation](https://opensubtitles.tawk.help/article/getting-started)
+for an application key. The active profile's opensubtitles.json takes an
+api_key string and an optional token string. These are plaintext. Keep the
+file out of source control and off untrusted FTP or shared installations.
+There is no built-in key, account creation or password storage. Use Browse for
+subtitle to open a local SRT without a key. The download cache is per profile
+and video path. Only direct HTTPS provider links with usable SubRip text
+up to 512 KiB are supported. No archive unpacking or automatic login.
+
+The production 128 MiB build showed missing-key guidance. A separate xemu
+test executable replaced only SubtitleTransport.cpp with
+[the deterministic provider](xodk/application/addons/tests/SubtitleFixture.cpp).
+Spanish returned no results. The English picker filtered a German result.
+The generated six-minute MP4 showed the correct first, second and third cues
+near 0:13, 1:14 and 4:50 after seeks. After restart the standard video OSD
+rejected malformed SRT data and a lookalike host. Only the valid track
+remained in the cache and it played without a key. No live API account
+was used. The production build was reconfigured and checked for the real
+API host and the absence of fixture strings.
