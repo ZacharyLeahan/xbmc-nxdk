@@ -21,6 +21,9 @@ void CGUIWindowNXDKVideo::OnInitWindow()
 }
 void CGUIWindowNXDKVideo::OnDeinitWindow(int nextWindowID)
 {
+  // Match Omega's CGUIWindowFullScreen on remote stop or natural EOF.
+  // Otherwise the subtitle menu can remain modal over Home after playback.
+  CServiceBroker::GetGUI()->GetWindowManager().CloseInternalModalDialogs(true);
   CServiceBroker::GetWinSystem()->GetGfxContext().SetFullScreenVideo(false);
   CGUIWindow::OnDeinitWindow(nextWindowID);
 }

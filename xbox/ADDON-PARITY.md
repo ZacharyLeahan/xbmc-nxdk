@@ -16,10 +16,10 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. xemu also checked the online manifest and video stills. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested the editor only. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
-| Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
+| Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore and recovery verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
-| Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | 128 MiB xemu passed the OSD with a test provider. Live account and download host pending. |
+| Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London city selection and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical preview, timeout, save, preset selection and browsing with audio passed. See resource tests below. |
 
@@ -399,3 +399,36 @@ Get games downloaded Brick & Mortal v1.0 into a previously absent F drive
 package folder. Disabling removed Play. Remove and keep backup retained
 the full executable hash listed above, as did restoring the removed game.
 The disabled marker persisted until Enable in Play was selected.
+
+## Jellyfin and subtitle hardware regressions
+
+**Physical 128 MiB Xbox.** A disposable Jellyfin instance served only
+generated video to a non-admin test user through a temporary WAN-disabled
+LAN test relay restricted to this console. The account used Quick Connect.
+Chromatic showed controller 10-second seeking, but its on-screen clock repeated.
+A second six-minute clip used a continuous counter at 24 fps. Searching
+Clockwork, playing and seeking to 61% produced 03:43.542 on the image
+after about four seconds. Pause landed at 03:52.333. Stop and Sign out
+returned to the browser. After restarting into 314efa36f3, reconnecting and
+approving again, All videos offered Resume at 3:52. The captured frame read
+03:55.125 and the HDMI frame shortly afterward read 03:56.583. Logout returned
+HTTP 204. MyVideos131.db held the opaque path. That database and the current
+and previous Kodi logs had no matching test endpoint, authorization header,
+token or Quick Connect secret parameter markers. Both temporary listeners
+were stopped. Direct HTTP on a trusted LAN remains a requirement.
+
+On that same build, with no account key, opening OpenSubtitles showed setup
+guidance. A seeded SRT in the QA profile cache appeared in the video controls
+under Subtitle settings → Download subtitle. Selecting it displayed each
+expected cue at 00:59.542, 02:55.625 and 05:05.250. The last two followed
+seeks. These observations do not establish a live provider download.
+
+Remote Stop with the video controls open initially returned to Home with
+an active overlay. The Xbox fullscreen window now closes internal modal
+dialogs during deinitialization, following Team Kodi's
+CGUIWindowFullScreen. Physical build
+`dbed5391439e166844fe89d15689a6f5c39c137520f7539ca321a71db8897f2f`
+closed both the subtitle settings and OSD on remote Stop. A subsequent
+D-pad press moved Home focus without an extra Back press.
+Reaching the end of the clip with playback controls visible also returned
+to Home without a stuck overlay.
