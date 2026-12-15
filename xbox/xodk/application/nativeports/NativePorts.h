@@ -5,6 +5,8 @@ class CFileItem;
 class CFileItemList;
 namespace KODI::Xbox::NativePorts
 {
+// Resolve a translated profile path to its backing Xbox drive.
+std::string LocalPath(const std::string& indexed);
 void Discover(CFileItem& tile, const CFileItem& rom, const std::string& platform);
 std::string LibraryContext();
 bool CouldBeStandalone(const CFileItem& item);

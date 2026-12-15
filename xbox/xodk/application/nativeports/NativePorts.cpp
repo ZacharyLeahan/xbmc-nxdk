@@ -61,6 +61,8 @@ namespace hash = xodk::crypto::hash;
 using namespace std::chrono_literals;
 using KODI::MESSAGING::HELPERS::ShowOKDialogText;
 
+} // namespace
+
 std::string LocalPath(const std::string& indexed)
 {
   auto path = CSpecialProtocol::TranslatePath(indexed);
@@ -98,6 +100,8 @@ std::string LocalPath(const std::string& indexed)
   return {};
 }
 
+namespace
+{
 bool RomMatches(const Release& r, const std::string& path, bool fresh)
 {
   struct __stat64 st{};

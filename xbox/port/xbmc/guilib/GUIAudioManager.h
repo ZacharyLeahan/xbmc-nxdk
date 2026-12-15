@@ -56,6 +56,7 @@ public:
 
   bool Load();
 #ifdef KODI_XODK_APPLICATION
+  bool PreviewResource(const std::string& directory);
   bool PreviewMenuSounds(const std::string& voice);
 #endif
 
@@ -72,6 +73,7 @@ private:
 #ifdef KODI_XODK_APPLICATION
   bool PlaySkinSound(const std::string& name);
   std::string m_menuVoice;
+  std::string m_previewDirectory;
   SDL_AudioStream* m_menuStream{nullptr};
   std::map<std::string, std::vector<uint8_t>> m_menuSamples;
 #endif

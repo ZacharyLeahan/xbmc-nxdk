@@ -38,6 +38,7 @@
 #include <SDL3/SDL.h>
 #include "Appearance.h"
 #include "MenuSounds.h"
+#include "KodiSounds.h"
 #include "utils/ComponentContainer.h"
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationVolumeHandling.h"
@@ -231,18 +232,39 @@ bool CGUIAudioManager::PlaySkinSound(const std::string& name)
          SDL_FlushAudioStream(m_menuStream) && SDL_ResumeAudioStreamDevice(m_menuStream);
 }
 
+bool CGUIAudioManager::PreviewResource(const std::string& directory)
+{
+  std::unique_lock<CCriticalSection> lock(m_cs);
+  if (g_audioContext.IsPassthroughActive() || m_strMediaDir.empty())
+    return false;
+  m_previewDirectory = directory;
+  const bool ok = Load();
+  m_previewDirectory.clear();
+  if (!ok)
+    return false;
+  const auto cue = m_actionSoundMap.find(ACTION_MOVE_DOWN);
+  return cue != m_actionSoundMap.end() && PlaySkinSound(cue->second);
+}
+
 bool CGUIAudioManager::PreviewMenuSounds(const std::string& voice)
 {
   std::unique_lock<CCriticalSection> lock(m_cs);
   if (m_strMediaDir.empty() || m_actionSoundMap.empty() || g_audioContext.IsPassthroughActive())
     return false;
-  const auto saved = m_menuVoice;
+  m_previewDirectory = "special://xbmc/addons/resource.uisounds.kodi/resources";
+  const bool ok = Load();
+  m_previewDirectory.clear();
+  if (!ok)
+  {
+    Load();
+    return false;
+  }
   m_menuVoice = voice;
   m_menuSamples.clear();
   if (PlaySkinSound("click.wav"))
     return true;
   m_menuSamples.clear();
-  m_menuVoice = saved;
+  Load();
   return false;
 }
 #endif
@@ -408,6 +430,18 @@ bool CGUIAudioManager::Load()
   m_windowSoundMap.clear();
 
   m_strMediaDir = GetSoundSkinPath();
+#ifdef KODI_XODK_APPLICATION
+  if (!m_strMediaDir.empty())
+  {
+    const auto dir = m_previewDirectory.empty() ? KODI::Xbox::KodiSounds::SelectedDirectory()
+                                                : m_previewDirectory;
+    if (!dir.empty())
+    {
+      m_menuVoice.clear();
+      m_strMediaDir = dir;
+    }
+  }
+#endif
   if (m_strMediaDir.empty())
     return true;
 

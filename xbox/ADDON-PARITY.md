@@ -612,6 +612,40 @@ returned after reboot. Disabling restored both 1,610 Hz taps. Removing
 Glass cleared the resource. On 64 MiB xemu, Wood survived reboot and disabling
 and removing it cleared both marker and resource.
 
+### Downloading real Kodi UI sound resources
+
+From **Themes and visualizations → Get Kodi sound add-ons**, choose
+[Bursting Bubbles 1.0.0 by Team Kodi](https://github.com/xbmc/repo-resources/tree/5f51d055b71771ff010a2d147fed4b73445d0a4a/resource.uisounds.bursting-bubbles)
+or [Nebula UI Sounds 1.0.1 by takoi / Tgx](https://github.com/xbmc/repo-resources/tree/5f51d055b71771ff010a2d147fed4b73445d0a4a/resource.uisounds.nebula).
+The [Omega mirror](https://mirrors.kodi.tv/addons/omega/) ZIPs were compared
+file by file against these source revisions. Neither package declares a license
+in addon.xml. Only metadata and checksums ship here. Download uses the direct
+RWTH Aachen mirror over HTTPS. For offline use put the original ZIP in the
+current profile's SoundPackages directory as `bursting-bubbles.zip` or
+`nebula.zip`. A local file takes precedence, including when corrupt.
+
+Installation requires the pinned size and SHA-256, extracts only known files
+into staging, checks their hashes and publishes to the home add-ons directory.
+Kodi scans the new resource and leaves it disabled by default. **Enable in Kodi
+and preview** enables the resource in the Kodi manager. The 15-second timer
+reverts the profile sound choice only. **Disable in this profile** clears that
+choice. Removal moves a verified folder to SoundBackups for offline restoration
+and affects every profile. Restore registers the pack again. External or
+modified folders are left alone.
+
+* Physical 128 MiB Xbox, build `bf8896a1f4c3` downloaded Nebula and registered
+  it disabled. After the enable fix in
+  `24c17afca99fc1659de12fa8c872bf9952b58b7a41828c99a9df337c210a79e1`,
+  the selection timed out without writing a preference. Keep produced 1380 Hz
+  cursor peaks on Cam Link both before and after restarting Kodi. Disable
+  restored 1610 Hz. Removal cleared the database entry. Restore registered it
+  disabled again. FTP matched all seven files and receipt at each location.
+  This reboot also restored Sydney's saved forecast and city selection.
+* 64 MiB xemu downloaded Bursting Bubbles, matched all four files, enabled it
+  and saved the profile choice with 11,038,720 bytes free in the browser.
+  A one-byte change in the local Nebula ZIP was rejected with no installation.
+  The correct local ZIP installed with all seven files verified.
+
 ## Repeatable host checks
 
 Run `python xbox/tools/test_addons.py` with Python 3.11+ and g++ or

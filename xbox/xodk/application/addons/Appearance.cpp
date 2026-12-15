@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "Appearance.h"
+#include "KodiSounds.h"
 
 #include "AddonUI.h"
 #include "AppearanceResources.h"
@@ -225,8 +226,11 @@ void Browse()
       row += "   ·   Installed";
     labels.push_back(row);
   }
+  labels.emplace_back("Get Kodi sound add-ons…");
   const int pick = AddonUI::Choose(title, labels);
-  if (pick >= 0)
+  if (pick == static_cast<int>(std::size(packs)))
+    KodiSounds::Browse();
+  else if (pick >= 0)
     Details(packs[pick]);
 }
 
