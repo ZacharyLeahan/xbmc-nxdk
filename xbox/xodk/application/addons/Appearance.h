@@ -7,6 +7,7 @@ namespace KODI::Xbox::Appearance
 {
 void Browse();
 std::string Theme();
+std::string SoundVoice();
 void FinishPreview(bool loaded);
 bool PreviewingPreset();
 void EndPresetPreview();

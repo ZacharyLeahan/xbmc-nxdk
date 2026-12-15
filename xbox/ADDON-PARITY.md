@@ -21,7 +21,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore and recovery verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London city selection and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
-| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical preview, timeout, save, preset selection and browsing with audio passed. See resource tests below. |
+| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical palette preview, timeout, preset selection, menu sound activation and restart passed. See resource tests below. |
 
 For each package test, record the build, console RAM, target, input, expected and
 observed behavior. Repeat with no network, insufficient storage, a canceled transfer
@@ -410,7 +410,7 @@ These are original GPL-2.0-or-later Xbox Omega resources for Team Kodi's
 Estuary and the existing [classic projectM engine](https://github.com/projectM-visualizer/projectm/tree/51d5e1720b83b77e2ca9d5781bcd871971aa8566).
 The profile installer compares each file with the bytes in the executable
 before enabling or removing it. Unknown files remain untouched. No downloaded
-code, shader plugins, sound packs or third-party skins were tested.
+code, shader plugins or third-party skins were tested.
 
 Open Xbox add-ons → Themes and visualizations. Install a palette and try
 Preview and enable. Revert or wait 15 seconds to return to the prior colors.
@@ -554,3 +554,36 @@ published a new generation and the same counts. The same archive now showed
 a gameplay frame next to its poster, using a forward keyframe seek out of
 the fade. The 256×192 JPEG changed from mean RGB (1, 1, 1) to (88, 83, 49).
 There is a bounded fallback to the first frame for unseekable or dark clips.
+
+### Imported preview audio
+
+Physical 128 MiB build
+`19b5add041812fe6ba7b7ddd0caaf54a259710788db717bfa3e0c341888a8a31`
+includes Zach Leahan's Games wall audio work from 13cfc273e4, integrated
+with silent probe and still extraction. Highlighting the QA entry on the
+wall played the H.264/AAC clip from the installer. The six-second Cam Link
+sample measured RMS −20.8 and −18.4 dBFS. Moving to a tile without a clip
+measured −81.6 and −90.3 dBFS. Separate HDMI frames showed motion.
+On a 64 MiB guest, a generated 320×240 24 fps H.264/AAC clip rendered
+on a 970-game wall. Kodi logged the 44.1 kHz audio device opening.
+Available memory ranged from 7,266,304 to 7,663,616 bytes in three samples.
+This is neither an HDMI measurement on 64 MiB nor a long-run memory test.
+
+## Menu sound packs
+
+Under Themes and visualizations install Glass or Wood, then choose Preview
+and enable. Try Left and Right before choosing Keep. Revert or wait 15
+seconds to keep your previous selection. Disable before removing. Kodi's
+interface sound mode, volume, mute and passthrough checks still apply.
+The packs select original synthesized stereo cues for cursor, confirm,
+back and notifications. Other cues still come from the active sound skin.
+There are no redistributed sound samples or changes to Xbox system audio.
+
+Physical 128 MiB build
+`7beeb0a50d0fa66472f5220894cfa8e6cc7b2a39c4ead2e75a51792ba2d81e4e`
+showed both packs. The stock cursor's dominant frequency was about 1,610 Hz.
+Cam Link captured 880 Hz during the Glass preview. Timeout left the pack
+installed and no selection marker. Keep wrote the correct marker and 880 Hz
+returned after reboot. Disabling restored both 1,610 Hz taps. Removing
+Glass cleared the resource. On 64 MiB xemu, Wood survived reboot and disabling
+and removing it cleared both marker and resource.

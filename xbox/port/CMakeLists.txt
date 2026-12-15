@@ -810,7 +810,8 @@ if(KODI_XODK)
   set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
   set(XBOX_ADDONS_DIR "${XBOX_WEB_DIR}/../addons")
   target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/AtomicFile.cpp" "${XBOX_ADDONS_DIR}/ControllerMap.cpp")
-  set_property(SOURCE xbmc/guilib/GUIColorManager.cpp xbmc/application/ApplicationSkinHandling.cpp
+  set_property(SOURCE xbmc/guilib/GUIColorManager.cpp xbmc/guilib/GUIAudioManager.cpp
+                      xbmc/application/ApplicationSkinHandling.cpp
                       xbmc/music/windows/GUIWindowVisualisation.cpp
                       xbmc/weather/WeatherJob.cpp xbmc/interfaces/builtins/WeatherBuiltins.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")

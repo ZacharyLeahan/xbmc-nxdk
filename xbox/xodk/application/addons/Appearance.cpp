@@ -12,6 +12,7 @@
 #include "filesystem/File.h"
 #include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIComponent.h"
+#include "guilib/GUIAudioManager.h"
 #include "guilib/GUIWindowManager.h"
 #include "messaging/ApplicationMessenger.h"
 #include "settings/Settings.h"
@@ -25,7 +26,7 @@ namespace KODI::Xbox::Appearance
 namespace
 {
 constexpr char title[] = "Themes and visualizations";
-// GUI thread only. Neither preview is written to the profile's active selection.
+// GUI thread only. No preview is written to the profile's active selection.
 const Pack* previewTheme{};
 const Pack* previewPreset{};
 
@@ -34,9 +35,11 @@ std::string Path(const char* name)
   return CSpecialProtocol::TranslatePath(std::string("special://profile/") + name);
 }
 
-const char* Selection(bool visual)
+const char* Selection(Kind kind)
 {
-  return visual ? "omega-preset.txt" : "omega-palette.txt";
+  if (kind == Kind::Sounds)
+    return "omega-sounds.txt";
+  return kind == Kind::MilkDrop ? "omega-preset.txt" : "omega-palette.txt";
 }
 
 bool Installed(const Pack& pack)
@@ -51,13 +54,13 @@ bool Installed(const Pack& pack)
   }
 }
 
-const Pack* Active(bool visual)
+const Pack* Active(Kind kind)
 {
   try
   {
-    const auto value = AddonUI::ReadProfile(Selection(visual), 64);
+    const auto value = AddonUI::ReadProfile(Selection(kind), 64);
     for (const auto& pack : packs)
-      if (pack.visual == visual && value == pack.file && Installed(pack))
+      if (pack.kind == kind && value == pack.file && Installed(pack))
         return &pack;
   }
   catch (const std::exception&)
@@ -74,7 +77,7 @@ void Reload()
 
 bool Select(const Pack& pack, bool enable)
 {
-  const auto marker = Path(Selection(pack.visual));
+  const auto marker = Path(Selection(pack.kind));
   if (enable ? (Installed(pack) && AtomicFile::WriteAtomic(marker, pack.file))
              : XFILE::CFile::Delete(marker))
     return true;
@@ -84,7 +87,23 @@ bool Select(const Pack& pack, bool enable)
 
 void Preview(const Pack& pack)
 {
-  if (!pack.visual)
+  if (pack.kind == Kind::Sounds)
+  {
+    auto& audio = CServiceBroker::GetGUI()->GetAudioManager();
+    if (!audio.PreviewMenuSounds(pack.data))
+    {
+      AddonUI::Notice(title, "Enable Kodi interface sounds and check volume. Stop playback first if sounds are set to idle only.");
+      return;
+    }
+    bool canceled = false;
+    if (CGUIDialogYesNo::ShowAndGetInput("Menu sounds",
+           std::string("Use ") + pack.name + "? Try Left and Right. Your previous sounds return in 15 seconds.",
+           canceled, "Revert", "Keep", 15000) && !canceled)
+      Select(pack, true);
+    audio.Load();
+    return;
+  }
+  if (pack.kind == Kind::Palette)
   {
     if (!g_SkinInfo || g_SkinInfo->ID() != "skin.estuary")
     {
@@ -112,7 +131,7 @@ void Preview(const Pack& pack)
 void Details(const Pack& pack)
 {
   const bool managed = Installed(pack);
-  const bool active = Active(pack.visual) == &pack;
+  const bool active = Active(pack.kind) == &pack;
   const std::string name(pack.name);
   if (!managed)
   {
@@ -133,10 +152,12 @@ void Details(const Pack& pack)
   }
 
   std::vector<std::string> actions;
-  if (pack.visual)
+  if (pack.kind == Kind::MilkDrop)
     actions = {"Preview with playing music", active ? "Disable" : "Start MilkDrop with this preset"};
   else
-    actions = {active ? "Disable and restore my colors" : "Preview and enable"};
+    actions = {active ? (pack.kind == Kind::Sounds ? "Disable and restore my sounds"
+                                                   : "Disable and restore my colors")
+                      : "Preview and enable"};
   if (!active)
     actions.emplace_back("Remove from this profile");
   actions.emplace_back("Details");
@@ -147,7 +168,8 @@ void Details(const Pack& pack)
   {
     AddonUI::Notice(name, std::string(pack.description) +
         ". Xbox Omega v1, GPL-2.0-or-later. Verified against the bundled resource. " +
-        (pack.visual ? "For classic projectM. Includes the original presets in rotation."
+        (pack.kind == Kind::Sounds ? "Navigation, selection and notification cues. Uses Kodi interface volume."
+         : pack.kind == Kind::MilkDrop ? "For classic projectM. Includes the original presets in rotation."
                      : "For Estuary. Disabling restores your usual palette."));
   }
   else if (!active && pick == static_cast<int>(actions.size()) - 2)
@@ -156,14 +178,19 @@ void Details(const Pack& pack)
         (!Installed(pack) || !XFILE::CFile::Delete(Path(pack.file))))
       AddonUI::Notice(title, "Could not remove the verified file.");
   }
-  else if (pack.visual && pick == 0)
+  else if (pack.kind == Kind::MilkDrop && pick == 0)
     Preview(pack);
   else if (active)
   {
-    if (Select(pack, false) && !pack.visual)
-      Reload();
+    if (Select(pack, false))
+    {
+      if (pack.kind == Kind::Palette)
+        Reload();
+      else if (pack.kind == Kind::Sounds)
+        CServiceBroker::GetGUI()->GetAudioManager().Load();
+    }
   }
-  else if (!pack.visual)
+  else if (pack.kind != Kind::MilkDrop)
     Preview(pack);
   else
   {
@@ -183,13 +210,16 @@ void Details(const Pack& pack)
 void Browse()
 {
   std::vector<std::string> labels;
-  const auto* palette = Active(false);
-  const auto* preset = Active(true);
+  const auto* sounds = Active(Kind::Sounds);
+  const auto* palette = Active(Kind::Palette);
+  const auto* preset = Active(Kind::MilkDrop);
   for (const auto& pack : packs)
   {
-    std::string row = pack.visual ? "MilkDrop   ·   " : "Estuary   ·   ";
+    std::string row = pack.kind == Kind::Sounds ? "Menu sounds   ·   "
+                    : pack.kind == Kind::MilkDrop ? "MilkDrop   ·   "
+                                                  : "Estuary   ·   ";
     row += pack.name;
-    if (palette == &pack || preset == &pack)
+    if (palette == &pack || preset == &pack || sounds == &pack)
       row += "   ·   Enabled";
     else if (Installed(pack))
       row += "   ·   Installed";
@@ -200,9 +230,15 @@ void Browse()
     Details(packs[pick]);
 }
 
+std::string SoundVoice()
+{
+  const auto* pack = Active(Kind::Sounds);
+  return pack ? pack->data : "";
+}
+
 std::string Theme()
 {
-  const auto* pack = previewTheme ? previewTheme : Active(false);
+  const auto* pack = previewTheme ? previewTheme : Active(Kind::Palette);
   return pack ? pack->data : "";
 }
 
@@ -231,7 +267,7 @@ void EndPresetPreview()
 
 bool Preset(std::string& path, std::string& label)
 {
-  const auto* pack = previewPreset ? previewPreset : Active(true);
+  const auto* pack = previewPreset ? previewPreset : Active(Kind::MilkDrop);
   if (!pack || !Installed(*pack))
     return false;
   path = Path(pack->file);

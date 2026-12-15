@@ -2,19 +2,23 @@
 // Original Xbox Omega palettes and classic projectM presets. No shader or external texture dependency.
 #pragma once
 
+#include "MenuSounds.h"
+
 namespace KODI::Xbox::Appearance
 {
+enum class Kind { Palette, MilkDrop, Sounds };
+
 struct Pack
 {
   const char* name;
   const char* description;
   const char* file;
-  bool visual;
+  Kind kind;
   const char* data;
 };
 
 inline constexpr Pack packs[] = {
-    {"Northern lights", "Deep spruce with mint highlights", "omega-north.xml", false,
+    {"Northern lights", "Deep spruce with mint highlights", "omega-north.xml", Kind::Palette,
      R"(<colors>
   <color name="primary_background">FF0C3A36</color>
   <color name="secondary_background">66373E79</color>
@@ -23,7 +27,7 @@ inline constexpr Pack packs[] = {
   <color name="button_alt_focus">8018775C</color>
   <color name="selected">FF7DFAD4</color>
 </colors>)"},
-    {"Ember", "Deep aubergine with rust and gold", "omega-ember.xml", false,
+    {"Ember", "Deep aubergine with rust and gold", "omega-ember.xml", Kind::Palette,
      R"(<colors>
   <color name="primary_background">FF441B32</color>
   <color name="secondary_background">66361A63</color>
@@ -32,7 +36,7 @@ inline constexpr Pack packs[] = {
   <color name="button_alt_focus">80AF4224</color>
   <color name="selected">FFFFCE79</color>
 </colors>)"},
-    {"Prism bloom", "Rotating petals and a shifting cyan trail", "omega-prism.milk", true,
+    {"Prism bloom", "Rotating petals and a shifting cyan trail", "omega-prism.milk", Kind::MilkDrop,
      R"milk([preset00]
 fRating=4
 fDecay=0.966
@@ -201,7 +205,7 @@ wave_3_per_point8=g=0.62+0.36*sin(3*t+h+time+2.09);
 wave_3_per_point9=b=0.92+0.08*sin(3*t+h+time+4.18);
 wave_3_per_point10=a=0.86;
 )milk"},
-    {"Solar tide", "Amber echoes around a moving blue core", "omega-solar.milk", true,
+    {"Solar tide", "Amber echoes around a moving blue core", "omega-solar.milk", Kind::MilkDrop,
      R"milk([preset00]
 fRating=4
 fDecay=0.956
@@ -346,5 +350,9 @@ wave_3_per_point8=g=0.53+0.42*cos(5*t+time+h);
 wave_3_per_point9=b=0.28+0.21*sin(5*t+time+h);
 wave_3_per_point10=a=0.90;
 )milk"},
+    {"Glass", "Clear high notes for navigation and a bright confirmation", "omega-glass.txt",
+     Kind::Sounds, MenuSounds::glass},
+    {"Wood", "Short, lower taps with a mellow confirmation", "omega-wood.txt",
+     Kind::Sounds, MenuSounds::wood},
 };
 } // namespace KODI::Xbox::Appearance
