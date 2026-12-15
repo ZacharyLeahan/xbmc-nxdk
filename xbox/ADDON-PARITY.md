@@ -12,7 +12,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 
 | Feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
-| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | Partial in xemu. See the install checks below. |
+| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. Physical checks pending. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Save, cancel, restart and restore tested in 64 MiB xemu. Physical button dispatch pending. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
@@ -41,6 +41,33 @@ and a restart. Keep fixtures separate from user data. Record limited-memory and
 - [Redux](https://github.com/antonic901/xbmc4xbox-redux/tree/7ef0a978c084cf60195f1719b85cffca13236762/addons)
   includes Nikola Antonic's XBMC4Gamers scraper and Team Xodi's repository definition.
   These are behavior references. This audit imports no third-party scripts or assets.
+
+- [Brick & Mortal v1.0](https://github.com/kooscode/brick_and_mortal/releases/tag/v1.0)
+  by kooscode (Unlicense). The package recipe builds on Zach Leahan's 4f9b30bfc4.
+  Release binaries stay with the publisher.
+
+## Version and storage regression checks
+
+- **64 MiB xemu** installed Brick & Mortal from the live release. The 1,074,891-byte
+  ZIP contained four entries. The host and installed 2,351,104-byte executable
+  both hashed to `236112ceac0aed63b8f322ad674496aa0e2676400b5d52cc37d9d3fefd0a7836`.
+  Play reached the Sunken Gardens demo and Start prompt. Disabling hid Play.
+  Canceling removal kept the slot. Confirming moved the folder to the sibling
+  `BrickAndMortal-removed`. Restore retained the hash and disabled state.
+  Re-enabling returned Play. Removal reserves disk space for recovery.
+- **128 MiB xemu** upgraded Super Mario War from a guest-only v0.4.4 feed
+  to live v0.4.5. A TLS seeding failure and a canceled extraction left v0.4.4
+  intact. After restart the update retained both executable hashes and
+  unrelated files named release.zip, launcher.tmp and unpacking/keep.txt.
+  Rollback restored v0.4.4. A truncated inactive executable prevented switching.
+  A separate test changed the receipt while the dialog was open. This initially
+  succeeded using stale data. After the fix the switch was refused, then
+  succeeded with an intact receipt. No staging folders remained.
+- **Low space**. A test-only volume provider reported zero free bytes. The
+  128 MiB guest refused Brick & Mortal before download. The 64 MiB guest
+  refused a 501-file disc and synthetic save backup without publishing either
+  destination or changing live save bytes or backup history. This simulates a
+  full volume. Host checks cover rounding, overflow, reserve and exact limits.
 
 ## Install checks on 14 December 2026
 

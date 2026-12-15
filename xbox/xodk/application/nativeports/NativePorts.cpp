@@ -2,6 +2,8 @@
 #include "NativePorts.h"
 
 #include "../addons/AtomicFile.h"
+#include "../addons/StagedTree.h"
+#include "../addons/StorageBudget.h"
 #include "../ftp/ftp_server.hpp"
 #include "../web/QRCode.h"
 #include "../web/FanController.h"
@@ -31,6 +33,7 @@
 #include "utils/URIUtils.h"
 
 #include "platform/xbox/XodkTitle.h"
+#include "platform/xbox/filesystem/SnesLibrary.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
 
 #include <atomic>
@@ -237,7 +240,7 @@ void SelectVolume(Release& r)
   if (!r.packageRoot)
     return;
   const auto suffix = r.installDir.substr(1);
-  std::string best;
+  std::string best, archived;
   uint64_t most = 0;
   for (char letter : {'F', 'G', 'E'})
   {
@@ -248,6 +251,8 @@ void SelectVolume(Release& r)
       r.installDir = folder;
       return;
     }
+    if (archived.empty() && CFile::Exists(folder + "-removed\\active.sha"))
+      archived = folder;
     auto space = xodk::console::storage::GetDriveSpace(root.c_str());
     if (space && space->freeBytes > most)
     {
@@ -255,7 +260,9 @@ void SelectVolume(Release& r)
       most = space->freeBytes;
     }
   }
-  if (!best.empty())
+  if (!archived.empty())
+    r.installDir = archived;
+  else if (!best.empty())
     r.installDir = best;
 }
 std::optional<Release> Selected(const CFileItem& tile)
@@ -293,6 +300,24 @@ std::string ActiveHash(const Release& r)
              ? digest
              : "";
 }
+
+Release Archived(const Release& r)
+{
+  Release copy = r;
+  copy.installDir += "-removed";
+  return copy;
+}
+
+bool Disabled(const Release& r)
+{
+  return r.packageRoot && ReadSmall(InstalledFile(r, "disabled.txt"), 64) == r.id;
+}
+
+bool Removed(const Release& r)
+{
+  return r.packageRoot && ActiveHash(r).empty() && !ActiveHash(Archived(r)).empty();
+}
+
 std::string VersionFolder(const Release& r, const std::string& digest)
 {
   return InstalledFile(r, ("v-" + digest.substr(0, 32)).c_str());
@@ -376,6 +401,7 @@ void ActivateSlot(const Release& r)
     throw std::runtime_error("Could not record the previous version.");
   if (!WriteAtomic(InstalledFile(r, "active.sha"), r.zipSha256))
     throw std::runtime_error("Could not activate the verified game.");
+  ClearGameCollectionSnapshot();
 }
 
 std::optional<Release> RecordedVersion(const Release& r, const std::string& digest)
@@ -401,20 +427,54 @@ std::optional<Release> RecordedVersion(const Release& r, const std::string& dige
         break;
       }
   }
-  if (previous.launcherSha256.size() != 64 || previous.tag.empty())
+  if (previous.launcherSha256.size() != 64 ||
+      previous.launcherSha256.find_first_not_of("0123456789abcdef") != std::string::npos ||
+      previous.tag.empty() || previous.tag.find_first_not_of(
+          "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != std::string::npos)
+    return {};
+  if (r.zipSha256 == digest && (previous.launcherSha256 != r.launcherSha256 || previous.tag != r.tag))
     return {};
   return previous;
 }
 
+// A removal is reversible and stays on the same FATX volume. A save may be
+// stored inside a program's own directory. Never recursively delete a slot.
+void MoveInstallation(const Release& r, bool restoring)
+{
+  const auto source = restoring ? Archived(r) : r;
+  const auto destination = restoring ? r : Archived(r);
+  const auto release = RecordedVersion(source, ActiveHash(source));
+  if (!release || !LauncherMatches(*release, ManagedLauncher(*release, release->zipSha256)))
+    throw std::runtime_error("The package cannot be verified. Its files were left in place.");
+  if (XFILE::CDirectory::Exists(destination.installDir) || CFile::Exists(destination.installDir))
+    throw std::runtime_error("Another folder is in the way. No files were replaced.");
+  if (!CGUIDialogYesNo::ShowAndGetInput(r.title, restoring ?
+          "Restore the game and its previous settings from the local backup?" :
+          "Remove from installed games? The whole folder moves to " + destination.installDir +
+          " for recovery. This keeps your saves and does not free space."))
+    return;
+
+  if (ActiveHash(source) != release->zipSha256 ||
+      !MoveFileA(source.installDir.c_str(), destination.installDir.c_str()))
+    throw std::runtime_error("Could not move the game. Check the installation and try again.");
+  ClearGameCollectionSnapshot();
+  ShowOKDialogText(r.title, restoring ?
+      (Disabled(destination) ? "Restored. Choose Enable to return it to Play." : "Game restored.") :
+      "Removed. To restore the backup, choose this title in Get games.");
+}
+
 bool Install(const Release& r, const std::string& previous)
 {
-  auto space = xodk::console::storage::GetDriveSpace(r.installDir.substr(0, 3).c_str());
-  if (!space || space->freeBytes < r.zipSize)
+  auto downloadSpace = StorageBudget::ForPath(r.installDir.substr(0, 3));
+  if (!downloadSpace.Reserve(r.zipSize) || !downloadSpace.Reserve(1024 * 1024))
     throw std::runtime_error(fmt::format("There is too little free space on {} for the download.",
                                          r.installDir.substr(0, 2)));
   if (!XFILE::CDirectory::Create(r.installDir) && !XFILE::CDirectory::Exists(r.installDir))
     throw std::runtime_error("Could not create the native port folder.");
-  Temporary zip{InstalledFile(r, "release.zip")}, staged{InstalledFile(r, "launcher.tmp")};
+  // Both scratch paths belong exclusively to this operation. Leave files
+  // from older versions and unrelated user folders alone.
+  StagedTree scratch(InstalledFile(r, "transfer"));
+  Temporary zip{scratch.Path() + "\\release.zip"}, staged{scratch.Path() + "\\launcher.tmp"};
   const auto url =
       fmt::format("https://github.com/{}/releases/download/{}/{}", r.repository, r.tag, r.asset);
   std::atomic<bool> cancel{false};
@@ -483,12 +543,12 @@ bool Install(const Release& r, const std::string& previous)
   if (r.packageRoot)
   {
     const std::string root = r.archiveRoot + "/";
-    uint64_t required = r.gameBytes;
+    auto budget = StorageBudget::ForPath(r.installDir);
+    if (!budget.Reserve(1024 * 1024) || (r.gameBytes && !budget.Reserve(r.gameBytes)))
+      throw std::runtime_error("There is too little free space to stage the game.");
     for (const auto& entry : entries)
-      required += entry.size;
-    auto free = xodk::console::storage::GetDriveSpace(r.installDir.c_str());
-    if (!free || free->freeBytes < required)
-      throw std::runtime_error("There is too little free space to unpack the game.");
+      if (!budget.Reserve(entry.size))
+        throw std::runtime_error("There is too little free space to unpack the game.");
     bool executable = false, assets = false;
     for (const auto& entry : entries)
       if (entry.path == root + r.launcher && !entry.isFolder)
@@ -509,20 +569,20 @@ bool Install(const Release& r, const std::string& previous)
     if (!executable || !assets)
       throw std::runtime_error("Game package is incomplete.");
     const auto version = VersionFolder(r, r.zipSha256);
-    const auto folder = InstalledFile(r, "unpacking");
-    if (XFILE::CDirectory::Exists(folder) && !xodk::console::storage::DeleteTree(folder.c_str()))
-      throw std::runtime_error("Could not clear the interrupted extraction.");
     if (XFILE::CDirectory::Exists(version))
     {
       if (!LauncherMatches(r, ManagedLauncher(r, r.zipSha256)) ||
           ReadSmall(version + "\\verified.sha", 64) != r.zipSha256)
         throw std::runtime_error("An existing game folder could not be verified. The active "
                                  "installation has been preserved.");
-      CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(version, r.packageRoot));
+      // A rolled-back slot may already have newer progress of its own.
+      // Reactivation must not overwrite that profile with the older one.
       ActivateSlot(r);
       return true;
     }
 
+    StagedTree stage(version);
+    const auto& folder = stage.Path();
     auto extracting =
         std::async(std::launch::async,
                    [&]
@@ -554,7 +614,11 @@ bool Install(const Release& r, const std::string& previous)
           cancel = true;
       }
     if (progress)
+    {
+      if (progress->IsCanceled())
+        cancel = true;
       progress->Close();
+    }
     auto result = extracting.get();
     if (!cancel && result == archive::Result::SUCCESS && r.archiveRoot != r.packageRoot &&
         !MoveFileA((folder + "\\" + r.archiveRoot).c_str(), (folder + "\\" + r.packageRoot).c_str()))
@@ -566,7 +630,6 @@ bool Install(const Release& r, const std::string& previous)
                                               r.gameOffset, r.gameBytes)) ||
         !LauncherMatches(r, launcher))
     {
-      (void)xodk::console::storage::DeleteTree(folder.c_str());
       if (cancel)
         return false;
       throw std::runtime_error(result == archive::Result::SUCCESS
@@ -574,9 +637,9 @@ bool Install(const Release& r, const std::string& previous)
                                    : archive::DescribeResult(result));
     }
     CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(folder, r.packageRoot));
-    if (!WriteAtomic(folder + "\\verified.sha", r.zipSha256) ||
-        !MoveFileA(folder.c_str(), version.c_str()))
+    if (!WriteAtomic(folder + "\\verified.sha", r.zipSha256))
       throw std::runtime_error("Could not finish the verified installation.");
+    stage.Commit();
     ActivateSlot(r);
     return true;
   }
@@ -679,7 +742,7 @@ std::string LibraryContext()
   for (auto& release : catalog.games)
   {
     SelectVolume(release);
-    for (const auto* file : {"active.sha", release.launcher, release.companion})
+    for (const auto* file : {"active.sha", "disabled.txt", release.launcher, release.companion})
     {
       struct __stat64 state{};
       if (file && CFile::Stat(InstalledFile(release, file), &state) == 0)
@@ -697,12 +760,18 @@ bool CouldBeStandalone(const CFileItem& item)
   return false;
 }
 
-void AddStandalone(CFileItemList& rows, const CFileItemList& installed)
+void AddStandalone(CFileItemList& rows, const CFileItemList& installed, bool managing)
 {
   for (auto& r : Releases().games)
   {
     if (!r.packageRoot)
       continue;
+    if (!managing)
+    {
+      SelectVolume(r);
+      if (Disabled(r) || Removed(r))
+        continue; // Leave any independently installed copy in the regular Xbox list.
+    }
     // Managed slots change across volumes and upgrades. History and focus use the catalog ID.
     auto item = std::make_shared<CFileItem>(fmt::format("nativeports://games/{}", r.id), false);
     for (const auto& candidate : installed)
@@ -736,12 +805,17 @@ void DescribePackage(CFileItem& tile)
   if (!r || !r->packageRoot)
     return;
   tile.SetProperty("Xbox.Package", r->id);
+  const bool installed = !ActiveHash(*r).empty();
+  tile.SetProperty("Xbox.Installed", installed);
+  const auto state = Removed(*r) ? "Backup available" :
+                     Disabled(*r) ? "Disabled" :
+                     tile.GetProperty("native.availability").asString();
   tile.SetProperty("Addon.Version", r->tag);
   tile.SetProperty("Addon.Creator", std::string(r->repository));
   tile.SetProperty("Addon.Summary", fmt::format("{}   {}   {:.1f} MiB", r->tag,
                                                r->repository, r->zipSize / 1048576.0));
   tile.SetProperty("Addon.Description", r->notes);
-  tile.SetLabel2(Compatible(*r) ? tile.GetProperty("native.availability").asString()
+  tile.SetLabel2(Compatible(*r) ? state
                                : fmt::format("Needs {} MiB", r->minimumMiB));
 }
 
@@ -767,16 +841,25 @@ void ManagePackage(const CFileItem& tile)
     const auto installedTag = recorded ? recorded->tag : std::string{};
     dialog->Reset();
     dialog->SetHeading(r->title);
-    int download = -1, play = -1, restore = -1;
+    int download = -1, play = -1, restore = -1, toggle = -1, remove = -1, recover = -1;
+    const bool disabled = Disabled(*r);
+    const bool removed = Removed(*r);
     if (Compatible(*r))
     {
-      if (!installed || update)
+      if (removed)
+        recover = dialog->Add("Restore removed game");
+      else if (!installed || update)
         download = dialog->Add(fmt::format("{} {}   {:.1f} MiB", installed ? "Update to" : "Install",
                                            r->tag, r->zipSize / 1048576.0));
-      if (installed)
+      if (installed && !disabled)
         play = dialog->Add(installedTag.empty() ? "Play installed version" : "Play " + installedTag);
       if (previous)
         restore = dialog->Add("Switch back to " + previous->tag);
+    }
+    if (installed && recorded)
+    {
+      toggle = dialog->Add(disabled ? "Enable in Play" : "Disable in Play");
+      remove = dialog->Add("Remove and keep backup");
     }
     const auto details = dialog->Add(Compatible(*r) ? "Release notes and source"
                                      : fmt::format("Requires {} MiB   Details", r->minimumMiB));
@@ -795,9 +878,19 @@ void ManagePackage(const CFileItem& tile)
       viewer->Open();
       return;
     }
-    if (active != ActiveHash(*r))
+    if (active != ActiveHash(*r) || disabled != Disabled(*r) || removed != Removed(*r))
       throw std::runtime_error("The installed version changed. Reopen the game to continue.");
-    if (choice == download)
+    if (choice == toggle)
+    {
+      const auto path = InstalledFile(*r, "disabled.txt");
+      if (disabled ? !CFile::Delete(path) : (CFile::Exists(path) || !WriteAtomic(path, r->id)))
+        throw std::runtime_error("The game setting could not be changed.");
+      ClearGameCollectionSnapshot();
+      ShowOKDialogText(r->title, disabled ? "Enabled in Play." : "Disabled in Play. Re-enable from Installed games.");
+    }
+    else if (choice == remove || choice == recover)
+      MoveInstallation(*r, choice == recover);
+    else if (choice == download)
     {
       if (CGUIDialogYesNo::ShowAndGetInput(
               r->title, fmt::format("Download {} from {}?[CR]{} bytes. The game will not start.",
@@ -810,6 +903,10 @@ void ManagePackage(const CFileItem& tile)
       if (!CGUIDialogYesNo::ShowAndGetInput(
               r->title, "Use the previous installation and its game data? The current folder will be kept."))
         return;
+      const auto latest = RecordedVersion(*r, ReadSmall(InstalledFile(*r, "previous.sha"), 64));
+      if (!latest || active != ActiveHash(*r) || latest->zipSha256 != previous->zipSha256 ||
+          latest->tag != previous->tag || latest->launcherSha256 != previous->launcherSha256)
+        throw std::runtime_error("The installation changed. Reopen this game before switching.");
       const auto oldLauncher = ManagedLauncher(*previous, previous->zipSha256);
       if (!LauncherMatches(*previous, oldLauncher))
         throw std::runtime_error("The previous executable failed verification.");
@@ -864,24 +961,44 @@ bool CheckForUpdates()
     {
       progress->SetHeading("Check for game updates");
       progress->SetText("Checking the release catalog");
-      progress->SetCanCancel(false);
+      progress->SetCanCancel(true);
       progress->Open();
     }
+    bool canceled = false;
     while (request.wait_for(16ms) != std::future_status::ready)
       if (progress)
+      {
         progress->Progress();
+        if (!canceled && progress->IsCanceled())
+        {
+          canceled = true;
+          progress->SetText("Canceling…");
+        }
+      }
     if (progress)
+    {
+      canceled = canceled || progress->IsCanceled();
       progress->Close();
+    }
+    if (canceled)
+      return false;
     auto body = request.get();
+    // An older published catalog may not contain recipes introduced by this build.
+    const auto doc = nlohmann::json::parse(body, nullptr, false);
+    if (!doc.is_object() || !doc.contains("revision") || !doc.at("revision").is_number_integer())
+      throw std::runtime_error("Invalid game catalog. Kept the last known release list.");
+    if (doc.at("revision").get<int>() < Releases().revision)
+      throw std::runtime_error("The Xbox already has a newer catalog. No games were changed.");
     auto incoming = ParseCatalog(body);
-    if (incoming.revision < Releases().revision)
-      throw std::runtime_error("The published catalog is older than the installed catalog.");
     auto path = CSpecialProtocol::TranslatePath(catalogCache);
-    std::lock_guard<std::mutex> guard(catalogMutex);
-    if (!WriteAtomic(path, body))
-      throw std::runtime_error("Could not save the game catalog.");
-    current = std::move(incoming);
-    loadedFrom = path;
+    {
+      std::lock_guard<std::mutex> guard(catalogMutex);
+      if (!WriteAtomic(path, body))
+        throw std::runtime_error("Could not save the game catalog.");
+      current = std::move(incoming);
+      loadedFrom = path;
+    }
+    ClearGameCollectionSnapshot();
     return true;
   }
   catch (const std::exception& e)
@@ -912,6 +1029,8 @@ std::string Activate(const CFileItem& tile, bool update)
     return {};
   try
   {
+    if (Disabled(*r) || Removed(*r))
+      throw std::runtime_error("Return to Xbox add-ons to enable or restore this game.");
     if (!Compatible(*r))
       throw std::runtime_error(fmt::format("{} requires an Xbox with {} MB RAM.", r->title, r->minimumMiB));
     const auto path = LocalPath(tile.GetProperty("native.rom").asString());
@@ -921,8 +1040,16 @@ std::string Activate(const CFileItem& tile, bool update)
                                            r->romExtension, r->title));
     auto launcher = Playable(*r, tile);
     bool installing = launcher.empty() || update;
-    if (!installing && ActiveHash(*r) == r->zipSha256 && !LauncherMatches(*r, launcher))
-      throw std::runtime_error("The installed executable failed verification.");
+    if (!installing)
+    {
+      const auto active = ActiveHash(*r);
+      if (!active.empty() && launcher == ManagedLauncher(*r, active))
+      {
+        auto expected = active == r->zipSha256 ? r : RecordedVersion(*r, active);
+        if (!expected || !LauncherMatches(*expected, launcher))
+          throw std::runtime_error("The installed executable failed verification.");
+      }
+    }
     std::string source;
     if (!update && r->companion && !IsXbe(InstalledFile(*r, r->companion)))
     {

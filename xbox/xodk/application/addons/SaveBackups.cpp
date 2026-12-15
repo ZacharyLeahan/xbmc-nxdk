@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SaveBackups.h"
+#include "StorageBudget.h"
 
 #include "AddonUI.h"
 #include "AtomicFile.h"
@@ -187,8 +188,8 @@ struct Tree
   void Copy(const std::string& from, StagedTree& staged, const std::string& prefix,
             const std::atomic<bool>& cancel, std::atomic<int>& progress) const
   {
-    const auto space = xodk::console::storage::GetDriveSpace("E:\\");
-    if (!space || space->freeBytes < bytes + files.size() * 16384ULL + 1048576)
+    auto space = StorageBudget::ForPath("E:\\");
+    if (!space.Reserve(bytes) || !space.Reserve(files.size() * 16384ULL + 1048576))
       throw std::runtime_error("Not enough space on E for a verified copy.");
     uint64_t done = 0;
     for (const auto& [path, item] : files)
@@ -290,15 +291,16 @@ void Backup()
         Tree live;
         live.Read(slot.Live(), cancel);
         const Record record{slot, live.Digest(slot)};
-        staged = std::make_unique<StagedTree>(destination);
-        staged->Folder("payload");
-        live.Copy(slot.Live(), *staged, "payload\\", cancel, percent);
+        auto pending = std::make_unique<StagedTree>(destination);
+        pending->Folder("payload");
+        live.Copy(slot.Live(), *pending, "payload\\", cancel, percent);
         Tree check;
-        check.Read(staged->Path() + "\\payload", cancel);
+        check.Read(pending->Path() + "\\payload", cancel);
         if (check.Digest(slot) != record.checksum ||
-            !AtomicFile::WriteAtomic(staged->Path() + "\\slot.txt", record.Encode()) ||
-            Metadata(staged->Path()).Encode() != record.Encode())
+            !AtomicFile::WriteAtomic(pending->Path() + "\\slot.txt", record.Encode()) ||
+            Metadata(pending->Path()).Encode() != record.Encode())
           throw std::runtime_error("Backup verification failed.");
+        staged = std::move(pending);
       }))
     return;
   staged->Commit();
@@ -343,10 +345,10 @@ void Restore()
         snapshot.Read(path + "\\payload", cancel);
         if (snapshot.Digest(slot) != backup.checksum)
           throw std::runtime_error("Backup checksum failed. The active save is unchanged.");
-        staged = std::make_unique<StagedTree>(slot.Live());
-        snapshot.Copy(path + "\\payload", *staged, "", cancel, percent);
+        auto pending = std::make_unique<StagedTree>(slot.Live());
+        snapshot.Copy(path + "\\payload", *pending, "", cancel, percent);
         Tree check;
-        check.Read(staged->Path(), cancel);
+        check.Read(pending->Path(), cancel);
         if (check.Digest(slot) != backup.checksum)
           throw std::runtime_error("Restore verification failed.");
         if (exists)
@@ -355,6 +357,7 @@ void Restore()
           live.Read(slot.Live(), cancel);
           prior = {slot, live.Digest(slot)};
         }
+        staged = std::move(pending);
       }))
     return;
 

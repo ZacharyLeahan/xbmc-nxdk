@@ -8,7 +8,8 @@ namespace KODI::Xbox::NativePorts
 void Discover(CFileItem& tile, const CFileItem& rom, const std::string& platform);
 std::string LibraryContext();
 bool CouldBeStandalone(const CFileItem& item);
-void AddStandalone(CFileItemList& rows, const CFileItemList& installed);
+void AddStandalone(CFileItemList& rows, const CFileItemList& installed,
+                   bool managing = false);
 void RefreshStatus(CFileItem& tile);
 bool CheckForUpdates();
 // The Xbox add-on browser only manages standalone catalog games. Never adopt a

@@ -814,7 +814,8 @@ if(KODI_XODK)
                       xbmc/music/windows/GUIWindowVisualisation.cpp
                       xbmc/weather/WeatherJob.cpp xbmc/interfaces/builtins/WeatherBuiltins.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
-  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/Appearance.cpp"
+  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/StorageBudget.cpp"
+                           "${XBOX_ADDONS_DIR}/Appearance.cpp"
                            "${XBOX_ADDONS_DIR}/XboxWeather.cpp"
                            "${XBOX_ADDONS_DIR}/OpenSubtitles.cpp" "${XBOX_ADDONS_DIR}/SubtitleTransport.cpp"
                            "${XBOX_ADDONS_DIR}/SaveBackups.cpp"

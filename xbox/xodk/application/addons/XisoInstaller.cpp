@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XisoInstaller.h"
+#include "StorageBudget.h"
 
 #include "AddonUI.h"
 #include "ServiceBroker.h"
@@ -130,8 +131,9 @@ void CopyDisc()
     throw std::runtime_error("Choose a shorter folder name.");
   if (GetFileAttributesA(dest.c_str()) != INVALID_FILE_ATTRIBUTES)
     throw std::runtime_error("A folder or file with that name already exists. Nothing changed.");
-  auto free = xodk::console::storage::GetDriveSpace(root.substr(0, 3).c_str());
-  if (!free || free->freeBytes < info.bytes + (info.files + info.folders + 1ULL) * 16384 + 1048576)
+  auto space = StorageBudget::ForPath(root.substr(0, 3));
+  if (!space.Reserve(info.bytes) ||
+      !space.Reserve((info.files + info.folders + 1ULL) * 16384 + 1048576))
     throw std::runtime_error("Not enough space for the extracted files and staging overhead.");
   if (!CGUIDialogYesNo::ShowAndGetInput(title,
       fmt::format("Extract {} files ({} KiB) to {}? Keep the original image. Only install trusted discs you own.",
@@ -139,15 +141,15 @@ void CopyDisc()
     return;
   std::unique_ptr<StagedTree> staged;
   if (!AddonUI::Run(title, "Copying and verifying files…", [&](const auto& cancel, auto& progress) {
-        staged = std::make_unique<StagedTree>(dest);
+        auto pending = std::make_unique<StagedTree>(dest);
         uint64_t copied = 0;
         const auto checked = image.Walk([&](const auto& file, bool folder, uint64_t at, uint32_t size) {
           if (cancel)
             throw std::runtime_error("Installation canceled.");
           if (folder)
-            staged->Folder(file);
+            pending->Folder(file);
           else
-            staged->Copy(file, size, [&](uint64_t offset, void* data, size_t n) {
+            pending->Copy(file, size, [&](uint64_t offset, void* data, size_t n) {
               read(at + offset, data, n);
             }, cancel, [&](size_t n) {
               copied += n;
@@ -157,6 +159,7 @@ void CopyDisc()
         if (checked.bytes != info.bytes || checked.files != info.files ||
             checked.folders != info.folders || checked.launcher != info.launcher)
           throw std::runtime_error("Disc changed during installation.");
+        staged = std::move(pending);
       }))
     return;
   if (!XFILE::CDirectory::Exists(root) && !XFILE::CDirectory::Create(root))

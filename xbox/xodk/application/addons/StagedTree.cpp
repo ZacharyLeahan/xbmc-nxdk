@@ -49,7 +49,7 @@ bool ClearScratch(const std::string& path)
 } // namespace
 
 StagedTree::StagedTree(const std::string& destination)
-  : m_target(destination), m_buffer(64 * 1024)
+  : m_target(destination)
 {
   if (destination.size() < 4 || destination.substr(1, 2) != ":\\" ||
       std::string("EFG").find(destination[0]) == std::string::npos)
@@ -95,6 +95,8 @@ void StagedTree::Copy(const std::string& relative, uint64_t size,
 {
   namespace hash = xodk::crypto::hash;
   const auto path = File(relative);
+  if (m_buffer.empty())
+    m_buffer.resize(64 * 1024);
   hash::SHA256Hash digest;
   {
     Handle output{CreateFileA(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,

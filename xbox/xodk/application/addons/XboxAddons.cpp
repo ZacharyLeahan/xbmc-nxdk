@@ -71,14 +71,14 @@ bool List(const std::string& section, CFileItemList& items)
   CFileItemList catalog;
   CFileItemList external;
   // A package manager must never take ownership of a manually installed title.
-  NativePorts::AddStandalone(catalog, external);
+  NativePorts::AddStandalone(catalog, external, true);
   for (const auto& item : catalog)
   {
+    NativePorts::DescribePackage(*item);
     const auto status = item->GetProperty("native.availability").asString();
-    if ((section == "installed" && status == "Available to install") ||
+    if ((section == "installed" && !item->GetProperty("Xbox.Installed").asBoolean()) ||
         (section == "updates" && status != "Update available"))
       continue;
-    NativePorts::DescribePackage(*item);
     items.Add(item);
   }
   if (items.IsEmpty())

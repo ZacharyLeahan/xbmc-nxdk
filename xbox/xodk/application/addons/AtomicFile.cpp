@@ -4,7 +4,8 @@
 #include "filesystem/File.h"
 #include "runtime/kernel/kernel.h"
 
-#include <cstdio>
+#include <atomic>
+#include <cstdint>
 #include <windows.h>
 
 namespace KODI::Xbox::AtomicFile
@@ -35,11 +36,22 @@ bool Replace(const std::string& staged, const std::string& destination)
 
 bool WriteAtomic(const std::string& dest, const std::string& data)
 {
-  Temporary temp{dest + ".tmp"};
-  FILE* f = fopen(temp.path.c_str(), "wb");
-  if (!f)
+  const auto slash = dest.find_last_of("\\/");
+  if (slash == std::string::npos || data.size() > UINT32_MAX)
     return false;
-  const bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
-  return fclose(f) == 0 && ok && Replace(temp.path, dest);
+  // Never truncate a pre-existing .tmp file. Reserve a short sibling for
+  // this write and let the guard own it only after exclusive creation.
+  static std::atomic<unsigned> sequence{0};
+  const auto staged = dest.substr(0, slash + 1) + "Omega-" + std::to_string(GetTickCount()) +
+                      "-" + std::to_string(sequence.fetch_add(1)) + ".tmp";
+  HANDLE file = CreateFileA(staged.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                            FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE)
+    return false;
+  Temporary temp{staged};
+  DWORD written{};
+  const bool ok = WriteFile(file, data.data(), static_cast<DWORD>(data.size()), &written, nullptr) &&
+                  written == data.size();
+  return CloseHandle(file) && ok && Replace(temp.path, dest);
 }
 } // namespace KODI::Xbox::AtomicFile

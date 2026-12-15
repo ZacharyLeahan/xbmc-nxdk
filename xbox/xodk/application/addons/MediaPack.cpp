@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "MediaPack.h"
+#include "StorageBudget.h"
 
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
@@ -14,7 +15,6 @@
 #include <stdexcept>
 
 #include <nlohmann/json.hpp>
-#include <xodk/console/storage.hpp>
 #include <xodk/network/tls.hpp>
 
 namespace KODI::Xbox::MediaPack
@@ -125,8 +125,8 @@ std::string Fetch(const Entry& item, const std::atomic<bool>& cancel,
       return path;
     throw std::runtime_error("The cached media failed verification. No files were replaced.");
   }
-  const auto space = xodk::console::storage::GetDriveSpace(folder.c_str());
-  if (!space || space->freeBytes < item.bytes + 1024 * 1024)
+  auto space = StorageBudget::ForPath(folder);
+  if (!space.Reserve(item.bytes) || !space.Reserve(1024 * 1024))
     throw std::runtime_error("Insufficient space for the next media file.");
 
   tls::CertificateAuthorities ca;
