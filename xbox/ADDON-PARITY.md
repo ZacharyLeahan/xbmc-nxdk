@@ -2,26 +2,54 @@
 
 The target is an end-to-end controller workflow on the original Xbox. A catalog entry,
 an installed ZIP or a passing desktop test alone cannot establish that result.
-The starting point is [Omega 16a734e](https://github.com/ZacharyLeahan/xbmc-nxdk/commit/16a734e8ca824c5262a2ca59643116a97af522c7).
+The starting point was [Omega 16a734e](https://github.com/ZacharyLeahan/xbmc-nxdk/commit/16a734e8ca824c5262a2ca59643116a97af522c7).
 The Xbox target compiles Kodi's browser, installer, database and add-on dialogs. It
 stages Python metadata, but the target source list lacks a Python interpreter and
 invoker. All ten non-library entries in the audited Xodi feed require xbmc.python.
 Use native equivalents or compatible resources until a runtime is verified.
 
+## What passed on 15 December 2026
+
+**Seven core workflows passed on the 128 MiB Xbox, two passed partly and
+one needs a provider key.** A pass applies only to the physical workflow
+described below, across the indicated test builds. Each section records
+further gaps. No general Python compatibility or full dashboard parity is
+claimed. The final release build was exercised in xemu. The physical console
+returned to its existing stable dashboard.
+
+Open **Home → gear → Add-ons → Xbox add-ons**. Press **A** to open, **White**
+for details and **B** to go back. See [package controls](#finding-and-managing-xbox-add-ons),
+[build evidence](#builds-and-regression-results) and [source credits](#references-and-credits).
+
+### Next controller checks
+
+1. On an isolated physical build, install Brick & Mortal, launch it from
+   Installed and verify the Start screen. For Super Mario War, roll back,
+   cancel the local switch once, then switch back without downloading again.
+2. Use an isolated network fixture to make only the forecast request fail.
+   Confirm the saved city, time and seven cards survive a restart. Preserve
+   the console's remote routes throughout.
+3. With a test OpenSubtitles key configured privately, use an owned fixture
+   to check no results, selection, live download, cue timing after a seek
+   and offline reuse. Never commit a key or capture it in the test evidence.
+4. Repeat on stock 64 MiB hardware. Track browser memory and the success of
+   HTTPS startup separately. Recheck the core flows on the same final build
+   before promoting a dashboard.
+
 ## Acceptance matrix
 
-| Feature | Reference | Controller acceptance test | Evidence so far |
+| Physical result and feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
-| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. An isolated physical Super Mario War test passed update, rollback and damaged ZIP refusal. Game boot remains guest-only. |
-| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. Physical offline import from Xbox Artwork Installer passed. xemu checked the online manifest, ambiguous IDs and video stills. |
-| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
-| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Genre browsing, favorites and playback passed on hardware and 64 MiB xemu. |
-| Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
-| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extraction, cancel, duplicate refusal, split-image launch and reboot passed. 64 MiB xemu passed both launches and in-flight cancellation. |
-| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore, recovery and two-profile isolation verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
-| Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
-| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London and Sydney selection, saved switching and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
-| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical palette preview, timeout, preset selection, menu sound activation and restart passed. See resource tests below. |
+| **Partial** [Downloader](#version-and-storage-regression-checks) | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. An isolated physical Super Mario War test passed update, rollback and damaged ZIP refusal. Game boot remains guest-only. |
+| **Pass** [Game artwork](#local-xbox-artwork-installer-interoperability) | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. Physical offline import from Xbox Artwork Installer passed. xemu checked the online manifest, ambiguous IDs and video stills. |
+| **Pass** [Controller mapper](#controller-shortcuts) | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
+| **Pass** [Radio](#internet-radio) | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Genre browsing, favorites and playback passed on hardware and 64 MiB xemu. |
+| **Pass** [Jellyfin](#jellyfin-and-subtitle-hardware-regressions) | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
+| **Pass** [XISO](#disc-installer) | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extraction, cancel, duplicate refusal, split-image launch and reboot passed. 64 MiB xemu passed both launches and in-flight cancellation. |
+| **Pass** [Save manager](#hardware-storage-checks) | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore, recovery and two-profile isolation verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
+| **Blocked live** [Subtitles](#opensubtitles) | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
+| **Partial** [Weather](#weather) | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London and Sydney selection, saved switching and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
+| **Pass** [Appearance](#themes-and-visualizations) | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical palette preview, timeout, preset selection, menu sound activation and restart passed. See resource tests below. |
 
 For each package test, record the build, console RAM, target, input, expected and
 observed behavior. Repeat with no network, insufficient storage, a canceled transfer
@@ -30,21 +58,52 @@ and a restart. Keep fixtures separate from user data. Record limited-memory and
 
 ## References and credits
 
-- [Team Xodi's Omega catalog](https://github.com/xbmc4xbox/repository.xodi.org/blob/e50b2b4dae55bc0521e95b79f59d5b99cf310147/omega/zips/addons.xml)
-  supplies the package names, versions, dependencies and license labels below.
-  The feed contains FMstream 1.0.1 (antonic901), SHOUTcast 2.5.0 (Tristan Fischer
-  and enen92), JellyCon 0.8.3 (Jellyfin Contributors), XISO Installer 1.0.0
-  (Rocky5) and OpenSubtitles 5.0.16 (amet and opensubtitles), all marked GPL v2.
-  Keymap 1.1.3 (takoi and pkscout) and Gismeteo 0.6.4 (vl.maksime) are GPL v3.
-- [Rocky5's XBMC4Gamers scripts](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts)
-  provide the downloader, artwork and profile references.
-- [Redux](https://github.com/antonic901/xbmc4xbox-redux/tree/7ef0a978c084cf60195f1719b85cffca13236762/addons)
-  includes Nikola Antonic's XBMC4Gamers scraper and Team Xodi's repository definition.
-  These are behavior references. This audit imports no third-party scripts or assets.
+This is a native XODK implementation with Estuary as the controller UI.
+The Xbox build includes [Kodi's manager and installer](port/CMakeLists.txt)
+and stages add-on metadata. A dependency declaration alone cannot execute a
+Python extension. The [Xodi Omega feed at e50b2b4](https://github.com/xbmc4xbox/repository.xodi.org/blob/e50b2b4dae55bc0521e95b79f59d5b99cf310147/omega/zips/addons.xml)
+contains 31 packages. Its 21 script modules support 10 other entries that all
+declare `xbmc.python`. The table records the manifest versions, authors and
+license labels. These scripts are behavior references. No Python interpreter,
+plug-in code or user accounts from another dashboard are included.
 
-- [Brick & Mortal v1.0](https://github.com/kooscode/brick_and_mortal/releases/tag/v1.0)
-  by kooscode (Unlicense). The package recipe builds on Zach Leahan's 4f9b30bfc4.
-  Release binaries stay with the publisher.
+| Xodi package | Author and license metadata | Python dependency | What the Xbox port covers |
+| --- | --- | --- | --- |
+| FMstream 1.0.1 | antonic901, GPL-2.0-only | 2.25.0 | Direct HTTPS MP3 playback through Kodi. The directory is Radio Browser. |
+| SHOUTcast 2.5.0 | Tristan Fischer and enen92, GPL-2.0-only | 2.14.0 | Station, genre and country searches, favorites and playlist import. Station counts and rankings differ. |
+| JellyCon 0.8.3 | Jellyfin Contributors, GPL-2.0-only | 2.25.0 | LAN movie and episode browsing, direct play and local resume. Music libraries, server transcoding and full account synchronization remain outside this implementation. |
+| Keymap Editor 1.1.3 | takoi and pkscout, GPL-3.0-only | 2.26.0 | Five buttons on six screens. The profile overlay leaves existing keymap XML intact. Keyboard and remote editing remain open. |
+| XISO Installer 1.0.0 | Rocky5, GPL-2.0-only | 2.26.0 | Extract a local disc to a new game directory. No attach-XBE generation, trainer support or embedded-art extraction. |
+| OpenSubtitles 5.0.16 | amet and opensubtitles, GPL v2 | 2.1.0 | Search and select SubRip tracks, or reopen previously saved tracks offline. The live API still needs validation. |
+| Gismeteo 0.6.4 | vl.maksime, GPL-3.0-only | 2.25.0 | Saved cities and forecasts through Open-Meteo. Provider-specific data differs. |
+| nekoScraper 1.0.1 | faithvoid, GPL-2.0-or-later | 2.7.18 | Local metadata and verified packs cover parts of this workflow. No IGDB integration. |
+| Invidious 1.0.0 | antonic901, GPL-2.0-only | 2.25.0 | Outside the ten agreed workflows. |
+| Python Test 1.0.0 | Team Xodi, Apache-2.0 | 2.26.0 | Outside scope. No Python runtime claim. |
+
+### Dashboard references and downloads
+
+- Rocky5's [XBMC4Gamers scripts at f99d9de](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts)
+  and [repository license](https://github.com/Rocky5/XBMC4Gamers/blob/f99d9de56e861adc1c1eaec77f4bbb076b110e95/LICENSE)
+  cover the URLDownloader, Artwork Installer handoff and profile behavior.
+  The repository carries GPL v3. Its separate Xodi XISO package declares GPL v2.
+  Omega's catalog manages three full-game recipes, with the separate ROM-dependent
+  launcher retained in Play. General apps, emulator bundles, DLC and dashboard
+  self-update remain outside this manager. The shared Xbox save directory is
+  never swapped at login.
+- Nikola Antonic's [XBMC4Gamers Scraper 1.0.0 for Redux](https://github.com/antonic901/xbmc4xbox-redux/blob/7ef0a978c084cf60195f1719b85cffca13236762/addons/metadata.programs.xbmc4gamers/addon.xml)
+  declares GPL-2.0-or-later and Python 2.7.18. Its program metadata and artwork
+  conventions informed the local import. [Redux license terms](https://github.com/antonic901/xbmc4xbox-redux/blob/7ef0a978c084cf60195f1719b85cffca13236762/LICENSE.md).
+- [Brick & Mortal v1.0](https://github.com/kooscode/brick_and_mortal/blob/23379cb944a44d1849f4c04f256160a46cf9b73c/LICENSE)
+  by kooscode uses the Unlicense. The Xbox recipe builds on Zach Leahan's
+  4f9b30bfc4. [Neverball v0.2.0-alpha.2](https://github.com/ZacharyLeahan/neverball-nxdk/blob/d87440ae545a49711b73697eac513a4336fec891/LICENSE.md)
+  credits the Neverball project, GPL-2.0-or-later with separate library and
+  asset terms. The [Super Mario War Xbox v0.4.5 port](https://github.com/ZacharyLeahan/supermariowar-xbox/tree/46779f1bb5bd0cf5c2b9384b2812739205614464)
+  supplies the update fixture. No blanket redistribution license was established
+  for that release. The binary downloads stay with their publishers.
+- Team Kodi supplies Estuary. The port's classic MilkDrop engine uses
+  [projectM at 51d5e17](https://github.com/projectM-visualizer/projectm/blob/51d5e1720b83b77e2ca9d5781bcd871971aa8566/LICENSE.txt)
+  with an LGPL v2.1 license file. See the radio, weather and sound sections
+  for provider and resource credits.
 
 ## Finding and managing Xbox add-ons
 
@@ -71,7 +130,7 @@ Kodi interface sounds side by side. White opens details and A opens the
 corresponding controls. Themes and visualizations now has an Estuary wide list.
 Each row shows its status, including Download, Bundled, Installed, Enabled
 and Restore. A backup stays available in the original catalog after removal.
-Available game updates applies only to managed games. New bundled resources
+Available game updates lists only managed games. New bundled resources
 and pinned sound versions require a Kodi update.
 
 On physical 128 MiB Xbox build
@@ -261,7 +320,6 @@ opened System information from each of the other three windows and B returned
 to each source window. Videos used a test-only link to the file browser.
 A final restore cleared all 20 positions. This samples every input and screen,
 without claiming every possible combination or a change to emulator controls.
-
 
 In Add-ons → Xbox add-ons → Controller shortcuts, select Home, Games, Videos,
 Music, Full-screen video or Music visualization. Choose Black, White, Y, Start or left stick click. The action list
@@ -457,14 +515,13 @@ boot is not automatic.
 ## Save backups
 
 Select a game and a slot in **Save backups**. Backup copies a recognized
-SaveMeta.xbx slot into E:\KodiSaveBackups under a key derived from this
+SaveMeta.xbx slot into `E:\KodiSaveBackups` under a key derived from this
 Kodi installation and profile. The game still uses the console's shared
-E:\UDATA. A restore explicitly warns that all players will see the change.
-The active slot is retained as a recovery backup before the new one is
+`E:\UDATA`. A restore explicitly warns that all players will see the change.
+Kodi retains the active slot as a recovery backup before the new one is
 renamed into place. A reset between those two renames can require selecting
 the recovery entry manually. Keep an independent copy before using this
-on valuable saves. Profiles separate the lists, not access through FTP or
-a file manager. Moving the installation or profile can change the key.
+on valuable saves. The profile lists are separate. FTP and File manager can still read other profiles’ files. Moving the installation or profile can change the key.
 
 On disposable 64 MiB xemu storage, a UTF-16 save fixture under f00dca5e
 included an empty folder, a zero-byte file and a nested binary. Backup
@@ -547,7 +604,6 @@ lookup and result using the virtual controller. Eight matches appeared.
 London, England showed 55°F, overcast, 86% humidity, a 04:00 city time
 stamp and seven daily cards. No personal location was used.
 
-
 Xbox add-ons → Weather uses the [Open-Meteo forecast API](https://open-meteo.com/en/docs)
 and its [GeoNames city search](https://open-meteo.com/en/docs/geocoding-api).
 Credit Open-Meteo and GeoNames under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -571,8 +627,7 @@ displayed the third of three seeded forecasts, deleted just that entry,
 returned to the first and then switched to the second. The synthetic
 values 30°C and 10°C displayed as 86°F and 50°F respectively.
 
-No GPS, account,
-background location lookup or Python interpreter required.
+Weather requires no GPS, account, background location lookup or Python interpreter.
 
 On a 64 MiB xemu cold boot, London returned eight choices. London, England
 displayed 55°F, overcast, 84% humidity and seven daily cards with 7,962,624
@@ -608,7 +663,6 @@ with classic MilkDrop selected. Disable before removing a resource.
   fell back to the stock Circles preset. The test restored the original file.
   These are Kodi action and screenshot checks. They do not measure frame
   rate, HDMI sound or physical controller behavior.
-
 
 ## Physical radio and resource checks
 
@@ -810,6 +864,108 @@ modified folders are left alone.
   A one-byte change in the local Nebula ZIP was rejected with no installation.
   The correct local ZIP installed with all seven files verified.
 
+## Builds and regression results
+
+Tests ran overnight on December 14–15, 2026. The starting point was
+`origin/main` at `16a734e8ca824c5262a2ca59643116a97af522c7`.
+The last application revision tested was
+`702feb896b9bf4ccea90e6144e08b3e30668657b`. Later documentation edits
+do not change the application.
+
+| Target | XBE SHA-256 | Test boundary |
+| --- | --- | --- |
+| Physical 128 MiB | `4c0306b667926db50e02ef0d5e6306af9bc8bc1989431a58942e7440d2d9c5f3` | Last isolated hardware build, split-disc workflow at 41907a47c0. Earlier hardware tests used the builds listed with each feature. |
+| xemu 64 MiB | `78c7b433dd22552a1d740b2fffe5c61646ddce57612fd3bcd3a3ce5636bef1d2` | Final application, cold boot and browser checks. |
+| xemu 128 MiB | `cd8adee7d57e5e070f28f1c369fd5a0c1dd67ceec46f9bb00fd8121eeb3c2f84` | Final application, cold boot, local version switching and browser checks. |
+
+XODK 0.1.14 and LLVM 21.1.8 built the Release application from a fresh
+build directory. The 940-step build reused cached FFmpeg and SSH libraries
+from the 0.1.11 build environment. The last change recompiled NativePorts
+and relinked. Both executables passed import checks. Each is 21,590,016
+bytes. Only the memory flag byte at offset 0x124 differs. Guest readback
+matched the packaged files. Test shortcuts lived on disposable guest disks.
+
+### Catalog and rollback
+
+The refresh action reads the [main release catalog](https://raw.githubusercontent.com/ZacharyLeahan/xbmc-nxdk/refs/heads/main/xbox/xodk/application/nativeports/releases.json).
+On December 15, main had revision 2. [Embedded revision 3](xodk/application/nativeports/releases.json)
+also contains Brick & Mortal. A final 64 MiB guest reported the newer
+local catalog and kept it. Get games covers Brick & Mortal, Super Mario War
+and Neverball. Play retains the separate Snowboard Kids 2 launcher, which
+requires a matching local cartridge image.
+
+In the final 128 MiB guest, rolling back Super Mario War to v0.4.4 offered
+**Use v0.4.5 from disk**. Cancel kept v0.4.4. Confirming switched to v0.4.5
+without another download. Switching back returned to v0.4.4. Both launcher
+hashes and the active and previous receipts matched at each step. These
+menu changes and clearer HTTPS startup errors still need a physical retest.
+
+Earlier guests rejected a malformed CA file or failed random initialization
+on some boots. Restoring the CA file or starting again with unchanged
+verification requirements allowed successful refreshes. No SDK cause is
+established. Keep the last good list and fail closed on connection errors.
+
+### Navigation under sustained use
+
+The [guest runner](#repeatable-xemu-navigation-check) opened Get games,
+Themes and visualizations, Installed, Available game updates and Manage
+shortcuts in that order. Each guest passed all 25 page visits in five
+rounds plus White and Back on all nine tools. All 72 saved images per
+guest matched the corresponding first-round crops at the test threshold,
+including every selection after Back. The comparison excludes the clock
+and hints. This measures visible stability under Kodi actions. It cannot
+establish a physical controller response time.
+
+| xemu | Starting Home free bytes | Lowest sampled browser free bytes | Ending Home free bytes |
+| --- | ---: | ---: | ---: |
+| 64 MiB | 10,362,880 | 10,305,536 | 10,305,536 |
+| 128 MiB | 65,056,768 | 63,574,016 | 64,618,496 |
+
+Longer concurrent runs stopped before ten rounds. The first pair recorded
+21 and 11 completed pages respectively. The second pair recorded 44 and 38.
+On that second attempt the 64 MiB screenshot request and 128 MiB section
+open each timed out waiting for HTTP response headers after 20 seconds.
+Both dashboards responded again. These are failed runs. The timing alone
+cannot distinguish a guest stall from a host or forwarding problem.
+
+For diagnosis, a test-only copy timed each response, allowed 65 seconds
+per request and ran one guest at a time. It did not retry actions. The
+first 128 MiB attempt lost the HTTP connection during a screenshot after
+32 completed pages. A fresh status call found window 10040 open with
+65,679,360 bytes free. The next attempt used a cold boot and the same XBE.
+
+| Guest and run | Pages | Responses | Median | 95th percentile | Slowest | Minimum browser bytes free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 MiB, one active runner | 50/50 | 504 | 47 ms | 469 ms | 1,578 ms | 9,580,544 |
+| 128 MiB, one active runner after cold boot | 50/50 | 504 | 32 ms | 454 ms | 1,515 ms | 61,530,112 |
+
+Both completed runs used ten rounds. All 117 captured crops in each matched
+the corresponding reference crop at the test threshold. None of those
+1,008 requests needed the extended timeout. Times include the host and
+the xemu port forward. They do not measure button-to-HDMI latency.
+
+### Final concurrent check
+
+Both guests then cold-booted again and passed ten rounds together with
+the unmodified runner and its original 20-second timeout. Each run verified
+the installed XBE by readback. All nine shortcuts opened and dismissed
+their dialogs. All 117 saved crops per guest matched the first five-round
+reference at the test threshold. The guest Home files matched their
+pre-test copies after the runner exited.
+
+| Guest | Pages | Home free bytes at start | Lowest browser bytes free | Home free bytes at end |
+| --- | ---: | ---: | ---: | ---: |
+| 64 MiB | 50/50 | 8,982,528 | 8,978,432 | 10,493,952 |
+| 128 MiB | 50/50 | 61,530,112 | 61,526,016 | 64,618,496 |
+
+These runs do not reproduce the earlier disconnects consistently. For
+follow-up, time the HTTP accept, screenshot and reply separately, then
+compare the same page sequence with a direct LAN connection to a test
+console. Keep timeouts visible and do not replay a controller action after
+an ambiguous response. Measured free memory varied by boot and page.
+No physical 64 MiB test or long-term memory guarantee follows from these
+samples.
+
 ## Repeatable host checks
 
 Run `python xbox/tools/test_addons.py` with Python 3.11+ and g++ or
@@ -818,7 +974,11 @@ Use `--ffmpeg-include PATH` for the optional preview audio test and
 `--disc PATH` to use the generated four-file XISO instead of a non-bootable
 parser fixture. Both fixture variants passed on Windows with MinGW, including
 the catalog, media pack, artwork, sound, radio, storage and preview audio
-checks. These tests cannot establish dashboard boot, service availability,
+checks. The final run passed each set of ten checks with a 773-byte
+payload in the parser fixture and 1,204,504 bytes in the boot fixture.
+Three emulator launch-rule tests passed. The release verifier accepted all
+1,487 Super Mario War v0.4.5 entries and all four Brick & Mortal v1.0 entries.
+These tests cannot establish dashboard boot, service availability,
 controller behavior or decoder performance.
 
 The [Xbox checks workflow](../.github/workflows/xbox-addons.yml) runs on

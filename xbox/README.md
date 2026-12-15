@@ -6,6 +6,36 @@ Original Xbox builds start in this directory. See the [Games artwork guide](GAME
 
 The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. The [SDK revisions table](../README.md#xbox-sdk-revisions) lists the release and commit used for each build. See the [Kodi4Xbox NXDK roadmap comparison](KODI4XBOX-PARITY.md), [Redux feature progress](REDUX-PARITY.md), [XBMC4Gamers feature progress](XBMC4GAMERS-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
 
+## Xbox add-ons
+
+In the XODK application, open **Home → gear → Add-ons → Xbox add-ons**.
+Press **A** to open an item, **White** to see its source or requirements and
+**B** to go back. Built-in tools update with the dashboard. Hiding one
+affects the current profile. Bring it back through **Manage shortcuts**.
+
+| To do this | Choose | What to expect |
+| --- | --- | --- |
+| Install a game | Get games | Check the source, memory requirement, size and release notes. Install a verified download or a [matching local ZIP](ADDON-PARITY.md#verified-offline-game-packages). |
+| Fill gaps on the wall | Find game artwork and previews | Review matches from [local packs](ADDON-PARITY.md#local-xbox-artwork-installer-interoperability). Existing choices stay in place. |
+| Change a Kodi button | Controller shortcuts | Pick a screen and a button, review the change and save. Back stays available. Game controls are unchanged. |
+| Listen with MilkDrop | Internet radio | Choose a station or [supply a playlist](ADDON-PARITY.md#internet-radio). Use a direct HTTPS MP3 stream. |
+| Watch your server library | Jellyfin | Use [Quick Connect](ADDON-PARITY.md#jellyfin) over HTTP on a trusted private network. The Xbox must be able to decode the original file. |
+| Install a disc backup | Install Xbox disc image | Select an owned XISO or the first of its numbered parts. Check free space and confirm a new folder. |
+| Protect progress | Save backups | Verify the backup before restoring. **Backups belong to the profile. Restore changes the shared Xbox save for everyone.** |
+| Add subtitles | OpenSubtitles | During a video open Subtitle settings → Download subtitle. [Online search needs a private API key](ADDON-PARITY.md#opensubtitles). Cached tracks work offline. |
+| Check the forecast | Weather | Choose a city and confirm the result. Switch between up to three saved forecasts offline. |
+| Change the look or sound | Themes and visualizations | Try an Estuary palette, a menu sound pack or a classic MilkDrop preset. Let the palette preview expire to undo it. |
+
+**Installed** brings together managed games and resource packs. Open a game to
+check its launcher, disable it or move it to a recoverable backup. This keeps
+its disk space in use. **Available game updates** lists managed games only.
+A previous verified version can be selected again from disk. The catalog
+does not take over unrelated games or update the dashboard.
+
+See the [ten workflow results](ADDON-PARITY.md#acceptance-matrix) for exact
+hardware evidence and limitations. These tools use native code and resources.
+A Python add-on from another dashboard will still need a compatible interpreter.
+
 ## Build the Xbox application
 
 Both Xbox build scripts use Python and Pillow (9.2 or newer) to render the Kodi Omega boot splash with the platform name and the packaged version. Install Pillow in the Python environment used by the build (`python3 -m pip install "Pillow>=9.2"`).

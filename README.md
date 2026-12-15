@@ -30,6 +30,8 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
+Open **Home → gear → Add-ons → Xbox add-ons** in the XODK build. Press **A** to open a tool or **White** for details. Start with **Find game artwork and previews** to fill gaps on the Games wall, or **Get games** to browse compatible releases. **Installed** brings managed games, sound packs, colors and MilkDrop presets together. [Controller guide and setup](xbox/README.md#xbox-add-ons)
+
 For indexed TV shows, use **Watch → Find TV artwork** to fill missing series and season posters, series descriptions and episode synopses. Highlight an episode to read its synopsis below the thumbnail. The Xbox looks up series on TVmaze and keeps posters already in the library. [TV artwork provider](https://www.tvmaze.com/api)
 
 To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. Highlight a movie on the wall to read its plot. The artwork lookup can fill a missing movie plot while keeping its existing poster. The scanner automatically accepts a filename IMDb ID or a unique exact title-and-year match. For ambiguous titles, compare poster thumbnails on the TV. To fix an existing poster, open **Watch → Find movie artwork → Change or remove a movie poster**. [Movie artwork guide](xbox/README.md#movie-artwork)
@@ -75,12 +77,15 @@ To reach Kodi outside your home with an SSH-enabled build, open **Settings → S
 | --- | --- |
 | [Windows Kodi Omega](xbox/OMEGA-PARITY.md) | Estuary, movie filtering, playback, seeking and resume |
 | [ES-DE desktop](xbox/ES-DE-PARITY.md) | Game discovery, preview repair, media viewing and collections |
+| [Xbox add-ons](xbox/ADDON-PARITY.md) | Ten controller workflows, hardware results, xemu memory checks and remaining provider requirements |
 | [XBMC4Xbox Redux](xbox/REDUX-PARITY.md) | Games, save management, FTP and dashboard behavior |
 | [XBMC4Gamers](xbox/XBMC4GAMERS-PARITY.md) | Per-profile saves, artwork, synopsis metadata and game utilities |
 | [XBMC-Emustation](xbox/XBMC-EMUSTATION-PARITY.md) | Cross-console discovery, artwork, gameplay previews and direct launch |
 | [Kodi4Xbox NXDK port](xbox/KODI4XBOX-PARITY.md) | Milestones 0–7, all six upstream issues, SDK patch links and remaining hardware checks |
 
 ## Project credits
+
+Team Xodi, XBMC4Xbox Redux, Rocky5 and the authors of their add-ons shaped the Xbox tools. The [add-on reference table](xbox/ADDON-PARITY.md#references-and-credits) names each package, author, version, license and the parts implemented in Omega.
 
 Team Kodi and the Really Slick authors provide the graphical screensaver references. The Xbox guide lists the adaptations, source revisions, licenses and controller behavior. [Xbox screensavers](xbox/SCREENSAVERS.md)
 

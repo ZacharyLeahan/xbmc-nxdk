@@ -29,6 +29,8 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 ## What this fork adds beyond stock Windows Kodi 21.3
 
+The [Xbox add-on browser](README.md#xbox-add-ons) uses Estuary and the existing add-on window. Its tools are native. Support for a curated game or sound package does not establish Python or binary add-on compatibility. See [controller and memory checks](ADDON-PARITY.md#builds-and-regression-results).
+
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
 | **➕ Fork addition** | Browse local gameplay from the idle screensaver and launch the highlighted game. | The Xbox uses the existing Interface screensaver picker, wait time and audio inhibition setting. The graphical effects have Xbox-specific renderers. [Screensaver coverage and credits](SCREENSAVERS.md) |

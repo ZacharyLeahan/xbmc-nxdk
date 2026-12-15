@@ -89,6 +89,8 @@ The fresh issue review also found [trainer heap release](https://github.com/anto
 
 ## What this fork adds beyond XBMC4Xbox Redux
 
+The [Xodi and Redux add-on comparison](ADDON-PARITY.md#references-and-credits) records ten Python-dependent entries and their versions. Our native tools cover selected tasks such as listening to radio with MilkDrop, editing controller shortcuts and browsing a Jellyfin video library. [Results by workflow](ADDON-PARITY.md#acceptance-matrix) distinguish physical tests from guest checks.
+
 [Physical Games wall measurements](tools/games-wall-timing/RESULTS.md) cover trigger release, visible artwork, delayed previews and the stock-memory xemu check.
 
 | Status | Addition | Reference and evidence |
