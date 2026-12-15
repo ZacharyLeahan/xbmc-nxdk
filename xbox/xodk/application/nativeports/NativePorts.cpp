@@ -11,6 +11,7 @@
 #include "URL.h"
 #include "dialogs/GUIDialogFileBrowser.h"
 #include "dialogs/GUIDialogProgress.h"
+#include "dialogs/GUIDialogSelect.h"
 #include "dialogs/GUIDialogTextViewer.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include "filesystem/Directory.h"
@@ -378,6 +379,50 @@ void CarryPlayerFiles(const Release& r, const std::string& previous, const std::
         copy(URIUtils::AddFileToFolder(directory, URIUtils::GetFileName(file->GetPath())));
   }
 }
+// A slot is eligible for rollback only after a verified installation. Keep the
+// old version's files untouched. The receipt is switched last on the same volume.
+void ActivateSlot(const Release& r)
+{
+  const auto currentHash = ActiveHash(r);
+  const auto folder = VersionFolder(r, r.zipSha256);
+  if (!WriteAtomic(folder + "\\launcher.sha", r.launcherSha256) ||
+      !WriteAtomic(folder + "\\release.txt", r.tag))
+    throw std::runtime_error("Could not record the verified game version.");
+  if (!currentHash.empty() && currentHash != r.zipSha256 &&
+      !WriteAtomic(InstalledFile(r, "previous.sha"), currentHash))
+    throw std::runtime_error("Could not record the previous version.");
+  if (!WriteAtomic(InstalledFile(r, "active.sha"), r.zipSha256))
+    throw std::runtime_error("Could not activate the verified game.");
+}
+
+std::optional<Release> RecordedVersion(const Release& r, const std::string& digest)
+{
+  if (digest.size() != 64 || digest.find_first_not_of("0123456789abcdef") != std::string::npos)
+    return {};
+  auto previous = r;
+  previous.zipSha256 = digest;
+  const auto folder = VersionFolder(r, digest);
+  previous.launcherSha256 = ReadSmall(folder + "\\launcher.sha", 64);
+  previous.tag = ReadSmall(folder + "\\release.txt", 128);
+  if (ReadSmall(folder + "\\verified.sha", 64) != digest)
+    return {};
+  // Legacy slots had only the archive receipt. Accept those if the executable
+  // can be pinned to the built-in catalog, never by trusting a new local hash.
+  if (previous.launcherSha256.empty() && previous.tag.empty())
+  {
+    for (const auto& bundled : ParseCatalog(bundledCatalog).games)
+      if (bundled.titleId == r.titleId && bundled.zipSha256 == digest)
+      {
+        previous.tag = bundled.tag;
+        previous.launcherSha256 = bundled.launcherSha256;
+        break;
+      }
+  }
+  if (previous.launcherSha256.size() != 64 || previous.tag.empty())
+    return {};
+  return previous;
+}
+
 bool Install(const Release& r, const std::string& previous)
 {
   auto space = xodk::console::storage::GetDriveSpace(r.installDir.substr(0, 3).c_str());
@@ -486,8 +531,7 @@ bool Install(const Release& r, const std::string& previous)
         throw std::runtime_error("An existing game folder could not be verified. The active "
                                  "installation has been preserved.");
       CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(version, r.packageRoot));
-      if (!WriteAtomic(InstalledFile(r, "active.sha"), r.zipSha256))
-        throw std::runtime_error("Could not activate the game.");
+      ActivateSlot(r);
       return true;
     }
 
@@ -541,8 +585,7 @@ bool Install(const Release& r, const std::string& previous)
     if (!WriteAtomic(folder + "\\verified.sha", r.zipSha256) ||
         !MoveFileA(folder.c_str(), version.c_str()))
       throw std::runtime_error("Could not finish the verified installation.");
-    if (!WriteAtomic(InstalledFile(r, "active.sha"), r.zipSha256))
-      throw std::runtime_error("Could not activate the verified game.");
+    ActivateSlot(r);
     return true;
   }
   if (entries.size() != 1 || entries.front().isFolder || entries.front().path != r.launcher)
@@ -692,6 +735,108 @@ void AddStandalone(CFileItemList& rows, const CFileItemList& installed)
     item->SetProperty("native.standalone", true);
     RefreshStatus(*item);
     rows.Add(item);
+  }
+}
+
+void DescribePackage(CFileItem& tile)
+{
+  auto r = Selected(tile);
+  if (!r || !r->packageRoot)
+    return;
+  tile.SetProperty("Xbox.Package", r->id);
+  tile.SetProperty("Addon.Version", r->tag);
+  tile.SetProperty("Addon.Creator", std::string(r->repository));
+  tile.SetProperty("Addon.Summary", fmt::format("{}   {}   {:.1f} MiB", r->tag,
+                                               r->repository, r->zipSize / 1048576.0));
+  tile.SetProperty("Addon.Description", r->notes);
+  tile.SetLabel2(Compatible(*r) ? tile.GetProperty("native.availability").asString()
+                               : fmt::format("Needs {} MiB", r->minimumMiB));
+}
+
+void ManagePackage(const CFileItem& tile)
+{
+  auto r = Selected(tile);
+  if (!r || !r->packageRoot || tile.GetProperty("Xbox.Package").asString() != r->id)
+    return;
+  auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
+  auto* dialog = windows.GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+  if (!dialog)
+    return;
+  try
+  {
+    const auto active = ActiveHash(*r);
+    const auto launcher = ManagedLauncher(*r, active);
+    const bool installed = !launcher.empty() && IsXbe(launcher);
+    const bool update = installed && active != r->zipSha256;
+    auto previous = RecordedVersion(*r, ReadSmall(InstalledFile(*r, "previous.sha"), 64));
+    if (previous && previous->zipSha256 == active)
+      previous.reset();
+    const auto recorded = RecordedVersion(*r, active);
+    const auto installedTag = recorded ? recorded->tag : std::string{};
+    dialog->Reset();
+    dialog->SetHeading(r->title);
+    int download = -1, play = -1, restore = -1;
+    if (Compatible(*r))
+    {
+      if (!installed || update)
+        download = dialog->Add(fmt::format("{} {}   {:.1f} MiB", installed ? "Update to" : "Install",
+                                           r->tag, r->zipSize / 1048576.0));
+      if (installed)
+        play = dialog->Add(installedTag.empty() ? "Play installed version" : "Play " + installedTag);
+      if (previous)
+        restore = dialog->Add("Switch back to " + previous->tag);
+    }
+    const auto details = dialog->Add(Compatible(*r) ? "Release notes and source"
+                                     : fmt::format("Requires {} MiB   Details", r->minimumMiB));
+    dialog->Open();
+    const auto choice = dialog->GetSelectedItem();
+    if (!dialog->IsConfirmed() || choice < 0)
+      return;
+    if (choice == details)
+    {
+      auto* viewer = windows.GetWindow<CGUIDialogTextViewer>(WINDOW_DIALOG_TEXT_VIEWER);
+      if (!viewer)
+        return;
+      viewer->SetHeading(fmt::format("{}   {}", r->title, r->tag));
+      viewer->SetText(fmt::format("https://github.com/{}/releases/tag/{}\n{} bytes\n\n{}",
+                                  r->repository, r->tag, r->zipSize, r->notes));
+      viewer->Open();
+      return;
+    }
+    if (active != ActiveHash(*r))
+      throw std::runtime_error("The installed version changed. Reopen the game to continue.");
+    if (choice == download)
+    {
+      if (CGUIDialogYesNo::ShowAndGetInput(
+              r->title, fmt::format("Download {} from {}?[CR]{} bytes. The game will not start.",
+                                    r->tag, r->repository, r->zipSize)) &&
+          Install(*r, launcher))
+        ShowOKDialogText(r->title, "Installed. Choose Play when ready.");
+    }
+    else if (choice == restore && previous)
+    {
+      if (!CGUIDialogYesNo::ShowAndGetInput(
+              r->title, "Use the previous installation and its game data? The current folder will be kept."))
+        return;
+      const auto oldLauncher = ManagedLauncher(*previous, previous->zipSha256);
+      if (!LauncherMatches(*previous, oldLauncher))
+        throw std::runtime_error("The previous executable failed verification.");
+      ActivateSlot(*previous);
+      ShowOKDialogText(r->title, "Previous version restored.");
+    }
+    else if (choice == play)
+    {
+      auto check = *r;
+      if (update)
+        check.launcherSha256 = recorded ? recorded->launcherSha256 : std::string{};
+      if (!LauncherMatches(check, launcher))
+        throw std::runtime_error("The installed version cannot be verified. Check for updates.");
+      Launch(launcher, tile.GetPath());
+    }
+  }
+  catch (const std::exception& e)
+  {
+    ShowOKDialogText(r->title, std::string(e.what()));
   }
 }
 

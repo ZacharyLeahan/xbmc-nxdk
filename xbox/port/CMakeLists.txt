@@ -808,7 +808,10 @@ if(KODI_XODK)
   configure_file("${NATIVE_PORT_DIR}/BundledCatalog.h.in" "${CMAKE_CURRENT_BINARY_DIR}/BundledCatalog.h" @ONLY)
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
   set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
-  target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp")
+  set(XBOX_ADDONS_DIR "${XBOX_WEB_DIR}/../addons")
+  set_property(SOURCE xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
+               APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
+  target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp" "${XBOX_ADDONS_DIR}/XboxAddons.cpp")
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
   # Build only the WebP decoder used by the movie poster importer.
   FetchContent_Declare(xbox_webp

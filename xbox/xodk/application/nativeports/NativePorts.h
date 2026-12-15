@@ -11,6 +11,11 @@ bool CouldBeStandalone(const CFileItem& item);
 void AddStandalone(CFileItemList& rows, const CFileItemList& installed);
 void RefreshStatus(CFileItem& tile);
 bool CheckForUpdates();
+// The Xbox add-on browser only manages standalone catalog games. Never adopt a
+// user's external installation or launch a game as a side effect of an install.
+void DescribePackage(CFileItem& tile);
+void ManagePackage(const CFileItem& tile);
+
 bool PrefersPort(const CFileItem& tile);
 bool RememberVersion(const CFileItem& tile, bool port);
 // Returns a launch path once setup and any required ROM checks are complete.

@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "XboxAddons.h"
+
+#include "../nativeports/NativePorts.h"
+#include "FileItem.h"
+#include "messaging/helpers/DialogOKHelper.h"
+#include "utils/Variant.h"
+
+namespace KODI::Xbox::Addons
+{
+namespace
+{
+void Row(CFileItemList& items, const std::string& key, const std::string& label,
+         const std::string& icon, bool folder = true)
+{
+  auto item = std::make_shared<CFileItem>("addons://xbox/" + key, folder);
+  item->SetLabel(label);
+  item->SetLabelPreformatted(true);
+  item->SetArt("icon", icon);
+  if (key == "games/")
+    item->SetSpecialSort(SortSpecialOnTop);
+  items.Add(item);
+}
+} // namespace
+
+void AddRoot(CFileItemList& items)
+{
+  Row(items, "", "Xbox add-ons", "DefaultAddonGame.png");
+}
+
+bool List(const std::string& section, CFileItemList& items)
+{
+  if (section.empty())
+  {
+    items.SetLabel("Xbox add-ons");
+    Row(items, "games/", "Get games", "DefaultAddonGame.png");
+    Row(items, "installed/", "Installed games", "DefaultAddonsInstalled.png");
+    Row(items, "updates/", "Available game updates", "DefaultAddonsUpdates.png");
+    Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
+    return true;
+  }
+  if (section != "games" && section != "installed" && section != "updates")
+    return false;
+
+  items.SetLabel(section == "games" ? "Get games" :
+                 section == "installed" ? "Installed games" : "Available game updates");
+  CFileItemList catalog;
+  CFileItemList external;
+  // A package manager must never take ownership of a manually installed title.
+  NativePorts::AddStandalone(catalog, external);
+  for (const auto& item : catalog)
+  {
+    const auto status = item->GetProperty("native.availability").asString();
+    if ((section == "installed" && status == "Available to install") ||
+        (section == "updates" && status != "Update available"))
+      continue;
+    NativePorts::DescribePackage(*item);
+    items.Add(item);
+  }
+  if (items.IsEmpty())
+    Row(items, "refresh", section == "updates" ? "No updates listed. Check again"
+                                               : "No managed games. Refresh catalog",
+        "DefaultNetwork.png", false);
+  return true;
+}
+
+bool Open(const CFileItem& item)
+{
+  if (item.IsPath("addons://xbox/refresh"))
+  {
+    if (NativePorts::CheckForUpdates())
+      KODI::MESSAGING::HELPERS::ShowOKDialogText("Get games", "Game catalog refreshed.");
+    return true;
+  }
+  if (item.HasProperty("Xbox.Package"))
+  {
+    NativePorts::ManagePackage(item);
+    return true;
+  }
+  return false;
+}
+} // namespace KODI::Xbox::Addons

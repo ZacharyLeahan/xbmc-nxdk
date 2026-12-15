@@ -8,6 +8,10 @@
 
 #include "AddonsDirectory.h"
 
+#ifdef KODI_XODK_APPLICATION
+#include "XboxAddons.h"
+#endif
+
 #include "FileItem.h"
 #include "ServiceBroker.h"
 #include "URL.h"
@@ -602,6 +606,9 @@ static bool Repos(const CURL& path, CFileItemList &items)
 static void RootDirectory(CFileItemList& items)
 {
   items.SetLabel(g_localizeStrings.Get(10040));
+#ifdef KODI_XODK_APPLICATION
+  KODI::Xbox::Addons::AddRoot(items);
+#endif
   {
     CFileItemPtr item(new CFileItem("addons://user/", true));
     item->SetLabel(g_localizeStrings.Get(24998));
@@ -667,6 +674,10 @@ bool CAddonsDirectory::GetDirectory(const CURL& url, CFileItemList &items)
     RootDirectory(items);
     return true;
   }
+#ifdef KODI_XODK_APPLICATION
+  else if (endpoint == "xbox")
+    return KODI::Xbox::Addons::List(path.GetFileName(), items);
+#endif
   else if (endpoint == "user")
   {
     UserInstalledAddons(path, items);

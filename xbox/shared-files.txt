@@ -2009,7 +2009,6 @@ xbmc/addons/gui/GUIHelpers.cpp
 xbmc/addons/gui/GUIHelpers.h
 xbmc/addons/gui/GUIViewStateAddonBrowser.cpp
 xbmc/addons/gui/GUIViewStateAddonBrowser.h
-xbmc/addons/gui/GUIWindowAddonBrowser.cpp
 xbmc/addons/gui/GUIWindowAddonBrowser.h
 xbmc/addons/gui/skin/SkinTimer.cpp
 xbmc/addons/gui/skin/SkinTimer.h
