@@ -183,6 +183,7 @@ std::map<std::string, Cartridge> CartridgeNames(const std::string& ini)
 struct GameMap : std::map<std::string, CFileItemPtr>
 {
   GameWallIndex* index{};
+  std::function<bool()> onRecord;
 };
 using History = std::map<std::string, std::string>;
 
@@ -337,6 +338,10 @@ void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item
     return;
   }
   GameMap one;
+  // Abort before publication. Closing the uncommitted SQLite connection
+  // rolls the index back, including its previous generation stamp.
+  if (games.onRecord && !games.onRecord())
+    throw std::runtime_error("Games index canceled");
   if (auto existing = games.index->Find(key))
     one.emplace(key, existing);
   MergeVersion(one, key, item, platform, method, history);
@@ -765,7 +770,8 @@ bool UsePagedGameWall()
   return KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024;
 }
 
-std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(bool buildIfMissing)
+std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(
+    bool buildIfMissing, const std::function<bool()>& onRecord)
 {
   static std::mutex buildMutex;
   std::lock_guard lock(buildMutex);
@@ -792,7 +798,7 @@ std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(bool buil
     CLog::Log(LOGNOTICE, "Building the paged Games index");
     db->Begin();
     CFileItemList unused;
-    if (!ReadDirectory(CURL("consoles://library/"), unused, {}, db.get()))
+    if (!ReadDirectory(CURL("consoles://library/"), unused, {}, db.get(), onRecord))
       throw std::runtime_error("Cannot index the Games library");
     db->Finish(generation);
     CLog::Log(LOGNOTICE, "Paged Games index ready");
@@ -810,7 +816,8 @@ bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& item
   }
 }
 
-bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted, GameWallIndex* index)
+bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted, GameWallIndex* index,
+                                             const std::function<bool()>& onRecord)
 {
   if (!index && wanted.empty() && url.Get() == "consoles://library/" && UsePagedGameWall())
   {
@@ -1013,6 +1020,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     const auto history = ReadGameLaunchTimes();
     GameMap games;
     games.index = index;
+    games.onRecord = onRecord;
     if (wanted.empty() || wanted == "Nintendo 64")
       AddCartridges(games, history, previewOnly);
     if ((wanted.empty() || wanted == NesPlatform) && (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& launch) {

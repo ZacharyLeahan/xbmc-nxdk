@@ -545,3 +545,12 @@ files. The clip's initial black frame was a poor still for review.
 64 MiB xemu with 970 games saw two regions for the same synthetic ID,
 offered manual thumbnail review and left assignments unchanged on Back.
 Verified media remained cached as disclosed at the confirmation prompt.
+
+Physical follow-up build
+`3a1af4b8be73278458db233ec1ebc0b0ea1944213a5b977a8009efffa40cbb8f`
+showed the running entry count. B at about 935 entries returned to the browser.
+The old SQLite generation, 1,317 games and 1,364 paths survived. Retrying
+published a new generation and the same counts. The same archive now showed
+a gameplay frame next to its poster, using a forward keyframe seek out of
+the fade. The 256×192 JPEG changed from mean RGB (1, 1, 1) to (88, 83, 49).
+There is a bounded fallback to the first frame for unseekable or dark clips.

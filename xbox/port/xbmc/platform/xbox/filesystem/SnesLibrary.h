@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
+#include <functional>
 #include <string>
 #include "filesystem/IDirectory.h"
 inline constexpr int N64IndexCache = 7354;
@@ -15,11 +16,13 @@ class CConsoleDirectory : public IDirectory
 {
 public:
   bool GetDirectory(const CURL& url, CFileItemList& items) override;
-  std::unique_ptr<GameWallIndex> OpenWallIndex(bool buildIfMissing = true);
+  std::unique_ptr<GameWallIndex> OpenWallIndex(
+      bool buildIfMissing = true, const std::function<bool()>& onRecord = {});
   bool AllowAll() const override { return true; } // The index contains only supported ROM files.
   DIR_CACHE_TYPE GetCacheType(const CURL&) const override { return DIR_CACHE_NEVER; }
 private:
-  bool ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted, GameWallIndex* index = nullptr);
+  bool ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted, GameWallIndex* index = nullptr,
+                     const std::function<bool()>& onRecord = {});
 };
 }
 std::string ReadSnesOverview(const std::string& path);

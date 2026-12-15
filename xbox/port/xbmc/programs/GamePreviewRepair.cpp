@@ -66,24 +66,45 @@ bool WhileBusy(Function work,
   bool completed;
   if (progress)
   {
+    const bool indexing = checked && total < 0;
+    if (indexing && done.Wait(std::chrono::milliseconds(120)))
+    {
+      worker.get();
+      return true;
+    }
     progress->SetHeading(heading);
     progress->SetCanCancel(true);
     progress->SetPercentage(0);
+    if (indexing)
+      progress->SetText("Preparing Games index…");
     progress->Open();
+    if (indexing)
+      progress->ShowProgressBar(false);
     while (!done.Wait(std::chrono::milliseconds(16)) && !progress->IsCanceled())
     {
-      if (checked)
+      if (indexing)
+        progress->SetText(StringUtils::Format("Building Games index… {} entries checked", checked->load()));
+      else if (checked)
       {
         const int count = checked->load();
         progress->SetText(count < total
                               ? StringUtils::Format(g_localizeStrings.Get(39465), count, total)
                               : g_localizeStrings.Get(39466));
       }
-      progress->SetPercentage(percentage->load());
+      if (!indexing)
+        progress->SetPercentage(percentage->load());
       progress->Progress();
     }
     completed = !progress->IsCanceled();
+    if (!completed)
+    {
+      cancel = true;
+      progress->SetText("Canceling…");
+      while (worker.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready)
+        progress->Progress();
+    }
     progress->Close();
+    progress->ShowProgressBar(true);
   }
   else
     completed = CGUIDialogBusy::WaitOnEvent(done, 100, true);
@@ -996,9 +1017,23 @@ void AuditInstalledGameMedia()
     std::unique_ptr<GameWallIndex> index;
     if (!WhileBusy([&](const std::atomic<bool>& cancel) {
           if (!cancel)
-            index = XFILE::CConsoleDirectory().OpenWallIndex();
-        }) || !index)
+          {
+            try
+            {
+              index = XFILE::CConsoleDirectory().OpenWallIndex(true, [&] {
+                ++checked;
+                return !cancel;
+              });
+            }
+            catch (const std::exception&)
+            {
+              if (!cancel)
+                throw;
+            }
+          }
+        }, &percent, 39453, &checked, -1) || !index)
       return;
+    checked = 0;
     const int total = index->Count({}, false);
     if (!total)
     {

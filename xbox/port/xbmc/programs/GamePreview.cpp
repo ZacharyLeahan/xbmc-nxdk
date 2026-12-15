@@ -94,6 +94,21 @@ int64_t Seek(void* opaque, int64_t offset, int origin)
   return file.Seek(offset, origin & ~AVSEEK_FORCE);
 }
 
+// A trailer may start with several seconds of black. Sample the interior
+// so letterboxing and a few pixels of compression noise cannot pass a fade.
+bool HasPicture(const std::vector<uint8_t>& bgra)
+{
+  unsigned lit = 0;
+  for (unsigned y = height / 8; y < height * 7 / 8; y += 8)
+    for (unsigned x = width / 8; x < width * 7 / 8; x += 8)
+    {
+      const auto* p = &bgra[4 * (width * y + x)];
+      if (p[0] + p[1] * 2 + p[2] > 4 * 48 && ++lit >= 24)
+        return true;
+    }
+  return false;
+}
+
 struct Decoder
 {
   XFILE::CFile file;
@@ -252,6 +267,10 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     if (!d.frame) return;
     const double fps = av_q2d(av_guess_frame_rate(d.format, stream, nullptr));
     const double step = std::isfinite(fps) && fps >= 1 && fps <= 120 ? 1.0 / fps : 1.0 / 30;
+    // Only seek in indexed MP4 stills. Keep XMV's first packet and leave
+    // the decoder probe and the wall's timed playback path unchanged.
+    const auto stillDeadline = Clock::now() + std::chrono::milliseconds(650);
+    bool attemptedSeek = false;
     double last = -step, first = NAN, lastShown = -1;
     Clock::time_point start;
     std::vector<uint8_t> pixels(probe ? 0 : width * height * 4);
@@ -288,13 +307,15 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
         if (relative >= last && relative < t + 2) t = relative;
       }
       last = t;
-      if (t - lastShown < 1.0 / 16) continue;
+      if (firstOnly && frames->serial && Clock::now() >= stillDeadline)
+        return;
+      if (t - lastShown < (firstOnly ? 0.15 : 1.0 / 16)) continue;
       if (lastShown < 0) start = Clock::now();
       const auto due = start + std::chrono::milliseconds(static_cast<int64_t>(t * 1000));
-      while (!frames->cancel && Clock::now() < due)
+      while (!firstOnly && !frames->cancel && Clock::now() < due)
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
       if (frames->cancel) return;
-      if (lastShown >= 0 && Clock::now() - due > std::chrono::milliseconds(150)) continue;
+      if (!firstOnly && lastShown >= 0 && Clock::now() - due > std::chrono::milliseconds(150)) continue;
       auto* f = d.frame;
       d.scaler = sws_getCachedContext(d.scaler, f->width, f->height, static_cast<AVPixelFormat>(f->format),
                                       width, height, AV_PIX_FMT_BGRA, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
@@ -302,6 +323,37 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
       uint8_t* dest[] = {pixels.data(), nullptr, nullptr, nullptr};
       int pitch[] = {width * 4, 0, 0, 0};
       if (sws_scale(d.scaler, f->data, f->linesize, 0, f->height, dest, pitch) != static_cast<int>(height)) return;
+      if (firstOnly && !HasPicture(pixels))
+      {
+        if (!frames->serial)
+        {
+          frames->pixels = pixels;
+          ++frames->serial;
+        }
+        if (!attemptedSeek && URIUtils::HasExtension(path, ".mp4") &&
+            d.format->duration > 4 * AV_TIME_BASE)
+        {
+          attemptedSeek = true;
+          const auto offset = std::min<int64_t>(5 * AV_TIME_BASE, d.format->duration / 3);
+          const auto key = av_rescale_q(offset, AVRational{1, AV_TIME_BASE}, stream->time_base);
+          // Seek forward first. A long GOP can otherwise land back on
+          // the opening fade and consume the entire still budget.
+          if (av_seek_frame(d.format, video, key, 0) == 0 ||
+              av_seek_frame(d.format, video, key, AVSEEK_FLAG_BACKWARD) == 0)
+          {
+            avcodec_flush_buffers(d.codec);
+            eof = false;
+            first = NAN;
+            last = -step;
+            lastShown = -1;
+            continue;
+          }
+        }
+        if (t >= 2)
+          return;
+        lastShown = t;
+        continue;
+      }
       const auto sar = av_guess_sample_aspect_ratio(d.format, stream, f);
       std::lock_guard<std::mutex> lock(frames->mutex);
       frames->aspect = float(f->width) / f->height * (sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1);
