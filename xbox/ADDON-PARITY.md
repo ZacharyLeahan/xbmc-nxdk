@@ -327,7 +327,21 @@ entries are labeled. Long-form resume follows the Kodi ignore thresholds.
 series → season → episode. Listings use Estuary's detailed chooser and show
 the server overview, or the supported format if no synopsis was supplied.
 Search includes episodes. Recently added sorts by creation date on the server.
-These lists use generic icons and fetch 12 records at a time.
+The chooser fetches 12 records at a time. When the server advertises a
+primary image, Kodi requests a JPEG at up to 144 × 180. It checks the file
+size (64 KiB maximum) and frame dimensions before display. The page stops
+starting image requests after three seconds. Missing or unusable images and
+low scratch space fall back to generic icons. Leaving the page drops its
+temporary files.
+
+**Poster regression.** Build
+`6831a39000fd929a5dfdad76a67d17a604d38404839e8f6244d02bed1e54044e`
+on the physical 128 MiB Xbox and its 64 MiB xemu variant displayed a mixed
+page of three generated movies with art and three episodes without it. The
+physical Xbox offered Clockwork at 3:57 and played past the 4:01 mark.
+The 64 MiB guest reported 10,240,000 free bytes in the chooser and 8,257,536
+during Chromatic playback. Both clients returned HTTP 204 on logout and
+left no page staging directories. No private library was connected.
 
 Build `899dbaba186900134e452561c58a9fc7fd68b010bd9aa36b1920b3f292800f32`
 on the 128 MiB Xbox and the corresponding 64 MiB guest used a non-admin

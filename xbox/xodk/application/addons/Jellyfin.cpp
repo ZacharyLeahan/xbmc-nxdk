@@ -2,6 +2,10 @@
 #include "Jellyfin.h"
 
 #include "AddonUI.h"
+#include "Poster.h"
+#include "StagedTree.h"
+#include "StorageBudget.h"
+#include <memory>
 #include "AtomicFile.h"
 #include "FileItem.h"
 #include "ServiceBroker.h"
@@ -109,7 +113,8 @@ struct Socket
 
 // Direct HTTP on an explicitly selected private network. Never follow redirects
 // with a user credential. HTTP/1.0 keeps the bounded JSON responses unchunked.
-Json Request(const Session& server, const std::string& path, const std::string& body = {})
+std::string Receive(const Session& server, const std::string& path, const std::string& body,
+                    bool image)
 {
   Socket stream;
   sockaddr_in address{};
@@ -117,14 +122,15 @@ Json Request(const Session& server, const std::string& path, const std::string& 
   address.sin_port = htons(server.port);
   if (stream.fd < 0 || inet_pton(AF_INET, server.host.c_str(), &address.sin_addr) != 1)
     throw std::runtime_error("Invalid network address.");
-  int timeout = 6000;
+  int timeout = image ? 1500 : 6000;
   setsockopt(stream.fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
   setsockopt(stream.fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
   if (connect(stream.fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0)
     throw std::runtime_error("Cannot reach Jellyfin. Check the server address and port.");
   auto query = std::string(body.empty() ? "GET " : "POST ") + path + " HTTP/1.0\r\nHost: " +
       server.Address() + "\r\n" + server.Header() +
-      "Connection: close\r\nAccept: application/json\r\nAccept-Encoding: identity\r\n";
+      "Connection: close\r\nAccept: " + (image ? "image/jpeg" : "application/json") +
+      "\r\nAccept-Encoding: identity\r\n";
   if (!body.empty())
     query += "Content-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n";
   query += "\r\n" + body;
@@ -137,7 +143,7 @@ Json Request(const Session& server, const std::string& path, const std::string& 
   }
   std::string data;
   char block[2048];
-  const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+  const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(image ? 2 : 15);
   for (;;)
   {
     const auto count = recv(stream.fd, block, sizeof(block), 0);
@@ -145,7 +151,7 @@ Json Request(const Session& server, const std::string& path, const std::string& 
       throw std::runtime_error("Jellyfin stopped responding.");
     if (count == 0)
       break;
-    if (data.size() + count > 160 * 1024)
+    if (data.size() + count > (image ? 68 : 160) * 1024)
       throw std::runtime_error("Jellyfin response too large. Try a narrower search.");
     data.append(block, count);
   }
@@ -159,7 +165,16 @@ Json Request(const Session& server, const std::string& path, const std::string& 
     throw std::runtime_error("Access denied. Check Quick Connect and sign in again.");
   if (code != "200")
     throw std::runtime_error("Jellyfin request failed. Check your server settings.");
-  auto result = Json::parse(data.begin() + end + 4, data.end(), nullptr, false);
+  data.erase(0, end + 4);
+  return data;
+}
+
+Json Request(const Session& server, const std::string& path, const std::string& body = {})
+{
+  const auto data = Receive(server, path, body, false);
+  if (data.empty())
+    return {};
+  auto result = Json::parse(data, nullptr, false);
   if (result.is_discarded())
     throw std::runtime_error("Jellyfin returned invalid data.");
   return result;
@@ -242,7 +257,8 @@ bool Connect(Session& server)
 
 struct Movie
 {
-  std::string title, id, extension, description;
+  std::string title, id, extension, description, poster;
+  bool hasImage{false};
 };
 
 std::string Supported(const Json& source)
@@ -384,6 +400,8 @@ Movie Describe(const Json& row, const Shelf& shelf)
 {
   Movie entry;
   entry.id = Field(row, "Id");
+  const auto tags = row.find("ImageTags");
+  entry.hasImage = tags != row.end() && tags->is_object() && !Field(*tags, "Primary").empty();
   entry.title = DisplayText(Field(row, "Name"), 160);
   if (entry.title.empty())
     entry.title = "Untitled";
@@ -417,6 +435,41 @@ Movie Describe(const Json& row, const Shelf& shelf)
   return entry;
 }
 
+// Hold a page of small posters only while its chooser is alive. Credentials
+// never appear in a URL, filename, Kodi item, log message or persistent cache.
+void ReadPosters(const Session& server, std::vector<Movie>& movies,
+                 std::unique_ptr<StagedTree>& scratch, const std::atomic<bool>& cancel)
+{
+  try
+  {
+    auto space = StorageBudget::ForPath("E:\\");
+    if (!space.Reserve(2 * 1024 * 1024))
+      return;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    for (size_t i = 0; i < movies.size(); ++i)
+    {
+      auto& movie = movies[i];
+      if (!movie.hasImage)
+        continue;
+      if (cancel || std::chrono::steady_clock::now() >= deadline)
+        break;
+      if (!scratch)
+        scratch = std::make_unique<StagedTree>("E:\\JellyfinPage");
+      const auto jpeg = Receive(server, "/Items/" + movie.id +
+          "/Images/Primary?maxWidth=144&maxHeight=180&format=Jpg&quality=75", {}, true);
+      if (!Thumbnail(jpeg) || cancel)
+        continue;
+      const auto file = scratch->Path() + "\\" + std::to_string(i) + ".jpg";
+      if (AtomicFile::WriteAtomic(file, jpeg))
+        movie.poster = file;
+    }
+  }
+  catch (const std::exception&)
+  {
+    // An unavailable picture or scratch drive must not block direct play.
+  }
+}
+
 int ChooseTitle(const Shelf& shelf, const std::vector<Movie>& movies, int next, int back, int focus)
 {
   auto* menu = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
@@ -432,7 +485,7 @@ int ChooseTitle(const Shelf& shelf, const std::vector<Movie>& movies, int next, 
     item.SetLabel2(entry.description);
     const auto* icon = shelf.Folder() ? "DefaultFolder.png" : "DefaultMovies.png";
     item.SetArt("icon", icon);
-    item.SetArt("thumb", icon);
+    item.SetArt("thumb", entry.poster.empty() ? icon : entry.poster);
     menu->Add(item);
   }
   if (next >= 0)
@@ -454,7 +507,8 @@ bool List(const Session& server, const Shelf& shelf)
   {
     std::vector<Movie> movies;
     size_t total = 0;
-    if (!AddonUI::Run(name, "Reading library…", [&](const auto&, auto&) {
+    std::unique_ptr<StagedTree> scratch;
+    if (!AddonUI::Run(name, "Reading library…", [&](const auto& cancel, auto&) {
           const auto data = Request(server, shelf.Target(start, page));
           const auto rows = data.find("Items");
           if (rows == data.end() || !rows->is_array() || rows->size() > page)
@@ -467,6 +521,7 @@ bool List(const Session& server, const Shelf& shelf)
             if (Identifier(entry.id))
               movies.emplace_back(std::move(entry));
           }
+          ReadPosters(server, movies, scratch, cancel);
         }))
       return false;
     if (movies.empty())
