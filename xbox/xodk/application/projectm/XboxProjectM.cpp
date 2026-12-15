@@ -31,12 +31,20 @@ public:
     : engine(Settings(width, height, directory), projectM::FLAG_DISABLE_PLAYLIST_LOAD)
   {
     if (!presetPath.empty())
+    {
       engine.addPresetURL(presetPath, presetName, {3, 3});
+      names.push_back(presetName);
+    }
     for (const auto* name : {"Circles", "Orbits", "Stereo lines"})
+    {
       engine.addPresetURL(directory + "\\" + name + ".milk", name, {3, 3});
+      names.emplace_back(name);
+    }
     engine.selectPreset(0, true);
   }
   projectM engine;
+  std::vector<std::string> names;
+  int pending{-1};
 };
 
 XboxProjectM::XboxProjectM(int width, int height, const std::string& directory,
@@ -46,6 +54,11 @@ XboxProjectM::~XboxProjectM() = default;
 
 void XboxProjectM::Render(short (&pcm)[2][512])
 {
+  if (m_impl->pending >= 0)
+  {
+    m_impl->engine.selectPreset(static_cast<unsigned>(m_impl->pending), true);
+    m_impl->pending = -1;
+  }
   m_impl->engine.pcm()->addPCM16(pcm);
   m_impl->engine.renderFrame();
 }
@@ -67,4 +80,30 @@ void XboxProjectM::ToggleLock()
 {
   auto& engine = m_impl->engine;
   engine.setPresetLock(!engine.isPresetLocked());
+}
+
+bool XboxProjectM::Locked() const
+{
+  return m_impl->engine.isPresetLocked();
+}
+
+unsigned XboxProjectM::Selected() const
+{
+  unsigned index = 0;
+  m_impl->engine.selectedPresetIndex(index);
+  return index;
+}
+
+const std::vector<std::string>& XboxProjectM::Presets() const
+{
+  return m_impl->names;
+}
+
+void XboxProjectM::Select(unsigned index)
+{
+  if (index >= m_impl->engine.getPlaylistSize())
+    return;
+  // Change GL resources inside the next captured render state.
+  m_impl->pending = static_cast<int>(index);
+  m_impl->engine.setPresetLock(true);
 }

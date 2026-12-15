@@ -92,6 +92,17 @@ bool CButtonTranslator::Load()
           success |= LoadKeymap(files[fileIndex]->GetPath());
       }
 
+#ifdef KODI_XODK_APPLICATION
+      // Supply XID defaults before device and user overrides. The classic
+      // projectM renderer has no binary add-on preset dialog.
+      if (dir == DIRS_TO_CHECK.front())
+      {
+        auto& visual = m_translatorMap[WINDOW_VISUALISATION];
+        MapAction(KEY_BUTTON_Y, "ShowPreset", visual);
+        MapAction(KEY_BUTTON_BACK, "Back", visual);
+      }
+#endif
+
       // Load mappings for any HID devices we have connected
       for (const auto& device : m_deviceList)
       {

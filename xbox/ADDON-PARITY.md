@@ -15,13 +15,13 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. Physical checks pending. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested the editor only. |
-| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
+| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | 64 MiB xemu passed verified backup, corruption rejection, recovery and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | 128 MiB xemu passed the OSD with a test provider. Live account and download host pending. |
-| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Live in 64 MiB xemu, saved forecast after reboot. Invalid CA test in 128 MiB. Physical pending. |
-| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | xemu tested palette timeout, persistence, removal and classic presets. Physical pending. |
+| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London city selection and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
+| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical preview, timeout, save, preset selection and browsing with audio passed. See resource tests below. |
 
 For each package test, record the build, console RAM, target, input, expected and
 observed behavior. Repeat with no network, insufficient storage, a canceled transfer
@@ -284,6 +284,13 @@ API host and the absence of fixture strings.
 
 ## Weather
 
+Physical 128 MiB, build `ee7a3ebe80ec7d8d00bfc2f93010d3ba6e0bf0ecb4188acd80479fbecff6972a`.
+Typed the test city London using Kodi Input.SendText and confirmed the
+lookup and result using the virtual controller. Eight matches appeared.
+London, England showed 55°F, overcast, 86% humidity, a 04:00 city time
+stamp and seven daily cards. No personal location was used.
+
+
 Xbox add-ons → Weather uses the [Open-Meteo forecast API](https://open-meteo.com/en/docs)
 and its [GeoNames city search](https://open-meteo.com/en/docs/geocoding-api).
 Credit Open-Meteo and GeoNames under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -329,3 +336,25 @@ with classic MilkDrop selected. Disable before removing a resource.
   fell back to the stock Circles preset. The test restored the original file.
   These are Kodi action and screenshot checks. They do not measure frame
   rate, HDMI sound or physical controller behavior.
+
+
+## Physical radio and resource checks
+
+On the 128 MiB console the same build as the Black shortcut test refused an
+offline.invalid playlist entry, then streamed Groove Salad and Drone Zone.
+Cam Link stereo RMS over short PCM samples was −18.3/−18.5 dBFS and
+−14.6/−14.1 dBFS respectively, versus digital silence idle. A paused and
+resumed (speed 0 then 1). B stopped both streams and cleared active players.
+Automatic MilkDrop started with Circles, then Solar tide after installation.
+
+The Weather test build added Y for presets. The physical Back button now
+returns to browsing. Profile keymaps can override these defaults. Choose a
+preset to lock it for this listening session or resume automatic rotation.
+A new song starts with the enabled profile preset. Solar tide survived a
+relaunch. Choosing Orbits, canceling another choice and resuming rotation
+worked. Audio continued in the browser (−17.2/−15.4 dBFS). Previewing Prism
+bloom left omega-solar.milk selected. Ember reverted after timeout and kept
+its orange accent after explicit confirmation. A subsequent 64 MiB xemu build
+opened the same picker through Input.ContextMenu during a generated tone,
+with 9,748,480 bytes free at one sample. Cancel kept Stereo lines selected.
+Returning to Home left one player active. These memory samples are not peaks.

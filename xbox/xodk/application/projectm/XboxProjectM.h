@@ -2,6 +2,7 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <vector>
 
 class XboxProjectM
 {
@@ -12,6 +13,10 @@ public:
   void Render(short (&pcm)[2][512]);
   void ChangePreset(int direction);
   void ToggleLock();
+  bool Locked() const;
+  unsigned Selected() const;
+  const std::vector<std::string>& Presets() const;
+  void Select(unsigned index);
 private:
   class Impl;
   std::unique_ptr<Impl> m_impl;
