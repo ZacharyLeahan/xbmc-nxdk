@@ -69,6 +69,25 @@ For Master System cartridges, the indexer also recognizes the tested CoinOPS `SM
 
 For homebrew or prototypes without published covers, a title screen from the exact build makes a useful alternative. Game covers, screenshots and personal catalogs stay in the user profile. See the [platform logo credits](GAME-LOGO-CREDITS.md) for the marks shipped with the skin.
 
+### Get homebrew title images
+
+In Xbox add-ons → Find game artwork and previews, scan Xbox games. If a
+matching title still needs a thumbnail, **Get homebrew title images** offers a
+small starter pack without a manual index. Confirm to cache both title screens
+from the game authors' public GitHub repositories. This fixed list avoids
+building a web query from your library. Existing verified files are reused.
+Check Preview exact matches before applying. Local choices keep priority.
+
+* [Brick & Mortal](https://github.com/kooscode/brick_and_mortal/blob/23379cb944a44d1849f4c04f256160a46cf9b73c/docs/images/title.jpg)
+  by kooscode, repository marked Unlicense.
+* [Neverball](https://github.com/ZacharyLeahan/neverball-nxdk/blob/c8f2b062aa811c02cf081f3ffa4cd9019fbf72e3/doc/images/readme/neverball-title.jpg)
+  by the Neverball contributors, Xbox port by Zach Leahan.
+  [Project licensing and exceptions](https://github.com/ZacharyLeahan/neverball-nxdk/blob/c8f2b062aa811c02cf081f3ffa4cd9019fbf72e3/LICENSE.md)
+  describe GPL-2.0-or-later with separate notices for assets.
+
+Only URLs, sizes and digests ship here. The original title screens use a
+landscape layout. The Xbox still accepts your own packs.
+
 ### Fetch missing assets from a verified pack
 
 The **Download missing media from a pack** command appears after an installed

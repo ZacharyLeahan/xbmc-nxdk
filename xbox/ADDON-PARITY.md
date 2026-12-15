@@ -185,8 +185,23 @@ Neverball thumbnail fixture. A deliberately incorrect SHA-256 failed. The
 corrected pack downloaded one 47,381 byte file. Preview showed the icon.
 Apply changed coverage from 966 to 967 and a separate FTP readback matched
 the original bytes and one database assignment. No test artwork ships.
-This requires an index from a pack author. There is no bundled online
-artwork collection. See [authoring and trust](GAMES-ARTWORK.md#fetch-missing-assets-from-a-verified-pack).
+Custom downloads require an index. Two homebrew title images have built-in recipes. See [authoring and trust](GAMES-ARTWORK.md#fetch-missing-assets-from-a-verified-pack).
+
+### Physical online artwork checks
+
+The physical 128 MiB Xbox rejected a deliberately incorrect digest for
+Team Kodi's public Estuary icon with no cache file or change to the two
+existing assignments. The corrected pack downloaded all 47,381 bytes, still
+without changing assignments. Preview and explicit confirmation created
+one assignment on Pack Demo, a synthetic title. The wall displayed the icon.
+
+Build `fead61109d7ecf7c29c32b5ff023a0fbec8fcf1363ca2c4cf64f333b37b313ca`
+then offered the [homebrew title images](GAMES-ARTWORK.md#get-homebrew-title-images).
+FTP readback matched both published JPEGs, 236,118 and 45,588 bytes. Preview
+showed both. Apply raised the thumbnail count from three to five, removed
+the starter prompt and displayed both on the Xbox wall. On 128 MiB xemu an
+existing Neverball choice was skipped. Only Brick & Mortal appeared in
+Preview exact matches. No library entries were transmitted to a search service.
 
 ## Controller shortcuts
 

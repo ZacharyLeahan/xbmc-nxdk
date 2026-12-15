@@ -713,11 +713,19 @@ bool ImportInstaller(Coverage& result, const std::string& root)
   return files.size() > skipped;
 }
 
-bool DownloadPack(Coverage& result)
+bool NeedsMedia(const MissingAsset& gap, const KODI::Xbox::MediaPack::Entry& item)
+{
+  return !gap.protectedChoice && gap.candidates.empty() &&
+         (gap.kind == Asset::Cover) == item.cover &&
+         StringUtils::EqualsNoCase(gap.platform, item.platform) &&
+         StringUtils::EqualsNoCase(gap.label, item.title);
+}
+
+bool DownloadPack(Coverage& result, bool starter)
 {
   namespace Pack = KODI::Xbox::MediaPack;
   auto file = CSpecialProtocol::TranslatePath("special://profile/game-media.jsonl");
-  if (!XFILE::CFile::Exists(file))
+  if (!starter && !XFILE::CFile::Exists(file))
   {
     VECSOURCES drives;
     CServiceBroker::GetMediaManager().GetLocalDrives(drives);
@@ -726,21 +734,17 @@ bool DownloadPack(Coverage& result)
       return false;
   }
 
-  const auto match = [](const MissingAsset& gap, const Pack::Entry& item) {
-    return !gap.protectedChoice && gap.candidates.empty() &&
-           (gap.kind == Asset::Cover) == item.cover &&
-           StringUtils::EqualsNoCase(gap.platform, item.platform) &&
-           StringUtils::EqualsNoCase(gap.label, item.title);
-  };
   std::atomic<int> percent{0};
   std::vector<Pack::Entry> selected;
   std::vector<std::string> files;
   try
   {
-    if (!WhileBusy([&](const std::atomic<bool>& cancel) {
+    if (starter)
+      selected = Pack::StarterCovers();
+    else if (!WhileBusy([&](const std::atomic<bool>& cancel) {
           selected = Pack::Select(file, [&](const Pack::Entry& item) {
             return std::any_of(result.gaps.begin(), result.gaps.end(),
-                               [&](const auto& gap) { return match(gap, item); });
+                               [&](const auto& gap) { return NeedsMedia(gap, item); });
           }, cancel);
         }, &percent, 39453))
       return false;
@@ -754,6 +758,8 @@ bool DownloadPack(Coverage& result)
       bytes += entry.bytes;
     if (!CGUIDialogYesNo::ShowAndGetInput(
             "Download game media?",
+            starter ? "Get Brick & Mortal and Neverball title images from GitHub (276 KiB)? "
+                      "Both are cached. Only missing covers are offered for review." :
             StringUtils::Format("Fetch {} {} (up to {} KiB) from GitHub? Requests reveal which "
                                 "files you selected. Only use packs you trust. Review before applying.",
                                 selected.size(), selected.size() == 1 ? "file" : "files",
@@ -791,7 +797,7 @@ bool DownloadPack(Coverage& result)
       continue;
     std::set<std::string> matches;
     for (size_t i = 0; i < files.size(); ++i)
-      if (match(gap, selected[i]))
+      if (NeedsMedia(gap, selected[i]))
         matches.insert(files[i]);
     gap.candidates.assign(matches.begin(), matches.end());
     gap.exact = matches.size() == 1;
@@ -864,10 +870,18 @@ void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false
                  URIUtils::HasExtension(gap.path, ".xbe");
         });
     const int existing = local ? dialog->Add("Import from Xbox Artwork Installer") : -1;
+    const auto& starter = KODI::Xbox::MediaPack::StarterCovers();
+    const bool offerStarter = downloadable && std::any_of(absent.begin(), absent.end(),
+        [&](size_t i) {
+          return std::any_of(starter.begin(), starter.end(),
+                             [&](const auto& entry) { return NeedsMedia(result.gaps[i], entry); });
+        });
+    const int homebrew = offerStarter ? dialog->Add("Get homebrew title images") : -1;
     const int download = downloadable ? dialog->Add("Download missing media from a pack") : -1;
     const int exportRow =
         dialog->Add(StringUtils::Format(g_localizeStrings.Get(39456), result.gaps.size()));
-    dialog->SetSelected(apply >= 0 ? apply : choose >= 0 ? choose : local ? existing : exportRow);
+    dialog->SetSelected(apply >= 0 ? apply : choose >= 0 ? choose : homebrew >= 0 ? homebrew :
+                        local ? existing : exportRow);
     dialog->Open();
     const int action = dialog->GetSelectedItem();
     if (!dialog->IsConfirmed() || action < 0)
@@ -883,9 +897,9 @@ void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false
         exported = false;
       continue;
     }
-    if (action == download)
+    if (action == download || action == homebrew)
     {
-      if (DownloadPack(result))
+      if (DownloadPack(result, action == homebrew))
         exported = false;
       continue;
     }

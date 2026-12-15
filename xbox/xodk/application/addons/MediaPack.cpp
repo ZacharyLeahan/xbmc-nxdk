@@ -59,6 +59,22 @@ Entry Parse(const char* line)
 }
 } // namespace
 
+const std::vector<Entry>& StarterCovers()
+{
+  // Always request the same public set. Only the Xbox knows which of these
+  // titles matched. Original screenshots stay with the respective publishers.
+  static const std::vector<Entry> covers{
+      {"Xbox", "Brick & Mortal",
+       "https://raw.githubusercontent.com/kooscode/brick_and_mortal/"
+       "23379cb944a44d1849f4c04f256160a46cf9b73c/docs/images/title.jpg",
+       "e3f55b2f34262f493ad109134e9ef59765435b386b917f678806917df6306265", ".jpg", 236118, true},
+      {"Xbox", "Neverball",
+       "https://raw.githubusercontent.com/ZacharyLeahan/neverball-nxdk/"
+       "c8f2b062aa811c02cf081f3ffa4cd9019fbf72e3/doc/images/readme/neverball-title.jpg",
+       "27da82e6991ae62261166abc59883d76c28df7d2b6f8ab7458d874dff2ac453d", ".jpg", 45588, true}};
+  return covers;
+}
+
 std::vector<Entry> Select(const std::string& file,
                           const std::function<bool(const Entry&)>& missing,
                           const std::atomic<bool>& cancel)

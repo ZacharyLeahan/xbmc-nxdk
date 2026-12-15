@@ -15,6 +15,7 @@ struct Entry
   bool cover;
 };
 
+const std::vector<Entry>& StarterCovers();
 std::vector<Entry> Select(const std::string& file,
                           const std::function<bool(const Entry&)>& missing,
                           const std::atomic<bool>& cancel);
