@@ -134,7 +134,7 @@ constexpr size_t catalogLimit = 32 * 1024;
 constexpr char catalogCache[] = "special://profile/native-releases.json";
 constexpr char catalogUrl[] =
     "https://raw.githubusercontent.com/ZacharyLeahan/xbmc-nxdk/"
-    "refs/heads/codex/omega-original-xbox/xbox/xodk/application/nativeports/releases.json";
+    "refs/heads/main/xbox/xodk/application/nativeports/releases.json";
 struct Catalog
 {
   int revision;

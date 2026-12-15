@@ -1,6 +1,6 @@
 # Working on the original Xbox port
 
-This fork tracks Team Kodi’s `Omega` maintenance branch. Its default branch is `codex/omega-original-xbox`. XODK builds the primary Xbox player. The patched NXDK build gives us a second implementation to compare. Check the [SDK revisions](README.md#xbox-sdk-revisions) for the current pins.
+This fork tracks Team Kodi’s `Omega` maintenance branch. Its default branch is `main`. XODK builds the primary Xbox player. The patched NXDK build gives us a second implementation to compare. Check the [SDK revisions](README.md#xbox-sdk-revisions) for the current pins.
 
 ## Find the source the Xbox compiles
 
