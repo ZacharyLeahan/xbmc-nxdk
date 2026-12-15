@@ -121,7 +121,22 @@ bool CGUIWindowAddonBrowser::OnMessage(CGUIMessage& message)
         int iItem = m_viewControl.GetSelectedItem();
         int iAction = message.GetParam1();
 
-        // iItem is checked for validity inside these routines
+        if (iItem < 0 || iItem >= m_vecItems->Size())
+          return false;
+#ifdef KODI_XODK_APPLICATION
+        const auto item = m_vecItems->Get(iItem);
+        if ((iAction == ACTION_SHOW_INFO || iAction == ACTION_CONTEXT_MENU) &&
+            item->HasProperty("Xbox.Summary"))
+        {
+          using namespace KODI::Xbox::Addons;
+          const auto action = Details(*item);
+          if (action == DetailAction::Open)
+            return OnClick(iItem, "");
+          if (action == DetailAction::Refresh)
+            Refresh();
+          return true;
+        }
+#endif
         if (iAction == ACTION_SHOW_INFO)
         {
           if (!m_vecItems->Get(iItem)->GetProperty("Addon.ID").empty())

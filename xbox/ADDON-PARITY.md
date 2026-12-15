@@ -12,9 +12,9 @@ Use native equivalents or compatible resources until a runtime is verified.
 
 | Feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
-| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. Physical checks pending. |
+| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. Update, rollback and boot are guest-only results. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. xemu also checked the online manifest and video stills. |
-| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested the editor only. |
+| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
@@ -45,6 +45,24 @@ and a restart. Keep fixtures separate from user data. Record limited-memory and
 - [Brick & Mortal v1.0](https://github.com/kooscode/brick_and_mortal/releases/tag/v1.0)
   by kooscode (Unlicense). The package recipe builds on Zach Leahan's 4f9b30bfc4.
   Release binaries stay with the publisher.
+
+## Finding and managing Xbox add-ons
+
+From Home use the gear → Add-ons → Xbox add-ons. Highlight an entry for its
+summary, A to open it or White → About and requirements for setup or release notes.
+Use White → Hide from Xbox add-ons to remove a built-in shortcut in the current
+profile. Manage shortcuts → White → Show in Xbox add-ons restores it. This only
+changes the menu. The nine tools ship in Kodi and update with the dashboard.
+Games and appearance packs have separate install and removal actions.
+
+On a 128 MiB Xbox with build
+`51039e86421a0d759613c80e66e626e7fcbfdd9356a0deb49f4318b39dfbfcc8`
+the controller reached Get games through Settings, displayed the installed state,
+version, size, repository and memory class for Brick & Mortal and opened
+Neverball's scrollable notes with White. Hiding Controller shortcuts changed
+14 items to 13 and wrote only the controller key. Restoring returned to 14.
+On a 64 MiB guest the hidden entry survived a cold restart. Restoring cleared
+the profile preference. One browser memory sample showed 9,322,496 free bytes.
 
 ## Version and storage regression checks
 
@@ -86,8 +104,8 @@ shortcut used to open the browser existed only on the guest disk.
   Mario War. A third boot with the same binary succeeded without relaxing TLS.
   Cancel during extraction returned to the game row and left the managed folder
   empty. The retry installed v0.4.5. An independent readback of default.xbe matched the catalog SHA-256 and the menu offered Play.
-- **Still to check**. Launch and return, a second published version and rollback,
-  damaged downloads, insufficient disk space and physical controller behavior.
+- **Limits**. A damaged active slot and a truncated rollback executable are
+  different from a corrupt network download. See the separate storage checks above.
   The browser manages standalone game slots only. External installations stay
   outside its management. Old slots without executable receipts are eligible for
   rollback only if the bundled catalog still identifies their original archive.

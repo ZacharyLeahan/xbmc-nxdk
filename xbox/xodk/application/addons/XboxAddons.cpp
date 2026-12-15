@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
+#include "AddonUI.h"
 #include "Appearance.h"
+#include "AtomicFile.h"
 #include "XboxWeather.h"
 #include "OpenSubtitles.h"
 #include "SaveBackups.h"
@@ -16,51 +18,193 @@
 #ifdef KODI_XBOX_FFMPEG
 #include "programs/GamePreviewRepair.h"
 #endif
+#include "ServiceBroker.h"
+#include "dialogs/GUIDialogTextViewer.h"
+#include "filesystem/SpecialProtocol.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/Variant.h"
+
+#include <set>
+#include <sstream>
+#include <stdexcept>
 
 namespace KODI::Xbox::Addons
 {
 namespace
 {
-void Row(CFileItemList& items, const std::string& key, const std::string& label,
-         const std::string& icon, bool folder = true)
+struct Tool
 {
+  const char* key;
+  const char* label;
+  const char* icon;
+  const char* summary;
+  const char* help;
+  void (*open)();
+};
+
+constexpr Tool tools[] = {
+#ifdef KODI_XBOX_FFMPEG
+    {"artwork", "Find game artwork and previews", "DefaultPicture.png",
+     "Check installed games for missing covers and video clips. Review matches before applying.",
+     "Use a verified media pack or create stills from local previews. Existing artwork stays in place.",
+     AuditInstalledGameMedia},
+    {"jellyfin", "Jellyfin", "DefaultMovies.png",
+     "Browse movies and episodes from your home server. Resume a video on this profile.",
+     "Use Quick Connect on a trusted private network. Enter an IPv4 address and port. Direct play requires Xbox-compatible video.",
+     Jellyfin::Browse},
+#endif
+    {"radio", "Internet radio", "DefaultMusicSongs.png",
+     "Search live stations, listen to a stream and watch MilkDrop.",
+     "Use Radio Browser or add direct HTTPS MP3 streams to radio.m3u in this profile. Select MilkDrop in Music settings.",
+     Radio::Browse},
+    {"xiso", "Install Xbox disc image", "DefaultDVDRom.png",
+     "Install an Xbox disc backup in a new folder and launch it from Games.",
+     "Put your XISO backup in this profile's DiscImages folder. Choose a local Games source with enough free space.",
+     Disc::Install},
+    {"saves", "Save backups", "DefaultFolder.png",
+     "Keep snapshots of game saves and restore an earlier copy.",
+     "Backups are separate for each Kodi profile. Restoring affects the Xbox save for everyone. A recovery copy is made before replacement.",
+     Saves::Browse},
+    {"subtitles", "OpenSubtitles", "DefaultAddonSubtitles.png",
+     "Find subtitles by language and title or load a saved subtitle during playback.",
+     "Start a local video, then open subtitle settings. Online search needs opensubtitles.json in your profile. Cached subtitles work offline.",
+     [] { Subtitles::Browse(); }},
+    {"weather", "Weather", "icons/sidemenu/weather.png",
+     "See current conditions and a seven-day forecast for a city.",
+     "Find a city using Open-Meteo. The last forecast stays available offline. Select current conditions to change or forget the city.",
+     Weather::Browse},
+    {"appearance", "Themes and visualizations", "DefaultAddonSkin.png",
+     "Try a new Estuary color or choose a MilkDrop preset for music.",
+     "Preview a color before keeping it. Install, enable or remove bundled packs here. Select classic MilkDrop to use the presets.",
+     Appearance::Browse},
+    {"controller", "Controller shortcuts", "DefaultAddonGame.png",
+     "Assign controller shortcuts for Home and restore the defaults.",
+     "Choose a button and action, then review and save. Back stays available to exit. These shortcuts do not change gameplay controls.",
+     ControllerMap::Edit},
+};
+
+constexpr char preferences[] = "XboxHiddenTools.txt";
+using Hidden = std::set<std::string>;
+
+const Tool* Find(const std::string& key)
+{
+  for (const auto& tool : tools)
+    if (key == tool.key)
+      return &tool;
+  return nullptr;
+}
+
+Hidden ReadHidden()
+{
+  std::istringstream data(AddonUI::ReadProfile(preferences, 1024));
+  Hidden hidden;
+  std::string line;
+  while (std::getline(data, line))
+  {
+    if (!Find(line) || !hidden.insert(line).second)
+      throw std::runtime_error("Check XboxHiddenTools.txt in this profile. It contains unknown or duplicate entries.");
+  }
+  return hidden;
+}
+
+void Toggle(const Tool& tool)
+{
+  try
+  {
+    auto hidden = ReadHidden();
+    if (!hidden.erase(tool.key))
+      hidden.insert(tool.key);
+    std::string data;
+    for (const auto& key : hidden)
+      data += key + "\n";
+    const auto dest = CSpecialProtocol::TranslatePath(std::string("special://profile/") + preferences);
+    if (!AtomicFile::WriteAtomic(dest, data) || ReadHidden() != hidden)
+      AddonUI::Notice(tool.label, "Couldn't save the shortcut. Check free space.");
+  }
+  catch (const std::exception& error)
+  {
+    AddonUI::Notice(tool.label, error.what());
+  }
+}
+
+void Row(CFileItemList& items, const std::string& key, const std::string& label,
+         const std::string& icon, const std::string& summary, const std::string& help,
+         const Tool* tool = nullptr, bool hidden = false)
+{
+  const bool folder = !tool && key != "refresh";
   auto item = std::make_shared<CFileItem>("addons://xbox/" + key, folder);
   item->SetLabel(label);
   item->SetLabelPreformatted(true);
   item->SetArt("icon", icon);
+  item->SetProperty("Xbox.Summary", summary);
+  item->SetProperty("Xbox.Help", help);
+  item->SetProperty("Xbox.Status", tool ? (hidden ? "Hidden shortcut" : "Built in") :
+                                        (folder ? "Browse" : "Online"));
+  if (tool)
+  {
+    item->SetProperty("Xbox.Tool", tool->key);
+    item->SetProperty("Xbox.Hidden", hidden);
+  }
   if (key == "games/")
     item->SetSpecialSort(SortSpecialOnTop);
   items.Add(item);
+}
+
+void RefreshRow(CFileItemList& items, const std::string& label)
+{
+  Row(items, "refresh", label, "DefaultNetwork.png",
+      "Refresh the catalog of compatible Xbox games from GitHub.",
+      "Requires an internet connection. Checking for updates never installs or replaces games.");
 }
 } // namespace
 
 void AddRoot(CFileItemList& items)
 {
-  Row(items, "", "Xbox add-ons", "DefaultAddonGame.png");
+  Row(items, "", "Xbox add-ons", "DefaultAddonGame.png",
+      "Find games, manage updates and explore Xbox tools for music, video and more.",
+      "Choose a tool with A or press White for details. Manage shortcuts brings hidden tools back.");
 }
 
 bool List(const std::string& section, CFileItemList& items)
 {
-  if (section.empty())
+  if (section.empty() || section == "shortcuts")
   {
-    items.SetLabel("Xbox add-ons");
-    Row(items, "games/", "Get games", "DefaultAddonGame.png");
-    Row(items, "installed/", "Installed games", "DefaultAddonsInstalled.png");
-    Row(items, "updates/", "Available game updates", "DefaultAddonsUpdates.png");
-#ifdef KODI_XBOX_FFMPEG
-    Row(items, "jellyfin", "Jellyfin", "DefaultMovies.png", false);
-    Row(items, "artwork", "Find game artwork and previews", "DefaultPicture.png", false);
-#endif
-    Row(items, "radio", "Internet radio", "DefaultMusicSongs.png", false);
-    Row(items, "xiso", "Install Xbox disc image", "DefaultDVDRom.png", false);
-    Row(items, "saves", "Save backups", "DefaultFolder.png", false);
-    Row(items, "subtitles", "OpenSubtitles", "DefaultAddonSubtitles.png", false);
-    Row(items, "weather", "Weather", "icons/sidemenu/weather.png", false);
-    Row(items, "appearance", "Themes and visualizations", "DefaultAddonSkin.png", false);
-    Row(items, "controller", "Controller shortcuts", "DefaultAddonGame.png", false);
-    Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
+    const bool manage = !section.empty();
+    items.SetLabel(manage ? "Manage shortcuts" : "Xbox add-ons");
+    if (!manage)
+    {
+      Row(items, "games/", "Get games", "DefaultAddonGame.png",
+          "Download Xbox homebrew games. Check release details and memory requirements before installing.",
+          "Select a game to see available versions and actions. Downloads are checked against the catalog.");
+      Row(items, "installed/", "Installed games", "DefaultAddonsInstalled.png",
+          "Play, disable, roll back or remove games installed through this catalog.",
+          "Removing a game keeps a backup. Open Get games to restore it. Manually installed copies stay separate.");
+      Row(items, "updates/", "Available game updates", "DefaultAddonsUpdates.png",
+          "See newer releases for games installed through this catalog.",
+          "Use Check for game updates for the latest list. Select a game to review its release before installing.");
+      Row(items, "shortcuts/", "Manage shortcuts", "DefaultAddonsInstalled.png",
+          "Show or hide built-in tools in Xbox add-ons for this profile.",
+          "Press White on a tool to change its shortcut. Hiding a shortcut keeps the tool and its settings.");
+      RefreshRow(items, "Check for game updates");
+    }
+    Hidden hidden;
+    try
+    {
+      hidden = ReadHidden();
+    }
+    catch (const std::exception&)
+    {
+      // Keep every tool reachable. Toggle explains why a damaged file cannot be changed.
+    }
+    for (const auto& tool : tools)
+    {
+      const bool hide = hidden.count(tool.key) != 0;
+      if (!hide || manage)
+        Row(items, tool.key, hide ? std::string(tool.label) + " (hidden)" : tool.label,
+            tool.icon, tool.summary, tool.help, &tool, hide);
+    }
     return true;
   }
   if (section != "games" && section != "installed" && section != "updates")
@@ -79,63 +223,60 @@ bool List(const std::string& section, CFileItemList& items)
     if ((section == "installed" && !item->GetProperty("Xbox.Installed").asBoolean()) ||
         (section == "updates" && status != "Update available"))
       continue;
+    item->SetProperty("Xbox.Status", item->GetLabel2());
+    item->SetProperty("Xbox.Summary", item->GetProperty("Addon.Summary"));
+    item->SetProperty("Xbox.Help", item->GetProperty("Addon.Description"));
     items.Add(item);
   }
   if (items.IsEmpty())
-    Row(items, "refresh", section == "updates" ? "No updates listed. Check again"
-                                               : "No managed games. Refresh catalog",
-        "DefaultNetwork.png", false);
+    RefreshRow(items, section == "updates" ? "No updates listed. Check again"
+                                             : "No managed games. Refresh catalog");
   return true;
+}
+
+DetailAction Details(const CFileItem& item)
+{
+  const auto* tool = Find(item.GetProperty("Xbox.Tool").asString());
+  std::vector<std::string> choices{item.HasProperty("Xbox.Package") ? "Manage game" : "Open",
+                                   "About and requirements"};
+  if (tool)
+    choices.emplace_back(item.GetProperty("Xbox.Hidden").asBoolean()
+                             ? "Show in Xbox add-ons"
+                             : "Hide from Xbox add-ons");
+  switch (AddonUI::Choose(item.GetLabel(), choices))
+  {
+    case 0:
+      return DetailAction::Open;
+    case 1:
+      if (auto* viewer = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(
+              WINDOW_DIALOG_TEXT_VIEWER))
+      {
+        viewer->SetHeading(item.GetLabel());
+        viewer->SetText(item.GetProperty("Xbox.Summary").asString() + "\n\n" +
+                        item.GetProperty("Xbox.Help").asString());
+        viewer->Open();
+      }
+      break;
+    case 2:
+      if (tool)
+      {
+        Toggle(*tool);
+        return DetailAction::Refresh;
+      }
+      break;
+  }
+  return DetailAction::None;
 }
 
 bool Open(const CFileItem& item)
 {
-#ifdef KODI_XBOX_FFMPEG
-  if (item.IsPath("addons://xbox/jellyfin"))
+  for (const auto& tool : tools)
   {
-    Jellyfin::Browse();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/artwork"))
-  {
-    AuditInstalledGameMedia();
-    return true;
-  }
-#endif
-  if (item.IsPath("addons://xbox/radio"))
-  {
-    Radio::Browse();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/xiso"))
-  {
-    Disc::Install();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/saves"))
-  {
-    Saves::Browse();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/subtitles"))
-  {
-    Subtitles::Browse();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/weather"))
-  {
-    Weather::Browse();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/appearance"))
-  {
-    Appearance::Browse();
-    return true;
-  }
-  if (item.IsPath("addons://xbox/controller"))
-  {
-    ControllerMap::Edit();
-    return true;
+    if (item.IsPath(std::string("addons://xbox/") + tool.key))
+    {
+      tool.open();
+      return true;
+    }
   }
   if (item.IsPath("addons://xbox/refresh"))
   {

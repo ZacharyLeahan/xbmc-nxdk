@@ -812,8 +812,10 @@ void DescribePackage(CFileItem& tile)
                      tile.GetProperty("native.availability").asString();
   tile.SetProperty("Addon.Version", r->tag);
   tile.SetProperty("Addon.Creator", std::string(r->repository));
-  tile.SetProperty("Addon.Summary", fmt::format("{}   {}   {:.1f} MiB", r->tag,
-                                               r->repository, r->zipSize / 1048576.0));
+  tile.SetProperty("Addon.Summary", fmt::format("{}   ·   {:.1f} MiB\n{}\n{}",
+                                              r->tag, r->zipSize / 1048576.0, r->repository,
+                                              r->minimumMiB ? fmt::format("Needs {} MiB RAM", r->minimumMiB)
+                                                            : "Standard Xbox memory"));
   tile.SetProperty("Addon.Description", r->notes);
   tile.SetLabel2(Compatible(*r) ? state
                                : fmt::format("Needs {} MiB", r->minimumMiB));

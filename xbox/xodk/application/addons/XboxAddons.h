@@ -10,5 +10,12 @@ namespace KODI::Xbox::Addons
 {
 void AddRoot(CFileItemList& items);
 bool List(const std::string& section, CFileItemList& items);
+enum class DetailAction
+{
+  None,
+  Open,
+  Refresh
+};
+DetailAction Details(const CFileItem& item);
 bool Open(const CFileItem& item);
 } // namespace KODI::Xbox::Addons
