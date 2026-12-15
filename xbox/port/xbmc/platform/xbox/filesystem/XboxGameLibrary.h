@@ -44,6 +44,7 @@ XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
 void ShowXboxGameSaves(const CFileItem& item);
 void BrowseXboxGameSaves();
+std::string XboxSaveLabel(const std::string& folder, bool title);
 std::string GetRomOverview(const std::string& platform, const std::string& title);
 std::string ReadGameOverview(const std::string& path, const std::string& synopsis,
                              const std::string& platform, const std::string& title);

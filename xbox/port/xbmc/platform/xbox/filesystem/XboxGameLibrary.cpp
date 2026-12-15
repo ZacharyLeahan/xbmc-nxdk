@@ -734,6 +734,11 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
 
 } // namespace
 
+std::string XboxSaveLabel(const std::string& folder, bool title)
+{
+  return ReadSaveName(folder, title ? "TitleMeta.xbx" : "SaveMeta.xbx").value_or("");
+}
+
 void ShowXboxGameSaves(const CFileItem& item)
 {
   const auto game = ReadGameCertificate(item.GetPath());

@@ -18,7 +18,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
-| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Open |
+| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | 64 MiB xemu passed verified backup, corruption rejection, recovery and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Open |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Open |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Open |
@@ -187,3 +187,26 @@ temporary directory during copy. Cancel removed that directory and left no
 installed game. Both ISO sources still matched byte for byte. Interrupted
 power can leave a KodiStage folder outside the library. Cleanup on the next
 boot is not automatic.
+
+## Save backups
+
+Select a game and a slot in **Save backups**. Backup copies a recognized
+SaveMeta.xbx slot into E:\KodiSaveBackups under a key derived from this
+Kodi installation and profile. The game still uses the console's shared
+E:\UDATA. A restore explicitly warns that all players will see the change.
+The active slot is retained as a recovery backup before the new one is
+renamed into place. A reset between those two renames can require selecting
+the recovery entry manually. Keep an independent copy before using this
+on valuable saves. Profiles separate the lists, not access through FTP or
+a file manager. Moving the installation or profile can change the key.
+
+On disposable 64 MiB xemu storage, a UTF-16 save fixture under f00dca5e
+included an empty folder, a zero-byte file and a nested binary. Backup
+readback matched the original (SHA-256 prefix 6018a70f09e5). Removing one
+byte from the backup blocked restore and left the altered live save intact
+(803c69b561a0). The valid backup restored the first hash and preserved the
+second as a separate recovery entry. The second Kodi profile initially saw
+no backups and created a separate one. Returning to the original profile
+showed its own two entries. Restoring the recovery entry and reversing that
+operation reproduced both hashes. No console saves were used. Automatic
+UDATA switching, TDATA, signed-save conversion and cloud sync are absent.
