@@ -17,6 +17,7 @@
 #include "utils/StringUtils.h"
 #include "utils/Variant.h"
 
+#include <algorithm>
 #include <ctime>
 #include <map>
 #include <memory>
@@ -237,7 +238,7 @@ std::string DisplayName(const std::string& path, bool title, const std::string& 
 
 void Backup()
 {
-  std::vector<std::string> ids, labels;
+  std::vector<std::pair<std::string, std::string>> games;
   if (!AddonUI::Run(heading, "Looking for Xbox save slots…", [&](const auto& cancel, auto&) {
         for (const auto& id : Folders(base))
         {
@@ -250,23 +251,29 @@ void Backup()
           {
             if (XFILE::CFile::Exists(folder + "\\" + slot + "\\SaveMeta.xbx"))
             {
-              ids.push_back(id);
-              labels.push_back(DisplayName(folder, true, id));
+              games.emplace_back(DisplayName(folder, true, id), id);
               break;
             }
           }
         }
       }))
     return;
-  if (labels.empty())
+  if (games.empty())
   {
     AddonUI::Notice(heading, "No supported Xbox save slots found.");
     return;
   }
+  std::sort(games.begin(), games.end(), [](const auto& left, const auto& right) {
+    const int cmp = StringUtils::CompareNoCase(left.first, right.first);
+    return cmp != 0 ? cmp < 0 : left.second < right.second;
+  });
+  std::vector<std::string> labels;
+  for (const auto& [name, id] : games)
+    labels.push_back(name == id ? id : name + " · " + id);
   const int chosen = AddonUI::Choose("Choose a game", labels);
   if (chosen < 0)
     return;
-  Slot slot{ids[chosen], ""};
+  Slot slot{games[chosen].second, ""};
   labels.clear();
   std::vector<std::string> slots;
   for (const auto& folder : Folders(slot.Parent()))
@@ -322,8 +329,21 @@ void Restore()
   }
   std::vector<std::string> labels;
   for (const auto& folder : folders)
-    labels.emplace_back(DisplayName(profile + "\\" + folder + "\\payload", false, folder) +
-                        " · " + folder.substr(0, 28) + " UTC");
+  {
+    const auto path = profile + "\\" + folder;
+    try
+    {
+      const auto slot = Metadata(path).slot;
+      const auto game = DisplayName(slot.Parent(), true, slot.title);
+      const auto name = DisplayName(path + "\\payload", false, slot.folder);
+      labels.emplace_back(game + " · " + name + " · " + folder.substr(0, 19) + " UTC");
+    }
+    catch (const std::exception&)
+    {
+      // One bad snapshot must not hide other recoverable backups.
+      labels.emplace_back("Unreadable record · " + folder.substr(0, 19));
+    }
+  }
   const int selected = AddonUI::Choose("Choose a backup", labels);
   if (selected < 0)
     return;
@@ -334,7 +354,8 @@ void Restore()
   if (exists && !XFILE::CFile::Exists(slot.Live() + "\\SaveMeta.xbx"))
     throw std::runtime_error("Occupied by an unrecognized directory. Restore refused.");
   if (!CGUIDialogYesNo::ShowAndGetInput(heading,
-          "Restore " + slot.Live() + "? This changes the Xbox save for every profile. " +
+          "Restore " + DisplayName(slot.Parent(), true, slot.title) + " to " + slot.Live() +
+          "? This changes the Xbox save for every profile. " +
           (exists ? "The current slot will become a recovery backup." : "The current slot is empty.")))
     return;
 

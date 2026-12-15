@@ -17,8 +17,8 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested the editor only. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
-| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
-| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | 64 MiB xemu passed verified backup, corruption rejection, recovery and separate backup lists. |
+| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
+| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore and recovery verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | 128 MiB xemu passed the OSD with a test provider. Live account and download host pending. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London city selection and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical preview, timeout, save, preset selection and browsing with audio passed. See resource tests below. |
@@ -358,3 +358,25 @@ its orange accent after explicit confirmation. A subsequent 64 MiB xemu build
 opened the same picker through Input.ContextMenu during a generated tone,
 with 9,748,480 bytes free at one sample. Cancel kept Stereo lines selected.
 Returning to Home left one player active. These memory samples are not peaks.
+
+## Hardware storage checks
+
+The physical test used a fresh title ID f00dca5e and save slot 00000001
+with synthetic metadata, nested data, an empty folder and an empty file.
+A backup of the original state (SHA-256 prefix 6018a70f09e5) matched a
+separate readback. After changing the test bytes to 803c69b561a0, restore
+returned the original and retained the modified version for recovery.
+
+The title list originally showed mostly IDs. Seven sampled title metadata
+files used TitleName while their slots used Name. Build
+`ba4285e5d384de7c152d5cb37e5e490b195bb97b34b60a563ec8b5b4fab4f908`
+resolved the retail names and sorted the chooser. It retained the Name fallback
+for the synthetic title. The backup list displayed the game, slot and UTC time
+after restart. Restoring the recovery snapshot returned 803c69b561a0 and
+preserved 6018a70f09e5 in a new snapshot. Real save slots were never selected.
+
+That build rejected a zero-filled ISO. Canceling a generated XISO left
+no destination. Confirming extracted four files under a QA-only Games source.
+All 1,204,504 bytes matched the host by FTP. A duplicate install was refused.
+The console retained Ember across relaunch. Its Tailscale and ngrok status
+reported enabled and ready locally. This is not an external routing test.

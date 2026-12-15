@@ -137,18 +137,26 @@ std::optional<std::string> ReadSaveName(const std::string& folder, const char* m
   contents.resize(std::find(contents.begin(), contents.end(), u'\0') - contents.begin());
   std::string utf8;
   CCharsetConverter::utf16LEtoUTF8(contents, utf8);
-  for (auto line : StringUtils::Split(utf8, "\n"))
+  const bool title = StringUtils::EqualsNoCase(metadata, "TitleMeta.xbx");
+  std::string fallback;
+  for (const auto& line : StringUtils::Split(utf8, "\n"))
   {
-    StringUtils::Trim(line);
-    if (StringUtils::StartsWithNoCase(line, "Name="))
-    {
-      auto name = line.substr(5);
-      StringUtils::Trim(name);
-      if (!name.empty())
-        return name;
-    }
+    const auto split = line.find('=');
+    if (split == std::string::npos)
+      continue;
+    auto field = line.substr(0, split);
+    auto value = line.substr(split + 1);
+    StringUtils::Trim(field);
+    StringUtils::Trim(value);
+    if (value.empty())
+      continue;
+    if (title && StringUtils::EqualsNoCase(field, "TitleName"))
+      return value;
+    // Homebrew sometimes uses the slot format for the title as well.
+    if (fallback.empty() && StringUtils::EqualsNoCase(field, "Name"))
+      fallback = value;
   }
-  return std::string{};
+  return fallback;
 }
 
 // Redux checks these names in the same order when scanning an executable.
