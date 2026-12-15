@@ -116,6 +116,26 @@ Installed. Super Mario War retained its default icon without an assigned cover.
   destination or changing live save bytes or backup history. This simulates a
   full volume. Host checks cover rounding, overflow, reserve and exact limits.
 
+### Checking a damaged game
+
+Choose **Installed → game → Verify installed launcher**. This checks the
+receipt and executable only. For the current compatible version, Kodi offers
+a repair if the launcher is missing or its SHA-256 is wrong. The matching
+local ZIP takes precedence over the online release. Repair keeps a damaged
+launcher as launcher.backup inside the version directory. An existing
+backup blocks replacement. A missing receipt, different catalog release
+or damaged game data requires separate investigation.
+
+The physical Xbox verified Brick & Mortal v1.0 on
+`17d77f19e01e928cdb1458cb7552ff68eb3f3b9a93eb78bdaaba9f09d9a4fe8b`.
+Recovery used disposable xemu copies only. In 64 MiB the launcher was
+absent. In 128 MiB it was truncated. Both declined without changes, then
+restored the exact release executable from a local ZIP on confirmation.
+The truncated bytes were retained. A subsequent invalid ZIP and an
+existing backup each blocked repair. No staging folders remained.
+The follow-up build showed Check launcher after a 64 MiB reboot, restored
+the missing file again and passed re-verification on both memory classes.
+
 ## Verified offline game packages
 
 Start in Settings → Add-ons → Xbox add-ons → Get games. Select a title and

@@ -572,7 +572,70 @@ bool Download(const Release& r, const std::string& path)
   return true;
 }
 
-bool Install(const Release& r, const std::string& previous, bool offline = false)
+// Repair is limited to a known, active release. Never replace a game folder,
+// saves, a manually installed game or an unknown executable in another slot.
+std::string LauncherState(const std::string& file)
+{
+  hash::SHA256Digest digest;
+  if (!CFile::Exists(file))
+    return "missing";
+  if (hash::HashFileSHA256(file.c_str(), &digest) != hash::Result::SUCCESS)
+    throw std::runtime_error("Cannot read the installed launcher.");
+  return hash::FormatDigestHex(digest);
+}
+
+bool RepairLauncher(const Release& r, StagedTree& scratch, const std::string& verified,
+                    const std::string& original)
+{
+  const auto file = ManagedLauncher(r, r.zipSha256);
+  const auto backup = VersionFolder(r, r.zipSha256) + "\\launcher.backup";
+  auto unchanged = [&] {
+    return ActiveHash(r) == r.zipSha256 && RecordedVersion(r, r.zipSha256) &&
+           LauncherState(file) == original;
+  };
+  if (!unchanged())
+    throw std::runtime_error("The installation changed. Verify the launcher again.");
+  if (original == "missing")
+  {
+    if (!MoveFileA(verified.c_str(), file.c_str()))
+      throw std::runtime_error("Cannot restore the missing launcher. Check the game folder.");
+  }
+  else
+  {
+    if (GetFileAttributesA(backup.c_str()) != INVALID_FILE_ATTRIBUTES)
+      throw std::runtime_error("A launcher.backup already exists. Keep a copy and move it before repairing again.");
+    std::string copied;
+    if (!AddonUI::Run(r.title, "Saving the damaged launcher…", [&](const auto& cancel, auto& percent) {
+          CFile input;
+          if (!input.Open(file) || input.GetLength() < 0 || input.GetLength() > 512LL * 1024 * 1024)
+            throw std::runtime_error("Cannot back up the installed launcher.");
+          const uint64_t size = input.GetLength();
+          auto budget = StorageBudget::ForPath(r.installDir);
+          if (!budget.Reserve(size) || !budget.Reserve(1024 * 1024))
+            throw std::runtime_error("Not enough free space for a recovery copy.");
+          uint64_t done = 0;
+          copied = scratch.Copy("recovery.bin", size, [&](uint64_t, void* bytes, size_t count) {
+            if (input.Read(bytes, count) != static_cast<ssize_t>(count))
+              throw std::runtime_error("Could not read the installed launcher.");
+          }, cancel, [&](size_t count) {
+            done += count;
+            if (size)
+              percent = static_cast<int>(100 * done / size);
+          });
+        }))
+      return false;
+    if (copied != original || !unchanged() ||
+        !MoveFileA((scratch.Path() + "\\recovery.bin").c_str(), backup.c_str()))
+      throw std::runtime_error("Could not preserve the original launcher. Repair canceled.");
+    if (!Replace(verified, file))
+      throw std::runtime_error("Could not replace the launcher. The backup was kept.");
+  }
+  ClearGameCollectionSnapshot();
+  return true;
+}
+
+bool Install(const Release& r, const std::string& previous, bool offline = false,
+             const std::string& repair = {})
 {
   const auto original = ActiveHash(r);
   auto downloadSpace = StorageBudget::ForPath(r.installDir.substr(0, 3));
@@ -625,7 +688,7 @@ bool Install(const Release& r, const std::string& previous, bool offline = false
     if (!executable || !assets)
       throw std::runtime_error("Game package is incomplete.");
     const auto version = VersionFolder(r, r.zipSha256);
-    if (XFILE::CDirectory::Exists(version))
+    if (repair.empty() && XFILE::CDirectory::Exists(version))
     {
       if (!LauncherMatches(r, ManagedLauncher(r, r.zipSha256)) ||
           ReadSmall(version + "\\verified.sha", 64) != r.zipSha256)
@@ -700,6 +763,8 @@ bool Install(const Release& r, const std::string& previous, bool offline = false
     }
     if (ActiveHash(r) != original)
       throw std::runtime_error("The installation changed. No game files were replaced.");
+    if (!repair.empty())
+      return RepairLauncher(r, scratch, launcher, repair);
     CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(folder, r.packageRoot));
     if (!WriteAtomic(folder + "\\verified.sha", r.zipSha256))
       throw std::runtime_error("Could not finish the verified installation.");
@@ -869,9 +934,11 @@ void DescribePackage(CFileItem& tile)
   if (!r || !r->packageRoot)
     return;
   tile.SetProperty("Xbox.Package", r->id);
-  const bool installed = !ActiveHash(*r).empty();
+  const auto active = ActiveHash(*r);
+  const bool installed = !active.empty();
   tile.SetProperty("Xbox.Installed", installed);
   const auto state = Removed(*r) ? "Backup available" :
+                     installed && !IsXbe(ManagedLauncher(*r, active)) ? "Check launcher" :
                      Disabled(*r) ? "Disabled" :
                      tile.GetProperty("native.availability").asString();
   tile.SetProperty("Addon.Version", r->tag);
@@ -901,7 +968,6 @@ void ManagePackage(const CFileItem& tile)
     const auto active = ActiveHash(*r);
     const auto launcher = ManagedLauncher(*r, active);
     const bool installed = !launcher.empty() && IsXbe(launcher);
-    const bool update = installed && active != r->zipSha256;
     auto previous = RecordedVersion(*r, ReadSmall(InstalledFile(*r, "previous.sha"), 64));
     if (previous && previous->zipSha256 == active)
       previous.reset();
@@ -916,7 +982,7 @@ void ManagePackage(const CFileItem& tile)
     {
       if (removed)
         recover = dialog->Add("Restore removed game");
-      else if (!installed || update)
+      else if (active != r->zipSha256)
         download = dialog->Add(fmt::format("{} {}   {:.1f} MiB", installed ? "Update to" : "Install",
                                            r->tag, r->zipSize / 1048576.0));
       if (download >= 0 && CFile::Exists("special://profile/" + PackageFile(*r)))
@@ -931,6 +997,7 @@ void ManagePackage(const CFileItem& tile)
       toggle = dialog->Add(disabled ? "Enable in Play" : "Disable in Play");
       remove = dialog->Add("Remove and keep backup");
     }
+    const auto verify = active.empty() ? -1 : dialog->Add("Verify installed launcher");
     const auto details = dialog->Add(Compatible(*r) ? "Release notes and source"
                                      : fmt::format("Requires {} MiB   Details", r->minimumMiB));
     dialog->Open();
@@ -949,7 +1016,35 @@ void ManagePackage(const CFileItem& tile)
     }
     if (active != ActiveHash(*r) || disabled != Disabled(*r) || removed != Removed(*r))
       throw std::runtime_error("The installed version changed. Reopen the game to continue.");
-    if (choice == toggle)
+    if (choice == verify)
+    {
+      const auto latest = RecordedVersion(*r, active);
+      if (!latest)
+        throw std::runtime_error("The installation receipt is missing or damaged. Files left in place.");
+      const auto state = LauncherState(launcher);
+      if (state == latest->launcherSha256)
+      {
+        ShowOKDialogText(r->title, fmt::format("{} launcher verified by SHA-256.[CR]{}[CR]"
+                         "Game data and saves were not checked.", latest->tag, r->installDir));
+        return;
+      }
+      if (!Compatible(*r) || active != r->zipSha256)
+        throw std::runtime_error("The launcher failed verification. Repair needs a matching compatible catalog version.");
+      if (state != "missing" &&
+          GetFileAttributesA((VersionFolder(*r, active) + "\\launcher.backup").c_str()) !=
+              INVALID_FILE_ATTRIBUTES)
+        throw std::runtime_error("Move the existing launcher.backup to a safe location before another repair.");
+      const bool localCopy = CFile::Exists("special://profile/" + PackageFile(*r));
+      const auto source = localCopy ? PackageFile(*r) : r->repository + std::string(" on GitHub");
+      const auto message = state == "missing" ? "The launcher is missing." :
+          "Checksum failed. Kodi will keep the old launcher as launcher.backup.";
+      if (CGUIDialogYesNo::ShowAndGetInput(r->title,
+              fmt::format("{}[CR]Repair only the launcher from {} ({:.1f} MiB)?",
+                          message, source, r->zipSize / 1048576.0)) &&
+          Install(*r, launcher, localCopy, state))
+        ShowOKDialogText(r->title, "Launcher restored. Game data and saves were left in place.");
+    }
+    else if (choice == toggle)
     {
       const auto path = InstalledFile(*r, "disabled.txt");
       if (disabled ? !CFile::Delete(path) : (CFile::Exists(path) || !WriteAtomic(path, r->id)))
@@ -990,11 +1085,9 @@ void ManagePackage(const CFileItem& tile)
     }
     else if (choice == play)
     {
-      auto check = *r;
-      if (update)
-        check.launcherSha256 = recorded ? recorded->launcherSha256 : std::string{};
-      if (!LauncherMatches(check, launcher))
-        throw std::runtime_error("The installed version cannot be verified. Check for updates.");
+      const auto check = RecordedVersion(*r, active);
+      if (!check || !LauncherMatches(*check, launcher))
+        throw std::runtime_error("Cannot start this game. Choose Verify installed launcher.");
       Launch(launcher, tile.GetPath());
     }
   }
@@ -1114,15 +1207,19 @@ std::string Activate(const CFileItem& tile, bool update)
                                            "big-endian {} ROM for {}. Emulator play is available.",
                                            r->romExtension, r->title));
     auto launcher = Playable(*r, tile);
+    if (launcher.empty() && r->packageRoot && ActiveHash(*r) == r->zipSha256)
+      throw std::runtime_error("Open Xbox add-ons, then Installed and choose Verify installed launcher.");
     bool installing = launcher.empty() || update;
     if (!installing)
     {
       const auto active = ActiveHash(*r);
       if (!active.empty() && launcher == ManagedLauncher(*r, active))
       {
-        auto expected = active == r->zipSha256 ? r : RecordedVersion(*r, active);
+        auto expected = r->packageRoot ? RecordedVersion(*r, active) : r;
         if (!expected || !LauncherMatches(*expected, launcher))
-          throw std::runtime_error("The installed executable failed verification.");
+          throw std::runtime_error(r->packageRoot
+              ? "Open Xbox add-ons, then Installed and choose Verify installed launcher."
+              : "The installed executable failed verification.");
       }
     }
     std::string source;
