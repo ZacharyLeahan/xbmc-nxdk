@@ -971,6 +971,9 @@ void ManagePackage(const CFileItem& tile)
     auto previous = RecordedVersion(*r, ReadSmall(InstalledFile(*r, "previous.sha"), 64));
     if (previous && previous->zipSha256 == active)
       previous.reset();
+    // A rollback may leave the current release on disk with its own progress.
+    // Offer the verified switch instead of fetching the same archive again.
+    const bool onDisk = previous && previous->zipSha256 == r->zipSha256;
     const auto recorded = RecordedVersion(*r, active);
     const auto installedTag = recorded ? recorded->tag : std::string{};
     dialog->Reset();
@@ -982,6 +985,8 @@ void ManagePackage(const CFileItem& tile)
     {
       if (removed)
         recover = dialog->Add("Restore removed game");
+      else if (onDisk)
+        restore = dialog->Add("Use " + previous->tag + " from disk");
       else if (active != r->zipSha256)
         download = dialog->Add(fmt::format("{} {}   {:.1f} MiB", installed ? "Update to" : "Install",
                                            r->tag, r->zipSize / 1048576.0));
@@ -989,7 +994,7 @@ void ManagePackage(const CFileItem& tile)
         local = dialog->Add("Verify and install local ZIP   " + r->tag);
       if (installed && !disabled)
         play = dialog->Add(installedTag.empty() ? "Play installed version" : "Play " + installedTag);
-      if (previous)
+      if (!removed && previous && !onDisk)
         restore = dialog->Add("Switch back to " + previous->tag);
     }
     if (installed && recorded)
@@ -1071,7 +1076,8 @@ void ManagePackage(const CFileItem& tile)
     else if (choice == restore && previous)
     {
       if (!CGUIDialogYesNo::ShowAndGetInput(
-              r->title, "Use the previous installation and its game data? The current folder will be kept."))
+              r->title, fmt::format("Use {} and its saved game data? The current folder will be kept.",
+                                    previous->tag)))
         return;
       const auto latest = RecordedVersion(*r, ReadSmall(InstalledFile(*r, "previous.sha"), 64));
       if (!latest || active != ActiveHash(*r) || latest->zipSha256 != previous->zipSha256 ||
@@ -1081,7 +1087,7 @@ void ManagePackage(const CFileItem& tile)
       if (!LauncherMatches(*previous, oldLauncher))
         throw std::runtime_error("The previous executable failed verification.");
       ActivateSlot(*previous);
-      ShowOKDialogText(r->title, "Previous version restored.");
+      ShowOKDialogText(r->title, fmt::format("{} is now active.", previous->tag));
     }
     else if (choice == play)
     {
@@ -1116,6 +1122,9 @@ bool CheckForUpdates()
                      settings.timeout = 15s;
                      tls::HttpResponse response{};
                      result = tls::HttpsGet(catalogUrl, settings, &response, catalogLimit);
+                     if (result == tls::Result::NO_RANDOMNESS)
+                       throw std::runtime_error("Secure networking could not start. Restart Kodi to retry. "
+                                                "Installed games remain available offline.");
                      if (result != tls::Result::SUCCESS)
                        throw std::runtime_error(tls::DescribeResult(result));
                      if (response.status != 200)
