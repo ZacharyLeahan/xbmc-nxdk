@@ -20,7 +20,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore, recovery and two-profile isolation verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
-| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London city selection and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
+| Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London and Sydney selection, saved switching and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical palette preview, timeout, preset selection, menu sound activation and restart passed. See resource tests below. |
 
 For each package test, record the build, console RAM, target, input, expected and
@@ -392,7 +392,22 @@ wind speeds to Kodi units. The free service is for non-commercial use.
 The user confirms a city query and selects a result. Only explicit updates send
 coordinates. The profile holds one atomic xbox-weather.json. The stamp is the
 provider's current interval in city time, preserved across reads. Select the
-conditions in Weather to refresh, change city or forget. No GPS, account,
+conditions in Weather to refresh, add a city, switch between saved forecasts
+or forget the current location. Keep up to three cities. Kodi's location
+index selects the active one. Older one-city caches need no migration.
+
+On the physical Xbox, build
+`bc1fa09abdb1ecf82fc8aa43c8f2919c9ef000050abffd02a963a11c844cb48f`
+kept the earlier London record while adding Sydney, New South Wales.
+Sydney showed clear conditions at 92°F and seven daily cards. Switching
+back to London showed the cached 55°F and the earlier city timestamp.
+Both forecast hashes were unchanged across switches and Kodi saved area 2
+after returning to Sydney. The network stayed connected. The 64 MiB guest
+displayed the third of three seeded forecasts, deleted just that entry,
+returned to the first and then switched to the second. The synthetic
+values 30°C and 10°C displayed as 86°F and 50°F respectively.
+
+No GPS, account,
 background location lookup or Python interpreter required.
 
 On a 64 MiB xemu cold boot, London returned eight choices. London, England

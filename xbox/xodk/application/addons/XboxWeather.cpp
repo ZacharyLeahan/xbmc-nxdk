@@ -140,16 +140,53 @@ Forecast Parse(const Json& root)
   return {Location(root), data, stamp};
 }
 
-Forecast Saved()
+constexpr size_t maxCities = 3;
+constexpr size_t maxCache = 128 * 1024;
+using Cities = std::vector<Forecast>;
+
+Cities Saved()
 {
-  try
-  {
-    return Parse(Json::parse(AddonUI::ReadProfile(file), nullptr, false));
-  }
-  catch (const std::exception&)
-  {
+  const auto bytes = AddonUI::ReadProfile(file, maxCache);
+  if (bytes.empty())
     return {};
+  const auto root = Json::parse(bytes);
+  Cities result;
+  result.push_back(Parse(root));
+  if (root.contains("others"))
+  {
+    const auto& others = root.at("others");
+    if (!others.is_array() || others.size() >= maxCities)
+      throw std::runtime_error("Invalid saved cities.");
+    for (const auto& city : others)
+      result.push_back(Parse(city));
   }
+  return result;
+}
+
+size_t Selected(size_t count)
+{
+  const auto area = CServiceBroker::GetWeatherManager().GetArea();
+  return area > 0 && static_cast<size_t>(area) <= count ? static_cast<size_t>(area - 1) : 0;
+}
+
+Json Encode(const Forecast& item)
+{
+  return Json{{"name", item.city.name}, {"latitude", item.city.latitude},
+              {"longitude", item.city.longitude}, {"forecast", item.data}};
+}
+
+// Keep the original single-city document readable. Update all three
+// locations in one FATX replacement so removal cannot leave dangling slots.
+bool Save(const Cities& places)
+{
+  const auto path = CSpecialProtocol::TranslatePath("special://profile/" + std::string(file));
+  if (places.empty())
+    return XFILE::CFile::Delete(path);
+  auto result = Encode(places.front());
+  for (size_t i = 1; i < places.size(); ++i)
+    result["others"].push_back(Encode(places[i]));
+  const auto bytes = result.dump();
+  return bytes.size() <= maxCache && AtomicFile::WriteAtomic(path, bytes);
 }
 
 std::string Temperature(const Json& j)
@@ -195,10 +232,9 @@ bool Search(City& city)
   return true;
 }
 
-bool Fetch(const City& city)
+bool Fetch(const City& city, Forecast& updated)
 {
-  std::string cache;
-  if (!AddonUI::Run(title, "Getting the forecast for " + city.name, [&](const auto&, auto& progress) {
+  return AddonUI::Run(title, "Getting the forecast for " + city.name, [&](const auto&, auto& progress) {
     const auto response = AddonUI::Get(
         fmt::format("https://api.open-meteo.com/v1/forecast?latitude={:.4f}&longitude={:.4f}",
                     city.latitude, city.longitude) +
@@ -210,32 +246,37 @@ bool Fetch(const City& city)
     {
       Json root{{"name", city.name}, {"latitude", city.latitude}, {"longitude", city.longitude},
                 {"forecast", Json::parse(response)}};
-      Parse(root);
-      cache = root.dump();
+      updated = Parse(root);
     }
     catch (const std::exception&)
     {
       throw std::runtime_error("Incomplete forecast. Your saved weather has been kept.");
     }
     progress = 100;
-  }))
-    return false;
-  if (AtomicFile::WriteAtomic(CSpecialProtocol::TranslatePath("special://profile/" +
-                                                              std::string(file)), cache))
-    return true;
-  AddonUI::Notice(title, "Could not save the forecast. Check free space.");
-  return false;
+  });
 }
 } // namespace
 
 bool Load(CGUIWindow& window, CWeatherInfo& info)
 {
-  auto saved = Saved();
+  Cities places;
+  try
+  {
+    places = Saved();
+  }
+  catch (const std::exception&)
+  {
+    // Keep the weather window usable if the profile cache is damaged.
+  }
+  const Forecast empty{};
+  const auto& saved = places.empty() ? empty : places[Selected(places.size())];
   window.SetProperty("WeatherProvider", saved.stamp.empty() ? "Select to set up weather" :
                      "Open-Meteo · Saved " + saved.stamp + " (city time)");
   window.SetProperty("Daily.IsFetched", "");
-  window.SetProperty("Location1", saved.city.name);
-  window.SetProperty("Locations", saved.stamp.empty() ? "0" : "1");
+  for (size_t i = 0; i < maxCities; ++i)
+    window.SetProperty(fmt::format("Location{}", i + 1),
+                       i < places.size() ? places[i].city.name : "");
+  window.SetProperty("Locations", std::to_string(places.size()));
   window.SetProperty("Today.Sunrise", "");
   window.SetProperty("Today.Sunset", "");
   window.SetProperty("Current.Precipitation", "");
@@ -297,47 +338,99 @@ bool Load(CGUIWindow& window, CWeatherInfo& info)
 
 void Browse()
 {
-  auto saved = Saved();
   auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
-  const bool setup = saved.stamp.empty();
+  auto& manager = CServiceBroker::GetWeatherManager();
+  Cities places;
+  try
+  {
+    places = Saved();
+  }
+  catch (const std::exception&)
+  {
+    AddonUI::Notice(title, "Cannot read saved cities. Check xbox-weather.json in this profile. The file has not been changed.");
+    return;
+  }
+
+  size_t selected = Selected(places.size());
   std::vector<std::string> rows;
+  auto add = [&](const std::string& label) {
+    const int index = static_cast<int>(rows.size());
+    rows.emplace_back(label);
+    return index;
+  };
+  const bool setup = places.empty();
   if (!setup)
-    rows = {"View saved forecast · " + saved.stamp + " local time", "Refresh from Open-Meteo"};
-  rows.emplace_back("Choose a city");
-  if (!setup)
-    rows.emplace_back("Forget this city and its forecast");
-  rows.emplace_back(credit);
-  int choice = AddonUI::Choose(setup ? title : saved.city.name, rows);
+    add("View saved forecast · " + places[selected].stamp + " local time");
+  const int refresh = setup ? -1 : add("Refresh from Open-Meteo");
+  std::vector<size_t> alternatives;
+  const int first = static_cast<int>(rows.size());
+  for (size_t i = 0; i < places.size(); ++i)
+  {
+    if (i == selected)
+      continue;
+    add("Switch to " + places[i].city.name + " · Saved " + places[i].stamp);
+    alternatives.push_back(i);
+  }
+  const int create = places.size() < maxCities ? add(setup ? "Choose a city" : "Add a city") : -1;
+  const int forget = setup ? -1 : add("Forget this city and its forecast");
+  const int about = add(credit);
+  const int choice = AddonUI::Choose(setup ? title : places[selected].city.name, rows);
   if (choice < 0)
     return;
-  if (choice == static_cast<int>(rows.size()) - 1)
+  if (choice == about)
   {
     AddonUI::Notice(title, "Forecast from open-meteo.com. Cities from geonames.org. CC BY 4.0. "
                            "Kodi converts units and weather codes. Free API for non-commercial use.");
     return;
   }
-  if (setup)
-    choice = 2;
-  if (choice == 3)
+  bool changed = false;
+  if (choice == forget)
   {
-    if (!CGUIDialogYesNo::ShowAndGetInput(title, "Remove the city and forecast from this profile?"))
+    if (!CGUIDialogYesNo::ShowAndGetInput(title, "Remove " + places[selected].city.name +
+            " and its forecast from this profile?"))
       return;
-    if (!XFILE::CFile::Delete(CSpecialProtocol::TranslatePath("special://profile/" + std::string(file))))
+    places.erase(places.begin() + selected);
+    selected = 0;
+    changed = true;
+  }
+  else if (choice == create || choice == refresh)
+  {
+    City city{};
+    if (choice == create)
     {
-      AddonUI::Notice(title, "Could not clear the saved forecast.");
-      return;
+      if (!Search(city))
+        return;
+      selected = places.size();
+      for (size_t i = 0; i < places.size(); ++i)
+        if (places[i].city.latitude == city.latitude && places[i].city.longitude == city.longitude)
+          selected = i;
     }
-    CServiceBroker::GetWeatherManager().Reset();
+    else
+      city = places[selected].city;
+    Forecast updated;
+    if (!Fetch(city, updated))
+      return;
+    if (selected == places.size())
+      places.push_back(std::move(updated));
+    else
+      places[selected] = std::move(updated);
+    changed = true;
   }
-  else if (choice != 0)
+  else if (choice >= first)
+    selected = alternatives.at(choice - first);
+
+  if (changed && !Save(places))
   {
-    if (choice == 2 && !Search(saved.city))
-      return;
-    if (!Fetch(saved.city))
-      return;
+    AddonUI::Notice(title, "Could not save the weather changes. Check profile storage.");
+    return;
   }
-  CServiceBroker::GetWeatherManager().Refresh();
-  if (choice != 3 && !wm.IsWindowActive(WINDOW_WEATHER))
+  const int area = static_cast<int>(selected + 1);
+  if (area != manager.GetArea())
+    manager.SetArea(area);
+  if (choice == forget)
+    manager.Reset();
+  manager.Refresh();
+  if (!places.empty() && !wm.IsWindowActive(WINDOW_WEATHER))
     wm.ActivateWindow(WINDOW_WEATHER);
 }
 } // namespace KODI::Xbox::Weather

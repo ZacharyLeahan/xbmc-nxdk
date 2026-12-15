@@ -73,7 +73,7 @@ constexpr Tool tools[] = {
      [] { Subtitles::Browse(); }},
     {"weather", "Weather", "icons/sidemenu/weather.png",
      "See current conditions and a seven-day forecast for a city.",
-     "Find a city using Open-Meteo. The last forecast stays available offline. Select current conditions to change or forget the city.",
+     "Save up to three cities with Open-Meteo. Select current conditions to switch offline, refresh or forget a city.",
      Weather::Browse},
     {"appearance", "Themes and visualizations", "DefaultAddonSkin.png",
      "Try an Estuary palette, menu sounds or a MilkDrop preset.",
