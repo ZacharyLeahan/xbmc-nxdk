@@ -27,6 +27,18 @@ The Kodi application, including the combined original Xbox player, is distribute
 
 When crediting another project, record which files, assets or behavior were used, the source revision when available, and the license of the material used. Keep copyright, license and attribution notices with redistributed files.
 
+## Xbox system audio
+
+The [console audio menu](README.md#xbox-system-audio) uses Kodi's existing settings and
+dialog controls. The port implements its own draft, confirmation, readback and rollback
+logic against the XODK kernel interface. No dashboard source or artwork was imported.
+
+| Reference | What we learned | Attribution and license |
+| --- | --- | --- |
+| [NevolutionX audio menu](https://github.com/dracc/NevolutionX/blob/dd90919765d3bd9565177cb92554214a4e64b15a/Sources/audioMenu.cpp) | Cycling the three speaker modes separately from the two digital formats. | Copyright (c) 2019 Lucas Eriksson · [MIT](https://github.com/dracc/NevolutionX/blob/dd90919765d3bd9565177cb92554214a4e64b15a/LICENSE) |
+| [LithiumX audio settings](https://github.com/Ryzee119/LithiumX/blob/cbea9330527597dc5201423141a8a02e0ab900cd/src/dash_eeprom.c) | Speaker mode and independent Dolby Digital and DTS flags in the Xbox audio setting. | Copyright (c) 2022 Ryan Wendland (Ryzee119) · [MIT](https://github.com/Ryzee119/LithiumX/blob/cbea9330527597dc5201423141a8a02e0ab900cd/LICENSE) |
+| [XBMC4Xbox Redux audio configuration](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/XBAudioConfig.cpp) | Compared the dashboard's digital audio flags and save verification. | Copyright (C) 2005-2013 Team XBMC and contributions from XBMC4Xbox Redux · GPL-2.0-or-later |
+
 ## System information source audit
 
 | Reference revision | What the port used or checked | Terms |

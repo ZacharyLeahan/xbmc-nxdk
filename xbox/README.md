@@ -100,6 +100,24 @@ pre-signaled auto-reset case and all 32 wake/reset trials. Each trial waits
 until the event reports a blocked waiter before signaling it. The output
 includes the longest observed wake time in whole milliseconds.
 
+### Xbox system audio
+
+Open **Settings → System → Audio → Xbox system audio (whole console)**.
+These settings persist across restarts and affect games, emulators and other dashboards.
+Press **A** to cycle between Stereo, Mono and Surround, or to toggle Dolby Digital
+and DTS independently. **TV or monitor stereo** selects Stereo and turns both
+encoded formats off. Choose it if a display plays Kodi sounds but goes silent in games.
+
+**Review changes** shows current and proposed values. Choose **Save** to write
+the Xbox audio setting and verify it by reading it back. Cancel returns to the
+draft. Press **B** from the options list to discard the draft. Relaunch the
+affected game or app after saving. Kodi profile changes and Kodi's audio reset
+leave these console settings alone.
+
+The control layout follows the separate speaker and digital format options in
+[NevolutionX](https://github.com/dracc/NevolutionX/blob/dd90919765d3bd9565177cb92554214a4e64b15a/Sources/audioMenu.cpp)
+and [LithiumX](https://github.com/Ryzee119/LithiumX/blob/cbea9330527597dc5201423141a8a02e0ab900cd/src/dash_eeprom.c). See [authors, licenses and implementation notes](LICENSE-CREDITS.md#xbox-system-audio).
+
 ### Xbox web dashboard and Chorus2 over the LAN
 
 Launch the XODK application alongside your dashboard. Under **Settings → Services → Control**, set a web server password and enable **Allow remote control via HTTP**. The default username is `kodi` and the default port is `8080`.

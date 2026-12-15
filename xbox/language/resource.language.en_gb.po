@@ -204,7 +204,7 @@ msgid "Dashboard language"
 msgstr ""
 
 msgctxt "#39433"
-msgid "Dashboard audio settings"
+msgid "Xbox system audio"
 msgstr ""
 
 msgctxt "#39434"
@@ -449,4 +449,84 @@ msgstr ""
 
 msgctxt "#39665"
 msgid "Find album artwork"
+msgstr ""
+
+msgctxt "#39666"
+msgid "Xbox system audio (whole console)"
+msgstr ""
+
+msgctxt "#39667"
+msgid "Changes sound for the whole Xbox, including games, emulators and other dashboards. For a monitor without surround decoding, try TV or monitor stereo."
+msgstr ""
+
+msgctxt "#39668"
+msgid "Speaker mode"
+msgstr ""
+
+msgctxt "#39669"
+msgid "Stereo"
+msgstr ""
+
+msgctxt "#39670"
+msgid "Mono"
+msgstr ""
+
+msgctxt "#39671"
+msgid "Surround"
+msgstr ""
+
+msgctxt "#39672"
+msgid "Dolby Digital"
+msgstr ""
+
+msgctxt "#39673"
+msgid "DTS"
+msgstr ""
+
+msgctxt "#39674"
+msgid "TV or monitor stereo (Dolby Digital and DTS off)"
+msgstr ""
+
+msgctxt "#39675"
+msgid "Review changes"
+msgstr ""
+
+msgctxt "#39676"
+msgid "Apply to the whole Xbox?"
+msgstr ""
+
+msgctxt "#39677"
+msgid "This affects games, emulators and other dashboards.[CR]Current   {}[CR]New   {}"
+msgstr ""
+
+msgctxt "#39678"
+msgid "Could not read the Xbox audio settings. Nothing was saved."
+msgstr ""
+
+msgctxt "#39679"
+msgid "The Xbox audio settings changed. Reopen the menu to review them."
+msgstr ""
+
+msgctxt "#39680"
+msgid "Could not verify the change. Previous settings are in place."
+msgstr ""
+
+msgctxt "#39681"
+msgid "Could not verify Xbox audio. Check System information before trying again."
+msgstr ""
+
+msgctxt "#39682"
+msgid "Saved for the whole Xbox. Relaunch any affected game or app."
+msgstr ""
+
+msgctxt "#39683"
+msgid "No changes to save"
+msgstr ""
+
+msgctxt "#39684"
+msgid "{}  {}"
+msgstr ""
+
+msgctxt "#39685"
+msgid "{} / Dolby Digital {} / DTS {}"
 msgstr ""

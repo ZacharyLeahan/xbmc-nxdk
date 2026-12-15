@@ -90,6 +90,14 @@
     </category>
   </section>
   <section id="system">
+    <category id="audio">
+      <group id="1">
+        <setting id="system.xboxaudio" type="action" label="39666" help="39667" before="audiooutput.audiodevice">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+      </group>
+    </category>
     <category id="powermanagement">
       <group id="90">
         <setting id="system.autotemperature" type="boolean" label="13301">

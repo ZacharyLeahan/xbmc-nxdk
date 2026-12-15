@@ -119,6 +119,18 @@ For controller navigation and setup, see the [Xbox guide](README.md). The [Redux
 
 Compare the original NXDK port’s [roadmap and open issues](KODI4XBOX-PARITY.md). For per-profile saves and game artwork compatibility, see [XBMC4Gamers parity](XBMC4GAMERS-PARITY.md).
 
+### Console audio
+
+On a 128 MiB Xbox running an Omega test build with XODK v0.1.14, the controller
+opened [Xbox system audio](README.md#xbox-system-audio) and displayed Stereo,
+Dolby Digital off and DTS on. Changing the draft, choosing the TV preset and
+canceling at confirmation preserved all three values on reopening.
+
+Host tests with simulated kernel calls covered all 144 transitions between the
+12 configurations, unchanged values, stale reads, write failures and rollback.
+The controller Save path still needs a physical write and restore check.
+[Dashboard references and attribution](LICENSE-CREDITS.md#xbox-system-audio)
+
 ### Drive information
 
 ✅ Verified on a 128 MiB physical Xbox with XODK. From Home, Settings → System information → Storage showed the installed SATA SSD model and firmware, 3726.0 GiB capacity, disabled password protection, an unlocked session, and free/total space for C, E and F. Summary agreed with Storage on the Games volume. This run exercised a drive with protection disabled. Protected drives and controllers that omit ATA identity data still need hardware coverage. [Implementation and credits](README.md#xbox-drive-information)
