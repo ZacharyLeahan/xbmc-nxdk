@@ -19,10 +19,11 @@ public:
   StagedTree& operator=(const StagedTree&) = delete;
 
   void Folder(const std::string& relative);
-  void Copy(const std::string& relative, uint64_t size,
-            const std::function<void(uint64_t, void*, size_t)>& read,
-            const std::atomic<bool>& cancel,
-            const std::function<void(size_t)>& progress);
+  // Returns the SHA-256 of the verified copy, in hexadecimal.
+  std::string Copy(const std::string& relative, uint64_t size,
+                   const std::function<void(uint64_t, void*, size_t)>& read,
+                   const std::atomic<bool>& cancel,
+                   const std::function<void(size_t)>& progress);
   void Commit();
   const std::string& Path() const { return m_temp; }
 

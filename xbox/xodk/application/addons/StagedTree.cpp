@@ -88,10 +88,10 @@ void StagedTree::Folder(const std::string& relative)
     throw std::runtime_error("Could not create a new folder.");
 }
 
-void StagedTree::Copy(const std::string& relative, uint64_t size,
-                      const std::function<void(uint64_t, void*, size_t)>& read,
-                      const std::atomic<bool>& cancel,
-                      const std::function<void(size_t)>& progress)
+std::string StagedTree::Copy(const std::string& relative, uint64_t size,
+                             const std::function<void(uint64_t, void*, size_t)>& read,
+                             const std::atomic<bool>& cancel,
+                             const std::function<void(size_t)>& progress)
 {
   namespace hash = xodk::crypto::hash;
   const auto path = File(relative);
@@ -121,6 +121,7 @@ void StagedTree::Copy(const std::string& relative, uint64_t size,
   if (hash::HashFileSHA256(path.c_str(), &actual) != hash::Result::SUCCESS ||
       actual != digest.FinishDigest())
     throw std::runtime_error("A copied file failed verification.");
+  return hash::FormatDigestHex(actual);
 }
 
 void StagedTree::Commit()

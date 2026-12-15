@@ -12,7 +12,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 
 | Feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
-| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. Update, rollback and boot are guest-only results. |
+| Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. An isolated physical Super Mario War test passed update, rollback and damaged ZIP refusal. Game boot remains guest-only. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. xemu also checked the online manifest and video stills. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
@@ -86,6 +86,42 @@ the profile preference. One browser memory sample showed 9,322,496 free bytes.
   refused a 501-file disc and synthetic save backup without publishing either
   destination or changing live save bytes or backup history. This simulates a
   full volume. Host checks cover rounding, overflow, reserve and exact limits.
+
+## Verified offline game packages
+
+Start in Settings → Add-ons → Xbox add-ons → Get games. Select a title and
+read **Release notes and source**. Copy the original, unmodified archive
+for that catalog version into the current profile's GamePackages folder.
+Use `smw.zip`, `neverball.zip` or `brick_and_mortal.zip` as indicated.
+Reopen the game and choose **Verify and install local ZIP**. A failed check
+never silently retries online. The source ZIP stays in place. Allow room
+for a separate verified copy and extracted files. This covers compiled
+Xbox recipes only. It cannot install a general Kodi repository or Python ZIP.
+
+The 128 MiB guest rejected a one-byte change to Brick & Mortal, then installed
+the original ZIP without a network request. The launcher hash matched the
+online result. The physical 128 MiB Xbox used an isolated QA build
+`39eda2788c771d19a8b3be3910b17e6de14479260dd85e0bcc09b00fd1660611`.
+Only the Super Mario War destination was redirected to a new QA directory
+to avoid both existing installations. The QA profile used the earlier and
+current catalog entries across a restart. The test never launched this game.
+
+The Xbox downloaded v0.4.4 from GitHub. Available game updates listed v0.4.5.
+A one-byte edit to its 45,296,028-byte ZIP failed SHA-256. Canceling during
+the next verification restored the list. In both cases FTP readback showed
+the original v0.4.4 launcher and zero leftover staging directories after
+returning to the browser. The valid local update and Switch back to v0.4.4
+exchanged active and previous receipts. Both launchers matched their releases. A separate directory walk matched
+all 2,982 file names and sizes, including the receipts.
+
+| Release | SHA-256 of default.xbe |
+| --- | --- |
+| v0.4.4 | `d09d600559b96cb878bcc2ad25a0b773b86efd122fabb3a4c1d25fce94451eb8` |
+| v0.4.5 | `1aefd9c0267bbc246ce2ea09d4d630a0a1e236fd1f1309aec79785b1b8c947d5` |
+
+The subsequent build moves checksum error reporting until after scratch
+cleanup and shares the offline instructions with the White details panel.
+These two changes were made after the isolated Xbox update test.
 
 ## Install checks on 14 December 2026
 

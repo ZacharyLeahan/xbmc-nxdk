@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "NativePorts.h"
 
+#include "../addons/AddonUI.h"
 #include "../addons/AtomicFile.h"
 #include "../addons/StagedTree.h"
 #include "../addons/StorageBudget.h"
@@ -463,18 +464,49 @@ void MoveInstallation(const Release& r, bool restoring)
       "Removed. To restore the backup, choose this title in Get games.");
 }
 
-bool Install(const Release& r, const std::string& previous)
+std::string PackageFile(const Release& r)
 {
-  auto downloadSpace = StorageBudget::ForPath(r.installDir.substr(0, 3));
-  if (!downloadSpace.Reserve(r.zipSize) || !downloadSpace.Reserve(1024 * 1024))
-    throw std::runtime_error(fmt::format("There is too little free space on {} for the download.",
-                                         r.installDir.substr(0, 2)));
-  if (!XFILE::CDirectory::Create(r.installDir) && !XFILE::CDirectory::Exists(r.installDir))
-    throw std::runtime_error("Could not create the native port folder.");
-  // Both scratch paths belong exclusively to this operation. Leave files
-  // from older versions and unrelated user folders alone.
-  StagedTree scratch(InstalledFile(r, "transfer"));
-  Temporary zip{scratch.Path() + "\\release.zip"}, staged{scratch.Path() + "\\launcher.tmp"};
+  // Only compiled recipe IDs become file names. Several upstream asset names
+  // are too long for FATX, and archive paths must never select a destination.
+  return fmt::format("GamePackages/{}.zip", r.id);
+}
+
+std::string PackageDetails(const Release& r)
+{
+  return fmt::format("https://github.com/{}/releases/tag/{}\n{} bytes\n\n"
+                     "For offline installation, copy {} into this profile as {}. "
+                     "Reopen the game and select Verify and install local ZIP.\n"
+                     "SHA-256  {}\n\n{}",
+                     r.repository, r.tag, r.zipSize, r.asset, PackageFile(r), r.zipSha256, r.notes);
+}
+
+bool StageOffline(const Release& r, StagedTree& scratch)
+{
+  const auto source = CSpecialProtocol::TranslatePath("special://profile/" + PackageFile(r));
+  std::string digest;
+  const bool ok = AddonUI::Run(r.title, "Checking local package…", [&](const auto& cancel, auto& percent) {
+    CFile input;
+    if (!input.Open(source) || input.GetLength() != r.zipSize)
+      throw std::runtime_error("Wrong package size. Copy the original ZIP for this version.");
+    uint64_t total = 0;
+    digest = scratch.Copy("release.zip", r.zipSize,
+        [&](uint64_t, void* data, size_t size) {
+          if (input.Read(data, size) != static_cast<ssize_t>(size))
+            throw std::runtime_error("Could not read the local package.");
+        }, cancel, [&](size_t count) {
+          total += count;
+          percent = static_cast<int>(total * 100 / r.zipSize);
+        });
+  });
+  // Unwind the scratch directory before showing a checksum error. A large
+  // rejected ZIP should not occupy space while the message waits for input.
+  if (ok && digest != r.zipSha256)
+    throw std::runtime_error("The ZIP does not match the catalog SHA-256. Nothing was installed.");
+  return ok;
+}
+
+bool Download(const Release& r, const std::string& path)
+{
   const auto url =
       fmt::format("https://github.com/{}/releases/download/{}/{}", r.repository, r.tag, r.asset);
   std::atomic<bool> cancel{false};
@@ -502,7 +534,7 @@ bool Install(const Release& r, const std::string& previous)
           percent = static_cast<unsigned>(count * 100 / r.zipSize);
           return !cancel && count <= r.zipSize;
         };
-        return tls::DownloadFileOverHttps(url.c_str(), settings, download, zip.path.c_str());
+        return tls::DownloadFileOverHttps(url.c_str(), settings, download, path.c_str());
       });
   auto* progress = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogProgress>(
       WINDOW_DIALOG_PROGRESS);
@@ -533,6 +565,26 @@ bool Install(const Release& r, const std::string& previous)
     return false;
   if (result != tls::Result::SUCCESS)
     throw std::runtime_error(tls::DescribeResult(result));
+  return true;
+}
+
+bool Install(const Release& r, const std::string& previous, bool offline = false)
+{
+  const auto original = ActiveHash(r);
+  auto downloadSpace = StorageBudget::ForPath(r.installDir.substr(0, 3));
+  if (!downloadSpace.Reserve(r.zipSize) || !downloadSpace.Reserve(1024 * 1024))
+    throw std::runtime_error(fmt::format("There is too little free space on {} for the package.",
+                                         r.installDir.substr(0, 2)));
+  if (!XFILE::CDirectory::Create(r.installDir) && !XFILE::CDirectory::Exists(r.installDir))
+    throw std::runtime_error("Could not create the native port folder.");
+  // Both scratch paths belong exclusively to this operation. Leave files
+  // from older versions and unrelated user folders alone.
+  StagedTree scratch(InstalledFile(r, "transfer"));
+  Temporary zip{scratch.Path() + "\\release.zip"}, staged{scratch.Path() + "\\launcher.tmp"};
+  if (!(offline ? StageOffline(r, scratch) : Download(r, zip.path)))
+    return false;
+  if (ActiveHash(r) != original)
+    throw std::runtime_error("The installation changed. Reopen the game and try again.");
   struct __stat64 st{};
   namespace archive = xodk::runtime::files::zip;
   archive::Reader reader;
@@ -581,6 +633,10 @@ bool Install(const Release& r, const std::string& previous)
       return true;
     }
 
+    std::atomic<bool> cancel{false};
+    std::atomic<unsigned> percent{0};
+    auto* progress = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogProgress>(
+        WINDOW_DIALOG_PROGRESS);
     StagedTree stage(version);
     const auto& folder = stage.Path();
     auto extracting =
@@ -601,6 +657,8 @@ bool Install(const Release& r, const std::string& previous)
     if (progress)
     {
       progress->SetHeading(r.title);
+      progress->SetCanCancel(true);
+      progress->ShowProgressBar(true);
       progress->SetText("Installing game files");
       progress->SetPercentage(0);
       progress->Open();
@@ -636,6 +694,8 @@ bool Install(const Release& r, const std::string& previous)
                                    ? "Game executable failed verification."
                                    : archive::DescribeResult(result));
     }
+    if (ActiveHash(r) != original)
+      throw std::runtime_error("The installation changed. No game files were replaced.");
     CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(folder, r.packageRoot));
     if (!WriteAtomic(folder + "\\verified.sha", r.zipSha256))
       throw std::runtime_error("Could not finish the verified installation.");
@@ -812,11 +872,13 @@ void DescribePackage(CFileItem& tile)
                      tile.GetProperty("native.availability").asString();
   tile.SetProperty("Addon.Version", r->tag);
   tile.SetProperty("Addon.Creator", std::string(r->repository));
-  tile.SetProperty("Addon.Summary", fmt::format("{}   ·   {:.1f} MiB\n{}\n{}",
-                                              r->tag, r->zipSize / 1048576.0, r->repository,
-                                              r->minimumMiB ? fmt::format("Needs {} MiB RAM", r->minimumMiB)
-                                                            : "Standard Xbox memory"));
-  tile.SetProperty("Addon.Description", r->notes);
+  const std::string repository(r->repository);
+  const auto memory = r->minimumMiB ? fmt::format("Needs {} MiB RAM", r->minimumMiB)
+                                    : "Standard Xbox memory";
+  tile.SetProperty("Addon.Summary",
+                   fmt::format("{}   ·   {:.1f} MiB\n{}\n{}", r->tag, r->zipSize / 1048576.0,
+                               repository.substr(0, repository.find('/')), memory));
+  tile.SetProperty("Addon.Description", PackageDetails(*r));
   tile.SetLabel2(Compatible(*r) ? state
                                : fmt::format("Needs {} MiB", r->minimumMiB));
 }
@@ -843,7 +905,7 @@ void ManagePackage(const CFileItem& tile)
     const auto installedTag = recorded ? recorded->tag : std::string{};
     dialog->Reset();
     dialog->SetHeading(r->title);
-    int download = -1, play = -1, restore = -1, toggle = -1, remove = -1, recover = -1;
+    int local = -1, download = -1, play = -1, restore = -1, toggle = -1, remove = -1, recover = -1;
     const bool disabled = Disabled(*r);
     const bool removed = Removed(*r);
     if (Compatible(*r))
@@ -853,6 +915,8 @@ void ManagePackage(const CFileItem& tile)
       else if (!installed || update)
         download = dialog->Add(fmt::format("{} {}   {:.1f} MiB", installed ? "Update to" : "Install",
                                            r->tag, r->zipSize / 1048576.0));
+      if (download >= 0 && CFile::Exists("special://profile/" + PackageFile(*r)))
+        local = dialog->Add("Verify and install local ZIP   " + r->tag);
       if (installed && !disabled)
         play = dialog->Add(installedTag.empty() ? "Play installed version" : "Play " + installedTag);
       if (previous)
@@ -875,8 +939,7 @@ void ManagePackage(const CFileItem& tile)
       if (!viewer)
         return;
       viewer->SetHeading(fmt::format("{}   {}", r->title, r->tag));
-      viewer->SetText(fmt::format("https://github.com/{}/releases/tag/{}\n{} bytes\n\n{}",
-                                  r->repository, r->tag, r->zipSize, r->notes));
+      viewer->SetText(PackageDetails(*r));
       viewer->Open();
       return;
     }
@@ -892,12 +955,18 @@ void ManagePackage(const CFileItem& tile)
     }
     else if (choice == remove || choice == recover)
       MoveInstallation(*r, choice == recover);
-    else if (choice == download)
+    else if (choice == download || choice == local)
     {
-      if (CGUIDialogYesNo::ShowAndGetInput(
-              r->title, fmt::format("Download {} from {}?[CR]{} bytes. The game will not start.",
-                                    r->tag, r->repository, r->zipSize)) &&
-          Install(*r, launcher))
+      const bool offline = choice == local;
+      const auto question = offline
+          ? fmt::format("Verify {} and install {} from this profile?", PackageFile(*r), r->tag)
+          : fmt::format("Download {} from {}?", r->tag, r->repository);
+      if (!CGUIDialogYesNo::ShowAndGetInput(
+              r->title, question + fmt::format("[CR]{} bytes. The game will not start.", r->zipSize)))
+        return;
+      if (active != ActiveHash(*r) || disabled != Disabled(*r) || removed != Removed(*r))
+        throw std::runtime_error("The installation changed. Reopen the game to continue.");
+      if (Install(*r, launcher, offline))
         ShowOKDialogText(r->title, "Installed. Choose Play when ready.");
     }
     else if (choice == restore && previous)
