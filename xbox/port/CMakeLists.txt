@@ -825,7 +825,7 @@ if(KODI_XODK)
   set_property(SOURCE ${XBOX_SERVICE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
   set_property(SOURCE xbmc/video/dialogs/GUIDialogSubtitleSettings.cpp
                       xbmc/cores/NXDKPlayer.cpp xbmc/cores/XboxMusic.cpp
-                      xbmc/input/keymaps/ButtonTranslator.cpp
+                      xbmc/application/Application.cpp xbmc/input/keymaps/ButtonTranslator.cpp
                       xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
   target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp" "${XBOX_ADDONS_DIR}/XboxAddons.cpp")

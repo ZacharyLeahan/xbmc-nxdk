@@ -28,6 +28,7 @@
 #ifdef KODI_XODK_APPLICATION
 #include "server.h"
 #include "FanController.h"
+#include "ControllerMap.h"
 #endif
 #include "application/ApplicationPowerHandling.h"
 #include "application/ApplicationSkinHandling.h"
@@ -815,6 +816,28 @@ bool CApplication::OnAction(const CAction &action)
     GetComponent<CApplicationPowerHandling>()->ResetNavigationTimer();
     return true;
   }
+
+#ifdef KODI_XODK_APPLICATION
+  // As in Omega, let the active window handle the action first. Limit built-ins
+  // here to window shortcuts offered by the Xbox editor.
+  if (action.GetID() == ACTION_BUILT_IN_FUNCTION &&
+      KODI::Xbox::ControllerMap::IsWindowShortcut(action.GetName()))
+  {
+    CBuiltins::GetInstance().Execute(action.GetName());
+    GetComponent<CApplicationPowerHandling>()->ResetNavigationTimer();
+    return true;
+  }
+  if (action.GetID() == ACTION_SHOW_PLAYLIST)
+  {
+    const auto playlist = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+    auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
+    if (playlist == PLAYLIST::TYPE_VIDEO && windows.GetActiveWindow() != WINDOW_VIDEO_PLAYLIST)
+      windows.ActivateWindow(WINDOW_VIDEO_PLAYLIST);
+    else if (playlist == PLAYLIST::TYPE_MUSIC && windows.GetActiveWindow() != WINDOW_MUSIC_PLAYLIST)
+      windows.ActivateWindow(WINDOW_MUSIC_PLAYLIST);
+    return true;
+  }
+#endif
 
   return false;
 }

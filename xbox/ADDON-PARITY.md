@@ -14,7 +14,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | --- | --- | --- | --- |
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. Physical checks pending. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
-| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Save, cancel, restart and restore tested in 64 MiB xemu. Physical button dispatch pending. |
+| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested the editor only. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
@@ -114,6 +114,24 @@ This requires an index from a pack author. There is no bundled online
 artwork collection. See [authoring and trust](GAMES-ARTWORK.md#fetch-missing-assets-from-a-verified-pack).
 
 ## Controller shortcuts
+
+On a **physical 128 MiB Xbox**, the existing QA installation used a disposable
+profile, the normal Settings → Add-ons path and an XID virtual controller.
+A saved Black shortcut survived restart but initially did nothing. Two causes
+were confirmed. XODK 0.1.14 exposes SDL3 joystick button 10 for Black and 9
+for White, while Kodi used older button positions. The Xbox application also
+omitted upstream Omega's built-in action dispatch. After the button fix, a
+diagnostic build recorded Kodi key 260, action 122 on Home with no window
+change. The Xbox port now dispatches only the editor's permitted window commands
+after window handling, following Team Kodi's CApplication::OnAction.
+
+With the diagnostic logging removed, build
+`568a0eff36f46f6063cac8494da7fe3bdebed509184749619d1fd1cc608ab5e4`
+opened Add-ons on Black after a relaunch. Cam Link confirmed the active window.
+Canceling Restore kept the overlay. Confirmation cleared all 20 entries.
+The physical Back input returned to Home and Black no longer opened Add-ons.
+Other button and window combinations still need coverage.
+
 
 In Add-ons → Xbox add-ons → Controller shortcuts, select Home, Games, Videos
 or Music. Choose Black, White, Y, Start or left stick click. The action list

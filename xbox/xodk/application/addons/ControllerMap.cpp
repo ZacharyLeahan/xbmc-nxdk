@@ -131,6 +131,13 @@ void Overlay(const std::function<void(int, uint32_t, const char*)>& apply)
             actions[data[i] - '0'].command);
 }
 
+bool IsWindowShortcut(std::string_view command)
+{
+  return command.find("ActivateWindow(") == 0 &&
+         std::any_of(std::begin(actions), std::end(actions),
+                     [command](const auto& action) { return command == action.command; });
+}
+
 void Edit()
 {
   auto* menu = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
