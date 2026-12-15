@@ -1,6 +1,7 @@
 #include "LibrarySetup.h"
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GamePreviewRepair.h"
+#include "MediaPack.h"
 
 #include "FileItem.h"
 #include "GamePreview.h"
@@ -560,6 +561,92 @@ int BrowseGaps(CGUIDialogSelect& dialog, const Coverage& result,
   return -1;
 }
 
+bool DownloadPack(Coverage& result)
+{
+  namespace Pack = KODI::Xbox::MediaPack;
+  auto file = CSpecialProtocol::TranslatePath("special://profile/game-media.jsonl");
+  if (!XFILE::CFile::Exists(file))
+  {
+    VECSOURCES drives;
+    CServiceBroker::GetMediaManager().GetLocalDrives(drives);
+    file.clear();
+    if (!CGUIDialogFileBrowser::ShowAndGetFile(drives, ".jsonl", "Choose a game media pack", file))
+      return false;
+  }
+
+  const auto match = [](const MissingAsset& gap, const Pack::Entry& item) {
+    return !gap.protectedChoice && gap.candidates.empty() &&
+           (gap.kind == Asset::Cover) == item.cover &&
+           StringUtils::EqualsNoCase(gap.platform, item.platform) &&
+           StringUtils::EqualsNoCase(gap.label, item.title);
+  };
+  std::atomic<int> percent{0};
+  std::vector<Pack::Entry> selected;
+  std::vector<std::string> files;
+  try
+  {
+    if (!WhileBusy([&](const std::atomic<bool>& cancel) {
+          selected = Pack::Select(file, [&](const Pack::Entry& item) {
+            return std::any_of(result.gaps.begin(), result.gaps.end(),
+                               [&](const auto& gap) { return match(gap, item); });
+          }, cancel);
+        }, &percent, 39453))
+      return false;
+    if (selected.empty())
+    {
+      CGUIDialogOK::ShowAndGetInput(39453, "No missing titles matched this pack.");
+      return false;
+    }
+    uint64_t bytes = 0;
+    for (const auto& entry : selected)
+      bytes += entry.bytes;
+    if (!CGUIDialogYesNo::ShowAndGetInput(
+            "Download game media?",
+            StringUtils::Format("Fetch {} {} (up to {} KiB) from GitHub? Requests reveal which "
+                                "files you selected. Only use packs you trust. Review before applying.",
+                                selected.size(), selected.size() == 1 ? "file" : "files",
+                                (bytes + 1023) / 1024)))
+      return false;
+    if (!WhileBusy([&](const std::atomic<bool>& cancel) {
+          uint64_t done = 0;
+          for (const auto& item : selected)
+          {
+            if (cancel)
+              return;
+            auto path = Pack::Fetch(item, cancel, [&](unsigned n) {
+              percent = static_cast<int>(100 * (done + n) / bytes);
+            });
+            if (cancel)
+              return;
+            if (!IsPlayable(path, item.cover ? Asset::Cover : Asset::Preview))
+              throw std::runtime_error("Downloaded media could not be decoded. No choices changed.");
+            files.push_back(std::move(path));
+            done += item.bytes;
+            percent = static_cast<int>(100 * done / bytes);
+          }
+        }, &percent, 39453))
+      return false;
+  }
+  catch (const std::exception& error)
+  {
+    CGUIDialogOK::ShowAndGetInput(39453, std::string(error.what()));
+    return false;
+  }
+
+  for (auto& gap : result.gaps)
+  {
+    if (gap.protectedChoice || !gap.candidates.empty())
+      continue;
+    std::set<std::string> matches;
+    for (size_t i = 0; i < files.size(); ++i)
+      if (match(gap, selected[i]))
+        matches.insert(files[i]);
+    gap.candidates.assign(matches.begin(), matches.end());
+    gap.exact = matches.size() == 1;
+  }
+  return true;
+}
+
 void ReviewMedia(Coverage& result, bool installedScan)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
@@ -599,10 +686,12 @@ void ReviewMedia(Coverage& result, bool installedScan)
     AddRow(*dialog, StringUtils::Format(g_localizeStrings.Get(39457), result.games, result.covers),
            StringUtils::Format(g_localizeStrings.Get(39458), result.direct, result.grouped,
                                result.games - result.direct - result.grouped));
+    const auto applyLabel = writes.size() == 1 ? "Apply 1 exact match" :
+        StringUtils::Format(g_localizeStrings.Get(39454), writes.size());
     const int apply =
         writes.empty()
             ? -1
-            : dialog->Add(StringUtils::Format(g_localizeStrings.Get(39454), writes.size()));
+            : dialog->Add(applyLabel);
     const int preview = exact.empty() ? -1 : dialog->Add("Preview exact matches");
     const int choose =
         review.empty()
@@ -612,16 +701,25 @@ void ReviewMedia(Coverage& result, bool installedScan)
         absent.empty()
             ? -1
             : dialog->Add(StringUtils::Format(g_localizeStrings.Get(39464), absent.size()));
+    const bool downloadable = installedScan && std::any_of(absent.begin(), absent.end(),
+        [&](size_t i) { return !result.gaps[i].protectedChoice; });
+    const int download = downloadable ? dialog->Add("Download missing media from a pack") : -1;
     const int exportRow =
         dialog->Add(StringUtils::Format(g_localizeStrings.Get(39456), result.gaps.size()));
     dialog->SetSelected(apply >= 0 ? apply : choose >= 0 ? choose : exportRow);
     dialog->Open();
     const int action = dialog->GetSelectedItem();
-    if (action < 0)
+    if (!dialog->IsConfirmed() || action < 0)
     {
       kodi::web::RecordSetupResult("game_previews",repairs,result.games-result.direct-result.grouped,
                                    "Local audit closed; skipped counts tiles still missing previews");
       return;
+    }
+    if (action == download)
+    {
+      if (DownloadPack(result))
+        exported = false;
+      continue;
     }
     if (action == exportRow)
     {
@@ -643,7 +741,7 @@ void ReviewMedia(Coverage& result, bool installedScan)
     if (action == apply)
     {
       if (!CGUIDialogYesNo::ShowAndGetInput(
-              39453, StringUtils::Format(g_localizeStrings.Get(39454), writes.size())))
+              39453, applyLabel))
         continue;
       for (size_t i = 0; i < result.gaps.size(); ++i)
         if (result.gaps[i].exact)

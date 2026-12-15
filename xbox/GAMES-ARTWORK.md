@@ -59,3 +59,31 @@ For Sega 32X, the indexer recognizes a tested CoinOPS Sega core by its SHA-256 f
 For Master System cartridges, the indexer also recognizes the tested CoinOPS `SMScore.xbe` build. On a physical Xbox, launching a cartridge through the front end produced an initialization error. Launching the same archive from the Games wall through this core reached gameplay. The indexer keeps the existing route for other core builds and paths too long for the core.
 
 For homebrew or prototypes without published covers, a title screen from the exact build makes a useful alternative. Game covers, screenshots and personal catalogs stay in the user profile. See the [platform logo credits](GAME-LOGO-CREDITS.md) for the marks shipped with the skin.
+
+### Fetch missing assets from a verified pack
+
+The **Download missing media from a pack** command appears after an installed
+game scan with eligible gaps. Supply a UTF-8 JSON Lines file on a local drive
+or put it in the active profile as `game-media.jsonl` for automatic selection.
+Only load indexes from authors you trust. A SHA-256 confirms the file matches
+the index. It does not establish authorship or grant rights to the media.
+
+For pack authors, run Python 3.11+ on a local copy of your published directory.
+Use the exact platform from the audit CSV. Each filename without its extension
+is the full title including region. Use lower-case extensions in `boxart/` and `videos/`.
+
+```text
+python xbox/tools/build_game_media_pack.py media/xbox Xbox https://raw.githubusercontent.com/OWNER/REPO/COMMIT_SHA/media/xbox game-media.jsonl
+```
+
+The command hashes local files and writes a new index. It never publishes them.
+Each line contains platform, title, kind (cover or preview), bytes, sha256 and
+a static HTTPS url on raw.githubusercontent.com or a GitHub release download.
+Covers support jpg, jpeg and png up to 2 MiB. Clips support mp4, xmv and avi
+up to 64 MiB and must decode on the Xbox. Keep each line below 2047 bytes.
+
+Kodi asks before fetching up to 64 matches. The provider can see which files
+are requested. Existing local candidates and saved choices take precedence.
+Kodi checks file size, SHA-256 and decoding before offering candidates. Back
+cancels without changing assignments. Already verified files remain in the
+profile GameMedia cache for reuse. Preview and apply, then repeat for larger packs.

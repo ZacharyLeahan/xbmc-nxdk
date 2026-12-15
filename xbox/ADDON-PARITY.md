@@ -76,3 +76,12 @@ played the two-second test pattern on focus. A substitute cover for an already
 covered title and an image for an absent title were ignored. These checks used
 generated assets in the XBMC-Emustation media layout. No personal game files
 or online metadata requests were needed.
+
+On the 128 MiB guest a local JSON Lines pack pointed at Team Kodi's Estuary
+icon (xbmc/xbmc a3a448d26b8d560a65655dab2cd122994dc4e146), as a disposable
+Neverball thumbnail fixture. A deliberately incorrect SHA-256 failed. The
+corrected pack downloaded one 47,381 byte file. Preview showed the icon.
+Apply changed coverage from 966 to 967 and a separate FTP readback matched
+the original bytes and one database assignment. No test artwork ships.
+This requires an index from a pack author. There is no bundled online
+artwork collection. See [authoring and trust](GAMES-ARTWORK.md#fetch-missing-assets-from-a-verified-pack).
