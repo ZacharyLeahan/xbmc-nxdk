@@ -2,9 +2,13 @@
 #include "InternetRadio.h"
 
 #include "AddonUI.h"
+#include "AtomicFile.h"
+#include "RadioStations.h"
 #include "FileItem.h"
 #include "URL.h"
 #include "application/Application.h"
+#include "dialogs/GUIDialogYesNo.h"
+#include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIKeyboardFactory.h"
 #include "music/tags/MusicInfoTag.h"
 #include "utils/StringUtils.h"
@@ -16,7 +20,6 @@
 #include <cstring>
 #include <future>
 #include <mutex>
-#include <sstream>
 #include <stdexcept>
 #include <thread>
 
@@ -31,74 +34,105 @@ namespace tls = xodk::network::tls;
 using namespace std::chrono_literals;
 constexpr char title[] = "Internet radio";
 
-struct Station
-{
-  std::string name, host, target;
-};
+constexpr char favoritesFile[] = "radio-favorites.m3u";
 
-bool Parse(const std::string& name, const std::string& url, Station& station)
+bool Saved(const Stations& favorites, const Station& station)
 {
-  if (!url.starts_with("https://") || url.size() > 1024 ||
-      url.find_first_of("@#\\") != std::string::npos)
-    return false;
-  const auto pos = url.find('/', 8);
-  if (pos == std::string::npos)
-    return false;
-  auto host = url.substr(8, pos - 8);
-  if (host.ends_with(":443"))
-    host.resize(host.size() - 4);
-  if (host.empty() || host.size() > 253 || host.find('.') == std::string::npos ||
-      host.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.") !=
-          std::string::npos || host.find_first_not_of("0123456789.") == std::string::npos)
-    return false;
-  for (unsigned char c : url)
-    if (c < 33 || c >= 127)
-      return false;
-  auto label = name;
-  StringUtils::Trim(label);
-  if (label.empty() || label.size() > 100 || label.find_first_of("[]\r\n") != std::string::npos)
-    label = host;
-  station = {label, host, url.substr(pos)};
-  return true;
+  return std::any_of(favorites.begin(), favorites.end(),
+                     [&](const auto& item) { return station.SameStream(item); });
 }
 
-std::vector<Station> LocalStations()
+void Change(Stations& favorites, const Station& station, bool remove)
 {
-  std::istringstream file(AddonUI::ReadProfile("radio.m3u"));
-  std::string line, name;
-  std::vector<Station> list;
-  while (list.size() < 100 && std::getline(file, line))
+  try
   {
-    StringUtils::Trim(line);
-    if (line.starts_with("#EXTINF:") && line.find(',') != line.npos)
-      name = line.substr(line.find(',') + 1);
-    else if (!line.empty() && line[0] != '#')
+    auto before = AddonUI::ReadProfile(favoritesFile);
+    if (before.empty() ? !favorites.empty() : before != EncodeFavorites(favorites))
+      throw std::runtime_error("Favorites changed. Reopen Internet radio before editing.");
+    auto after = favorites;
+    if (remove)
     {
-      Station entry;
-      if (Parse(name, line, entry))
-        list.emplace_back(std::move(entry));
-      name.clear();
+      if (!CGUIDialogYesNo::ShowAndGetInput(title, "Remove " + station.name + " from favorites?"))
+        return;
+      after.erase(std::remove_if(after.begin(), after.end(),
+                                 [&](const auto& item) { return station.SameStream(item); }),
+                  after.end());
     }
+    else if (!Saved(after, station))
+      after.emplace_back(station);
+    else
+    {
+      AddonUI::Notice(title, "This stream is already in your favorites.");
+      return;
+    }
+    const auto data = EncodeFavorites(after);
+    const auto path = CSpecialProtocol::TranslatePath(std::string("special://profile/") + favoritesFile);
+    if (AddonUI::ReadProfile(favoritesFile) != before)
+      throw std::runtime_error("Favorites changed. Reopen Internet radio before editing.");
+    if (!AtomicFile::WriteAtomic(path, data) || AddonUI::ReadProfile(favoritesFile) != data)
+      throw std::runtime_error("Could not save favorites. Check free space.");
+    favorites = std::move(after);
   }
-  return list;
+  catch (const std::exception& error)
+  {
+    AddonUI::Notice(title, error.what());
+  }
 }
 
-std::vector<Station> Search(const std::string& name)
+void AddStation(Stations& favorites)
+{
+  std::string url{"https://"};
+  if (!CGUIKeyboardFactory::ShowAndGetInput(url, CVariant{"Public HTTPS MP3 stream URL"}, false))
+    return;
+  Station station;
+  Trim(url);
+  if (!Parse("", url, station) || station.target.find('?') != std::string::npos)
+  {
+    AddonUI::Notice(title, "Use a direct HTTPS MP3 stream on port 443. Omit credentials and query parameters.");
+    return;
+  }
+  auto label = station.host;
+  if (!CGUIKeyboardFactory::ShowAndGetInput(label, CVariant{"Station name"}, false) ||
+      !Parse(label, url, station))
+    return;
+  if (CGUIDialogYesNo::ShowAndGetInput(title, "Save " + station.name + " on " + station.host +
+      " in this profile? Use public streams only."))
+    Change(favorites, station, false);
+}
+
+enum class Query { Popular, Name, Genre, Country };
+
+Stations Search(Query type, const std::string& text)
 {
   std::string query = "/json/stations/search?codec=MP3&hidebroken=true&order=clickcount&reverse=true&limit=48";
-  if (!name.empty())
-    query += "&name=" + CURL::Encode(name);
+  switch (type)
+  {
+    case Query::Popular:
+      break;
+    case Query::Name:
+      query += "&name=" + CURL::Encode(text);
+      break;
+    case Query::Genre:
+      query += "&tag=" + CURL::Encode(text);
+      break;
+    case Query::Country:
+      query += "&country=" + CURL::Encode(text);
+      break;
+  }
   const auto data = AddonUI::Get("https://de1.api.radio-browser.info" + query);
   const auto results = nlohmann::json::parse(data, nullptr, false);
   if (!results.is_array())
     throw std::runtime_error("Invalid response from Radio Browser.");
-  std::vector<Station> list;
+  Stations list;
   for (const auto& row : results)
   {
     Station entry;
+    if (list.size() >= 48)
+      break;
     if (row.contains("name") && row.at("name").is_string() && row.contains("url_resolved") &&
         row.at("url_resolved").is_string() &&
-        Parse(row.at("name").get<std::string>(), row.at("url_resolved").get<std::string>(), entry))
+        Parse(row.at("name").get<std::string>(), row.at("url_resolved").get<std::string>(), entry) &&
+        !Saved(list, entry))
       list.emplace_back(std::move(entry));
   }
   return list;
@@ -275,58 +309,126 @@ size_t Read(void* stream, void* dst, size_t size)
 
 void Browse()
 {
-  std::vector<Station> local;
+  Stations local, favorites;
   try
   {
-    local = LocalStations();
+    local = Playlist(AddonUI::ReadProfile("radio.m3u"));
   }
   catch (const std::exception& error)
   {
     AddonUI::Notice(title, error.what());
-    return;
   }
+  try
+  {
+    favorites = DecodeFavorites(AddonUI::ReadProfile(favoritesFile));
+  }
+  catch (const std::exception& error)
+  {
+    // A damaged favorites file must not block the directory or user playlist.
+    AddonUI::Notice(title, error.what());
+  }
+
   for (;;)
   {
-    std::vector<std::string> options = {"Popular on Radio Browser", "Search Radio Browser",
-                                        "How to add stations"};
+    std::vector<std::string> options;
+    for (const auto& station : favorites)
+      options.emplace_back(station.name + "   ·   Favorite");
+    const auto start = static_cast<int>(options.size());
+    options.insert(options.end(), {"Popular on Radio Browser", "Search by station name",
+                                    "Browse by genre", "Search by country", "Add a station",
+                                    "How to add stations"});
+    const int manage = favorites.empty() ? -1 : static_cast<int>(options.size());
+    if (!favorites.empty())
+      options.emplace_back("Remove a favorite");
+    const auto firstLocal = static_cast<int>(options.size());
     for (const auto& station : local)
       options.emplace_back(station.name + "   ·   " + station.host);
     const int choice = AddonUI::Choose(title, options);
     if (choice < 0)
       return;
-    if (choice == 2)
+    if (choice == start + 4)
     {
-      AddonUI::Notice(title, "Put radio.m3u in this profile with one direct HTTPS MP3 stream "
-                             "per line. Include #EXTINF:-1,Station name above each URL.");
+      AddStation(favorites);
+      continue;
+    }
+    if (choice == start + 5)
+    {
+      AddonUI::Notice(title, "Save a station from Radio Browser or enter a direct HTTPS MP3 stream. "
+                             "You can also put a radio.m3u playlist in this profile.");
+      continue;
+    }
+    if (choice == manage)
+    {
+      options.clear();
+      for (const auto& station : favorites)
+        options.emplace_back(station.name + "   ·   " + station.host);
+      const int pick = AddonUI::Choose("Remove a favorite", options);
+      if (pick >= 0)
+        Change(favorites, favorites[pick], true);
       continue;
     }
     Station selected;
-    if (choice < 2)
+    if (choice < start)
+      selected = favorites[choice];
+    else if (choice >= firstLocal)
+      selected = local[choice - firstLocal];
+    else
     {
+      const auto type = static_cast<Query>(choice - start);
       std::string query;
-      if (choice == 1 &&
-          (!CGUIKeyboardFactory::ShowAndGetInput(query, CVariant{"Search Radio Browser by name"}, false) ||
-           query.empty() || query.size() > 128))
-        continue;
-      std::vector<Station> matches;
+      if (type == Query::Genre)
+      {
+        const std::vector<std::string> genres{"Ambient", "Blues", "Classical", "Country", "Dance",
+            "Electronic", "Funk", "Hip hop", "Jazz", "Metal", "News", "Pop", "Reggae", "Rock", "Soul"};
+        const int pick = AddonUI::Choose("Radio Browser genres", genres);
+        if (pick < 0)
+          continue;
+        query = StringUtils::ToLower(genres[pick]);
+      }
+      else if (type != Query::Popular)
+      {
+        const auto prompt = type == Query::Country ? "Country name on Radio Browser"
+                                                   : "Station name on Radio Browser";
+        if (!CGUIKeyboardFactory::ShowAndGetInput(query, CVariant{prompt}, false))
+          continue;
+        Trim(query);
+        if (query.empty() || query.size() > 128)
+          continue;
+      }
+      Stations matches;
       if (!AddonUI::Run(title, "Finding HTTPS MP3 stations on Radio Browser…",
-                        [&](const auto&, auto&) { matches = Search(query); }))
+                        [&](const auto&, auto&) { matches = Search(type, query); }))
         continue;
       if (matches.empty())
       {
-        AddonUI::Notice(title, "No direct HTTPS MP3 streams found. Try another station name.");
+        AddonUI::Notice(title, "No direct HTTPS MP3 streams found. Try another search.");
         continue;
       }
       options.clear();
       for (const auto& station : matches)
         options.emplace_back(station.name + "   ·   " + station.host);
-      const int index = AddonUI::Choose("Radio Browser", options);
+      int index = 0;
+      for (;;)
+      {
+        index = AddonUI::Choose("Radio Browser", options, index);
+        if (index < 0)
+          break;
+        selected = matches[index];
+        const bool saved = Saved(favorites, selected);
+        const auto action = AddonUI::Choose(selected.name,
+            {"Play now", saved ? "Remove from favorites" : "Save to favorites"});
+        if (action < 0)
+          continue;
+        if (action == 1)
+        {
+          Change(favorites, selected, saved);
+          index = -1;
+        }
+        break;
+      }
       if (index < 0)
         continue;
-      selected = matches[index];
     }
-    else
-      selected = local[choice - 3];
 
     std::shared_ptr<Stream> stream;
     if (!AddonUI::Run(title, "Buffering " + selected.name + "…", [&](const auto& cancel, auto& percent) {

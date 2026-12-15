@@ -56,8 +56,8 @@ constexpr Tool tools[] = {
      Jellyfin::Browse},
 #endif
     {"radio", "Internet radio", "DefaultMusicSongs.png",
-     "Search live stations, listen to a stream and watch MilkDrop.",
-     "Use Radio Browser or add direct HTTPS MP3 streams to radio.m3u in this profile. Select MilkDrop in Music settings.",
+     "Browse by genre or country, save favorite stations and watch MilkDrop.",
+     "Search Radio Browser or add a public HTTPS MP3 stream. Select a saved station to listen immediately. Select MilkDrop in Music settings.",
      Radio::Browse},
     {"xiso", "Install Xbox disc image", "DefaultDVDRom.png",
      "Install an Xbox disc backup in a new folder and launch it from Games.",
@@ -80,7 +80,7 @@ constexpr Tool tools[] = {
      "Preview a color before keeping it. Install, enable or remove bundled packs here. Select classic MilkDrop to use the presets.",
      Appearance::Browse},
     {"controller", "Controller shortcuts", "DefaultAddonGame.png",
-     "Assign controller shortcuts for Home and restore the defaults.",
+     "Customize buttons on Home and in Games, Videos and Music. Restore defaults anytime.",
      "Choose a button and action, then review and save. Back stays available to exit. These shortcuts do not change gameplay controls.",
      ControllerMap::Edit},
 };

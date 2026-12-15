@@ -15,7 +15,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. An isolated physical Super Mario War test passed update, rollback and damaged ZIP refusal. Game boot remains guest-only. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. xemu also checked the online manifest and video stills. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
-| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
+| Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Genre browsing, favorites and playback passed on hardware and 64 MiB xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore and recovery verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
@@ -206,7 +206,7 @@ this first implementation.
 
 ## Internet radio
 
-**Xbox add-ons → Internet radio** lists popular stations and supports a name
+**Xbox add-ons → Internet radio** lists popular stations, genres and station or country
 search through the [Radio Browser API](https://docs.radio-browser.info/).
 This sends the search term to its de1 mirror. Select a station to contact
 the listed host. For personal stations place a UTF-8 radio.m3u file in the
@@ -227,9 +227,26 @@ An invalid host showed a DNS error. On an incomplete guest installation the
 original renderer went blank. Removing a preset on a refreshed guest now
 shows both live level meters. With presets present, Drone Zone rendered
 MilkDrop on both RAM sizes. The 64 MiB guest reported 9,519,104 bytes free.
-No HDMI audio measurement yet. Two 64 MiB restarts could not seed the SDK's
+See separate HDMI checks below. Two 64 MiB restarts could not seed the SDK's
 random generator and failed HTTPS closed. This remains a boot-dependent
 blocker in xemu. No certificate or random-source checks were disabled.
+
+**Favorites and discovery.** Select a result to listen or save it. Favorites
+appear first. Select a favorite to listen or Remove a favorite to manage it.
+Add a station accepts direct public URLs. Only permanent streams without query
+parameters can be saved. Limit 24 per profile, written separately from a
+user-provided radio.m3u. Use the latter for manual edits. A malformed
+radio-favorites.m3u is left intact.
+
+The 128 MiB physical build
+`6fc199445f261a1c52b52ad5378bcb887c14c166624a95cb0a2b50c657175a6b`
+listed Ambient streams, saved Groove Salad, then played the favorite with
+Solar tide. Cam Link measured −18.7/−19.1 dBFS RMS. B stopped playback.
+In 64 MiB xemu the same directory selection launched MilkDrop with 10,199,040
+bytes free at one sample. Stop cleared the player. Canceling removal kept
+the favorite and confirming removed it without removing the imported playlist.
+RadioTest.cpp covers URL restrictions, size limits, M3U import and corrupt
+preferences. Country searches and typing a direct URL still need controller checks.
 
 ## Jellyfin
 
