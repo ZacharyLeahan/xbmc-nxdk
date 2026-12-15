@@ -95,3 +95,22 @@ are requested. Existing local candidates and saved choices take precedence.
 Kodi checks file size, SHA-256 and decoding before offering candidates. Back
 cancels without changing assignments. Already verified files remain in the
 profile GameMedia cache for reuse. Preview and apply, then repeat for larger packs.
+
+## Use an installed Xbox Artwork Installer offline
+
+From Xbox add-ons open Find game artwork and previews and scan Xbox games.
+When Xbox titles are missing artwork or video and Kodi finds Rocky5's installer,
+choose the local installer and select covers, previews or both. Review the
+total before copying. Nothing is written to the games or the installer.
+Review ambiguous matches individually. Back leaves any verified copies in
+this profile's GameMedia cache but does not assign them. Repeat after applying
+a batch to see further matches.
+
+Kodi checks the installer location saved in `E:\UDATA\09999993\location.bin`
+or the Apps\Xbox Artwork Installer directory on F, E or G. It matches the
+launcher title ID or its Override_TitleID.bin against Artwork Info.txt.
+Unique IDs can go through bulk review. Shared FFFF IDs and multiple entries
+require manual review. The importer takes only poster.jpg or poster.png from
+_resources.zip and preview.mp4 from _video.zip. It ignores other contents
+and checks the size, ZIP integrity, SHA-256 readback and media decoding.
+It does not obtain the installer or distribute its media.

@@ -5,6 +5,7 @@
 #include "StorageBudget.h"
 #include "GamePreviewRepair.h"
 #include "MediaPack.h"
+#include "InstallerMedia.h"
 
 #include "FileItem.h"
 #include "GamePreview.h"
@@ -313,6 +314,7 @@ struct Coverage
 {
   unsigned games{}, covers{}, direct{}, grouped{};
   std::vector<MissingAsset> gaps;
+  std::map<std::string, std::string> sources;
   std::map<std::string, std::set<std::string>> mediaRoots;
 };
 
@@ -619,6 +621,77 @@ int BrowseGaps(CGUIDialogSelect& dialog, const Coverage& result,
   return -1;
 }
 
+bool ImportInstaller(Coverage& result, const std::string& root)
+{
+  namespace Local = KODI::Xbox::InstallerMedia;
+  namespace UI = KODI::Xbox::AddonUI;
+  constexpr char title[] = "Xbox Artwork Installer";
+  const auto choice = UI::Choose(title, {"Covers and previews", "Covers only", "Previews only"});
+  if (choice < 0)
+    return false;
+  std::vector<Local::Request> requests;
+  for (size_t i = 0; i < result.gaps.size(); ++i)
+  {
+    const auto& gap = result.gaps[i];
+    const bool cover = gap.kind == Asset::Cover;
+    if (gap.platform == "Xbox" && !gap.protectedChoice && gap.candidates.empty() &&
+        !(choice == 1 && !cover) && !(choice == 2 && cover))
+      requests.push_back({i, gap.path, cover});
+  }
+  std::vector<Local::Match> entries;
+  if (!UI::Run(title, "Checking installed Xbox title IDs…",
+               [&](const auto& cancel, auto& percent) {
+                 entries = Local::Find(root, requests, cancel, percent);
+               }))
+    return false;
+  if (entries.empty())
+  {
+    UI::Notice(title, "No matching local archives for missing Xbox media. Check Artwork Info.txt and the selected media type.");
+    return false;
+  }
+  uint64_t bytes = 0;
+  for (const auto& entry : entries)
+    bytes += entry.bytes;
+  if (!CGUIDialogYesNo::ShowAndGetInput(title, StringUtils::Format(
+          "Copy {} local files ({} KiB) into this profile for review? Game folders stay unchanged. "
+          "Copies remain cached if you cancel review.", entries.size(), (bytes + 1023) / 1024)))
+    return false;
+  std::vector<std::string> files;
+  if (!UI::Run(title, "Verifying covers and previews…", [&](const auto& cancel, auto& percent) {
+        for (const auto& entry : entries)
+        {
+          if (cancel)
+            return;
+          auto file = Local::Import(entry, cancel);
+          if (cancel)
+            return;
+          if (!IsPlayable(file, entry.cover ? Asset::Cover : Asset::Preview))
+            file.clear();
+          files.push_back(std::move(file));
+          percent = static_cast<int>(100 * files.size() / entries.size());
+        }
+      }))
+    return false;
+  unsigned skipped = 0;
+  for (size_t i = 0; i < files.size(); ++i)
+  {
+    if (files[i].empty())
+    {
+      ++skipped;
+      continue;
+    }
+    const auto& entry = entries[i];
+    auto& gap = result.gaps[entry.index];
+    if (std::find(gap.candidates.begin(), gap.candidates.end(), files[i]) == gap.candidates.end())
+      gap.candidates.emplace_back(files[i]);
+    result.sources.emplace(files[i], entry.source);
+    gap.exact = entry.unique && gap.candidates.size() == 1;
+  }
+  if (skipped)
+    UI::Notice(title, StringUtils::Format("Skipped {} files that could not be decoded.", skipped));
+  return files.size() > skipped;
+}
+
 bool DownloadPack(Coverage& result)
 {
   namespace Pack = KODI::Xbox::MediaPack;
@@ -719,6 +792,7 @@ void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false
   // Keep the completed audit available over FTP even if the player backs out.
   std::string reportName;
   bool exported = ExportGaps(result, reportName);
+  const auto installer = installedScan ? KODI::Xbox::InstallerMedia::Locate() : std::string{};
   unsigned repairs = 0;
   for (;;)
   {
@@ -762,10 +836,17 @@ void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false
             : dialog->Add(StringUtils::Format(g_localizeStrings.Get(39464), absent.size()));
     const bool downloadable = installedScan && std::any_of(absent.begin(), absent.end(),
         [&](size_t i) { return !result.gaps[i].protectedChoice; });
+    const auto local = !installer.empty() && std::any_of(absent.begin(), absent.end(),
+        [&](size_t i) {
+          const auto& gap = result.gaps[i];
+          return gap.platform == "Xbox" && !gap.protectedChoice && URIUtils::IsDOSPath(gap.path) &&
+                 URIUtils::HasExtension(gap.path, ".xbe");
+        });
+    const int existing = local ? dialog->Add("Import from Xbox Artwork Installer") : -1;
     const int download = downloadable ? dialog->Add("Download missing media from a pack") : -1;
     const int exportRow =
         dialog->Add(StringUtils::Format(g_localizeStrings.Get(39456), result.gaps.size()));
-    dialog->SetSelected(apply >= 0 ? apply : choose >= 0 ? choose : exportRow);
+    dialog->SetSelected(apply >= 0 ? apply : choose >= 0 ? choose : local ? existing : exportRow);
     dialog->Open();
     const int action = dialog->GetSelectedItem();
     if (!dialog->IsConfirmed() || action < 0)
@@ -774,6 +855,12 @@ void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false
         kodi::web::RecordSetupResult("game_previews", repairs, result.games - result.direct - result.grouped,
                                      "Local audit closed. Skipped counts tiles still missing previews.");
       return;
+    }
+    if (action == existing)
+    {
+      if (ImportInstaller(result, installer))
+        exported = false;
+      continue;
     }
     if (action == download)
     {
@@ -820,14 +907,21 @@ void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false
       if (gap.kind == Asset::Preview && !frames.Prepare(gap.candidates))
         continue;
       for (const auto& path : gap.candidates)
-        AddRow(*dialog, URIUtils::GetFileName(path), path,
+      {
+        const auto source = result.sources.find(path);
+        const bool localMedia = source != result.sources.end();
+        AddRow(*dialog, localMedia ? source->second : URIUtils::GetFileName(path),
+               localMedia ? "Xbox Artwork Installer" : path,
                gap.kind == Asset::Cover ? path : frames.Image(path));
+      }
       dialog->Open();
       const int match = dialog->GetSelectedItem();
       if (!dialog->IsConfirmed() || match < 0)
         continue;
       const auto& path = gap.candidates[match];
-      if (!CGUIDialogYesNo::ShowAndGetInput(gap.label, path))
+      const auto source = result.sources.find(path);
+      if (!CGUIDialogYesNo::ShowAndGetInput(gap.label,
+              source != result.sources.end() ? source->second : path))
         continue;
       if (!IsPlayable(path, gap.kind))
       {

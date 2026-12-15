@@ -13,7 +13,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. An isolated physical Super Mario War test passed update, rollback and damaged ZIP refusal. Game boot remains guest-only. |
-| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. xemu also checked the online manifest and video stills. |
+| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. Physical offline import from Xbox Artwork Installer passed. xemu checked the online manifest, ambiguous IDs and video stills. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Genre browsing, favorites and playback passed on hardware and 64 MiB xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
@@ -525,3 +525,23 @@ closed both the subtitle settings and OSD on remote Stop. A subsequent
 D-pad press moved Home focus without an extra Back press.
 Reaching the end of the clip with playback controls visible also returned
 to Home without a stuck overlay.
+
+## Local Xbox Artwork Installer interoperability
+
+[Rocky5's launcher](https://github.com/Rocky5/XBMC4Gamers/blob/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/Run%20Artwork%20Installer/resources/lib/default.py)
+and the installed index supplied the layout reference. No script, archive or
+third-party artwork ships with this implementation. See [usage](GAMES-ARTWORK.md).
+
+Physical 128 MiB build
+`8688c0d6bc421c849af0bf1bb1f9fc2d9ff4e5d6a07cda2f5e8e86fdc2198845`
+recognized the installed 1,170-entry index. A disposable test launcher with
+an explicit title ID override had no cover or clip. One scan found both.
+The copied 20,389-byte JPG and 2,001,616-byte MP4 matched the original ZIP
+members byte for byte. The QA database gained exactly one cover and one
+preview assignment, retaining the previous pair. The Games wall showed the
+cover followed by motion. The test game still contained only its two input
+files. The clip's initial black frame was a poor still for review.
+
+64 MiB xemu with 970 games saw two regions for the same synthetic ID,
+offered manual thumbnail review and left assignments unchanged on Back.
+Verified media remained cached as disclosed at the confirmation prompt.

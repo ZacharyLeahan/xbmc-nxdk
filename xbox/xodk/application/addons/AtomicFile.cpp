@@ -12,7 +12,8 @@ namespace KODI::Xbox::AtomicFile
 {
 Temporary::~Temporary()
 {
-  XFILE::CFile::Delete(path);
+  if (!path.empty())
+    XFILE::CFile::Delete(path);
 }
 
 // The SDK's C rename removes an existing destination first. Request FATX replacement
