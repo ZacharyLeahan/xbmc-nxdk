@@ -18,7 +18,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Genre browsing, favorites and playback passed on hardware and 64 MiB xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB physical Xbox and xemu passed direct play, seek and re-paired resume. LAN-only limitations below. |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Physical 128 MiB extract, cancel and duplicate refusal. 64 MiB xemu also passed boot and in-flight cancellation. |
-| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore and recovery verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
+| Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Physical 128 MiB backup, restore, recovery and two-profile isolation verified. 64 MiB xemu also tested corruption rejection and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Physical Xbox selected cached SRT cues. xemu used a deterministic provider. Live download blocked without an API key. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Physical London city selection and seven cards passed. xemu passed saved forecast after reboot on 64 MiB and invalid CA on 128 MiB. |
 | Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Physical palette preview, timeout, preset selection, menu sound activation and restart passed. See resource tests below. |
@@ -468,7 +468,16 @@ for the synthetic title. The backup list displayed the game, slot and UTC time
 after restart. Restoring the recovery snapshot returned 803c69b561a0 and
 preserved 6018a70f09e5 in a new snapshot. Real save slots were never selected.
 
-That build rejected a zero-filled ISO. Canceling a generated XISO left
+A second disposable Kodi profile on physical build
+`7beeb0a50d0fa66472f5220894cfa8e6cc7b2a39c4ead2e75a51792ba2d81e4e`
+reported no backups. It copied the same synthetic slot into its own folder.
+The chooser then listed one entry. Restarting under the first profile
+showed exactly its original three entries. The active slot and the second
+profile's only payload both hashed to 803c69b561a0, while all three prior
+payloads retained their hashes. The test harness selected profiles at boot.
+No user profiles or saves were used.
+
+The earlier ba4285e5d3 build rejected a zero-filled ISO. Canceling a generated XISO left
 no destination. Confirming extracted four files under a QA-only Games source.
 All 1,204,504 bytes matched the host by FTP. A duplicate install was refused.
 The console retained Ember across relaunch. Its Tailscale and ngrok status
@@ -587,3 +596,14 @@ installed and no selection marker. Keep wrote the correct marker and 880 Hz
 returned after reboot. Disabling restored both 1,610 Hz taps. Removing
 Glass cleared the resource. On 64 MiB xemu, Wood survived reboot and disabling
 and removing it cleared both marker and resource.
+
+## Repeatable host checks
+
+Run `python xbox/tools/test_addons.py` with Python 3.11+ and g++ or
+clang++ supporting C++20. This works offline in a temporary directory.
+Use `--ffmpeg-include PATH` for the optional preview audio test and
+`--disc PATH` to use the generated four-file XISO instead of a non-bootable
+parser fixture. Both fixture variants passed on Windows with MinGW, including
+the catalog, media pack, artwork, sound, radio, storage and preview audio
+checks. These tests cannot establish dashboard boot, service availability,
+controller behavior or decoder performance.
