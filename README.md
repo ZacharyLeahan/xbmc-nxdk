@@ -1,5 +1,9 @@
 # Kodi Omega for the original Xbox
 
+[![Upstream Omega](https://github.com/ZacharyLeahan/xbmc-nxdk/actions/workflows/upstream-omega.yml/badge.svg?branch=main)](https://github.com/ZacharyLeahan/xbmc-nxdk/actions/workflows/upstream-omega.yml)
+
+The [daily check](xbox/CONTRIBUTING.md#upstream-omega-check) passes when `main` contains every commit from [Team Kodi’s Omega branch](https://github.com/xbmc/xbmc/tree/Omega). Xbox-specific commits are expected.
+
 Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to see movies and TV shows together. Select a series poster to open its seasons. Open **Listen** to play music on the Xbox or choose an album from your phone. [FLAC albums and phone controls](xbox/README.md#flac-albums)
 
 In the Games wall, tilt the right stick left for smaller covers or right for larger covers. Each tilt changes one size. The wall remembers your choice. Small fits 45 games, Medium fits 15, and Large fits 8. During music or video playback, use **View options → Cover size** so the stick stays available for seeking.
