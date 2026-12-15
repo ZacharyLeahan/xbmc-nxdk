@@ -3,6 +3,9 @@
 
 #include "../nativeports/NativePorts.h"
 #include "FileItem.h"
+#ifdef KODI_XBOX_FFMPEG
+#include "programs/GamePreviewRepair.h"
+#endif
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/Variant.h"
 
@@ -36,6 +39,9 @@ bool List(const std::string& section, CFileItemList& items)
     Row(items, "games/", "Get games", "DefaultAddonGame.png");
     Row(items, "installed/", "Installed games", "DefaultAddonsInstalled.png");
     Row(items, "updates/", "Available game updates", "DefaultAddonsUpdates.png");
+#ifdef KODI_XBOX_FFMPEG
+    Row(items, "artwork", "Find game artwork and previews", "DefaultPicture.png", false);
+#endif
     Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
     return true;
   }
@@ -66,6 +72,13 @@ bool List(const std::string& section, CFileItemList& items)
 
 bool Open(const CFileItem& item)
 {
+#ifdef KODI_XBOX_FFMPEG
+  if (item.IsPath("addons://xbox/artwork"))
+  {
+    AuditInstalledGameMedia();
+    return true;
+  }
+#endif
   if (item.IsPath("addons://xbox/refresh"))
   {
     if (NativePorts::CheckForUpdates())

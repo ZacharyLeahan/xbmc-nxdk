@@ -26,6 +26,8 @@
 #include "utils/URIUtils.h"
 
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
+#include "platform/xbox/filesystem/GameWallIndex.h"
+#include "platform/xbox/filesystem/SnesLibrary.h"
 
 #include <algorithm>
 #include <atomic>
@@ -294,15 +296,20 @@ enum class Asset
 };
 struct MissingAsset
 {
+  // Only a visible wall tile needs a live item for an immediate UI update.
+  // A whole-library scan can have thousands of gaps on a 64 MiB Xbox.
   CFileItemPtr game;
+  std::string label, platform, path;
   Asset kind;
   std::vector<std::string> candidates;
   bool exact{};
+  bool protectedChoice{};
 };
 struct Coverage
 {
   unsigned games{}, covers{}, direct{}, grouped{};
   std::vector<MissingAsset> gaps;
+  std::map<std::string, std::set<std::string>> mediaRoots;
 };
 
 bool IsPlayable(const std::string& path, Asset kind)
@@ -316,9 +323,25 @@ bool IsPlayable(const std::string& path, Asset kind)
 void InspectTile(Coverage& result,
                  const CFileItemPtr& game,
                  const Choices& choices,
-                 const std::atomic<bool>& cancel)
+                 const std::atomic<bool>& cancel,
+                 bool installedScan = false)
 {
   ++result.games;
+  const auto platform = game->GetProperty("game.platform").asString();
+  const auto missing = [&](Asset kind) {
+    result.gaps.push_back({installedScan ? nullptr : game, game->GetLabel(), platform,
+                           game->GetPath(), kind, {}});
+  };
+  for (auto path : {game->GetProperty("game.preview").asString(), game->GetArt("boxfront")})
+  {
+    if (!URIUtils::IsDOSPath(path))
+      continue;
+    StringUtils::Replace(path, '/', '\\');
+    StringUtils::ToLower(path);
+    const auto pos = path.rfind("\\media\\");
+    if (pos != std::string::npos)
+      result.mediaRoots[platform].insert(path.substr(0, pos));
+  }
   std::set<std::string> seen;
   bool hasCover = false;
   for (const auto* type : {"boxfront", "poster", "thumb", "icon"})
@@ -333,7 +356,7 @@ void InspectTile(Coverage& result,
   if (hasCover)
     ++result.covers;
   else
-    result.gaps.push_back({game, Asset::Cover, {}});
+    missing(Asset::Cover);
   const auto preview = ResolvePreview(*game, choices, cancel);
   if (preview == PreviewSource::Direct)
   {
@@ -345,7 +368,7 @@ void InspectTile(Coverage& result,
     ++result.grouped;
     return;
   }
-  result.gaps.push_back({game, Asset::Preview, {}});
+  missing(Asset::Preview);
 }
 
 // Index only the current platform's pack, one directory at a time. Keep filenames
@@ -401,11 +424,12 @@ const std::map<std::string, std::string> packNames = {{"DOS", "dos"},
                                                       {"X68000", "x68000"},
                                                       {"Xbox", "xbox"}};
 
-void FindBulkMatches(Coverage& result, const CFileItemList& view, const std::atomic<bool>& cancel)
+void FindBulkMatches(Coverage& result, const std::atomic<bool>& cancel)
 {
   std::map<std::pair<std::string, Asset>, std::vector<MissingAsset*>> groups;
   for (auto& gap : result.gaps)
-    groups[{gap.game->GetProperty("game.platform").asString(), gap.kind}].push_back(&gap);
+    if (!gap.protectedChoice)
+      groups[{gap.platform, gap.kind}].push_back(&gap);
   for (const auto& group : groups)
   {
     if (cancel)
@@ -424,23 +448,8 @@ void FindBulkMatches(Coverage& result, const CFileItemList& view, const std::ato
       for (char drive : {'F', 'E', 'G'})
         folders.insert(
             StringUtils::Format("{}:\\Apps\\Xbmc-Emustation\\emustation{}{}", drive, suffix, leaf));
-      // A catalog can point to a relocated media pack. The system directory
-      // is the evidence that an identical filename belongs to this console.
-      for (const auto& game : view)
-      {
-        if (game->GetProperty("game.platform").asString() != group.first.first)
-          continue;
-        for (auto path : {game->GetProperty("game.preview").asString(), game->GetArt("boxfront")})
-        {
-          if (!URIUtils::IsDOSPath(path))
-            continue;
-          StringUtils::Replace(path, '/', '\\');
-          StringUtils::ToLower(path);
-          auto pos = path.rfind(suffix);
-          if (pos != std::string::npos)
-            folders.insert(path.substr(0, pos + suffix.size()) + leaf);
-        }
-      }
+      for (const auto& root : result.mediaRoots[group.first.first])
+        folders.insert(root + suffix + leaf);
     }
     std::set<std::string> indexed;
     for (const auto& folder : folders)
@@ -454,7 +463,7 @@ void FindBulkMatches(Coverage& result, const CFileItemList& view, const std::ato
     {
       if (cancel)
         return;
-      const auto label = StringUtils::ToLower(gap->game->GetLabel());
+      const auto label = StringUtils::ToLower(std::as_const(gap->label));
       if (label.empty())
         continue;
       auto matches = index.equal_range(label);
@@ -493,8 +502,8 @@ bool ExportGaps(const Coverage& result, std::string& filename)
   bool ok = fputs("Platform,Title,Installation,Missing media,Status\r\n", file) >= 0;
   for (const auto& gap : result.gaps)
   {
-    const auto line = quote(gap.game->GetProperty("game.platform").asString()) + "," +
-                      quote(gap.game->GetLabel()) + "," + quote(gap.game->GetPath()) + "," +
+    const auto line = quote(gap.platform) + "," +
+                      quote(gap.label) + "," + quote(gap.path) + "," +
                       (gap.kind == Asset::Cover ? "thumbnail" : "preview") + "," +
                       (gap.exact                ? "exact match"
                        : gap.candidates.empty() ? "needs media"
@@ -510,34 +519,58 @@ bool ExportGaps(const Coverage& result, std::string& filename)
 }
 } // namespace
 
-void AuditGameMedia(const CFileItemList& visibleGames)
+namespace
+{
+// Keep dialog items bounded independently of the number of installed games.
+int BrowseGaps(CGUIDialogSelect& dialog, const Coverage& result,
+               const std::vector<size_t>& indices)
+{
+  constexpr size_t pageSize = 32;
+  size_t start = 0;
+  while (start < indices.size())
+  {
+    const size_t end = std::min(start + pageSize, indices.size());
+    dialog.Reset();
+    dialog.SetHeading(StringUtils::Format("{}   {}-{} / {}", g_localizeStrings.Get(39453),
+                                          start + 1, end, indices.size()));
+    dialog.SetUseDetails(true);
+    for (size_t row = start; row < end; ++row)
+    {
+      const auto& gap = result.gaps[indices[row]];
+      std::string hint = gap.platform + " · " +
+                         g_localizeStrings.Get(gap.kind == Asset::Cover ? 39460 : 39459);
+      if (gap.protectedChoice)
+        hint += " · Saved choice unavailable";
+      AddRow(dialog, gap.label, hint, gap.kind == Asset::Cover && !gap.candidates.empty()
+                                         ? gap.candidates.front() : "");
+    }
+    const int next = end < indices.size() ? dialog.Add("Next page") : -1;
+    const int previous = start ? dialog.Add("Previous page") : -1;
+    dialog.Open();
+    const int selected = dialog.GetSelectedItem();
+    if (!dialog.IsConfirmed() || selected < 0)
+      return -1;
+    if (selected == next)
+      start = end;
+    else if (selected == previous)
+      start -= pageSize;
+    else
+      return static_cast<int>(indices[start + selected]);
+  }
+  return -1;
+}
+
+void ReviewMedia(Coverage& result, bool installedScan)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
       WINDOW_DIALOG_SELECT);
   if (!dialog)
     return;
-  CFileItemList view;
-  view.Assign(visibleGames);
-  Coverage result;
-  std::atomic<int> percent{0}, checked{0};
-  if (!WhileBusy(
-          [&](const std::atomic<bool>& cancel)
-          {
-            auto saved = ReadPreviewChoices();
-            for (int i = 0; i < view.Size(); ++i)
-            {
-              if (cancel)
-                return;
-              if (!view[i]->m_bIsFolder)
-                InspectTile(result, view[i], saved, cancel);
-              checked = i + 1;
-              percent = 90 * (i + 1) / view.Size();
-            }
-            FindBulkMatches(result, view, cancel);
-            percent = 100;
-          },
-          &percent, 39453, &checked, view.Size()))
+  if (!result.games)
+  {
+    CGUIDialogOK::ShowAndGetInput(39453, "No installed games found. Add games to Play first.");
     return;
+  }
   // Keep the completed audit available over FTP even if the player backs out.
   std::string reportName;
   bool exported = ExportGaps(result, reportName);
@@ -546,12 +579,15 @@ void AuditGameMedia(const CFileItemList& visibleGames)
   {
     kodi::web::RecordPreviewCoverage(result.games,result.games-result.direct-result.grouped);
     std::vector<XboxMediaChoice> writes;
-    std::vector<size_t> review, absent;
+    std::vector<size_t> review, absent, exact;
     for (size_t i = 0; i < result.gaps.size(); ++i)
     {
       const auto& gap = result.gaps[i];
       if (gap.exact)
-        writes.push_back({gap.game->GetPath(), gap.candidates.front(), gap.kind == Asset::Cover});
+      {
+        exact.push_back(i);
+        writes.push_back({gap.path, gap.candidates.front(), gap.kind == Asset::Cover});
+      }
       else if (!gap.candidates.empty())
         review.push_back(i);
       else
@@ -567,6 +603,7 @@ void AuditGameMedia(const CFileItemList& visibleGames)
         writes.empty()
             ? -1
             : dialog->Add(StringUtils::Format(g_localizeStrings.Get(39454), writes.size()));
+    const int preview = exact.empty() ? -1 : dialog->Add("Preview exact matches");
     const int choose =
         review.empty()
             ? -1
@@ -597,17 +634,7 @@ void AuditGameMedia(const CFileItemList& visibleGames)
     }
     if (action == needs)
     {
-      dialog->Reset();
-      dialog->SetHeading(39453);
-      dialog->SetUseDetails(true);
-      for (const auto i : absent)
-      {
-        const auto& gap = result.gaps[i];
-        AddRow(*dialog, gap.game->GetLabel(),
-               gap.game->GetProperty("game.platform").asString() + " · " +
-                   g_localizeStrings.Get(gap.kind == Asset::Cover ? 39460 : 39459));
-      }
-      dialog->Open();
+      BrowseGaps(*dialog, result, absent);
       continue;
     }
     if (action == 0)
@@ -624,23 +651,12 @@ void AuditGameMedia(const CFileItemList& visibleGames)
     }
     else
     {
-      dialog->Reset();
-      dialog->SetHeading(39453);
-      dialog->SetUseDetails(true);
-      for (auto i : review)
-      {
-        const auto& gap = result.gaps[i];
-        AddRow(*dialog, gap.game->GetLabel(),
-               gap.game->GetProperty("game.platform").asString() + " · " +
-                   g_localizeStrings.Get(gap.kind == Asset::Cover ? 39460 : 39459));
-      }
-      dialog->Open();
-      const auto row = dialog->GetSelectedItem();
-      if (row < 0)
+      const int index = BrowseGaps(*dialog, result, action == preview ? exact : review);
+      if (index < 0)
         continue;
-      auto& gap = result.gaps[review[row]];
+      auto& gap = result.gaps[index];
       dialog->Reset();
-      dialog->SetHeading(gap.game->GetLabel());
+      dialog->SetHeading(gap.label);
       dialog->SetUseDetails(true);
       for (const auto& path : gap.candidates)
         AddRow(*dialog, URIUtils::GetFileName(path), path, gap.kind == Asset::Cover ? path : "");
@@ -649,21 +665,22 @@ void AuditGameMedia(const CFileItemList& visibleGames)
       if (match < 0)
         continue;
       const auto& path = gap.candidates[match];
-      if (!CGUIDialogYesNo::ShowAndGetInput(gap.game->GetLabel(), path))
+      if (!CGUIDialogYesNo::ShowAndGetInput(gap.label, path))
         continue;
       if (!IsPlayable(path, gap.kind))
       {
         CGUIDialogOK::ShowAndGetInput(39453, 39450);
         continue;
       }
-      writes = {{gap.game->GetPath(), path, gap.kind == Asset::Cover}};
-      accepted.push_back(review[row]);
+      writes = {{gap.path, path, gap.kind == Asset::Cover}};
+      accepted.push_back(index);
     }
-    if (!SaveGameMediaChoices(writes))
+    if (!SaveGameMediaChoices(writes, installedScan))
     {
       CGUIDialogOK::ShowAndGetInput(39453, 39451);
       continue;
     }
+    ClearGameCollectionSnapshot();
     exported = false;
     for (size_t n = accepted.size(); n-- > 0;)
     {
@@ -671,14 +688,95 @@ void AuditGameMedia(const CFileItemList& visibleGames)
       const auto& gap = result.gaps[i];
       if (gap.kind == Asset::Cover)
       {
-        for (const char* type : {"boxfront", "poster", "thumb", "icon"})
-          gap.game->SetArt(type, writes[n].path);
-        gap.game->SetArt("wall", CTextureUtils::GetWrappedImageURL(writes[n].path, "gamewall"));
+        if (gap.game)
+        {
+          for (const char* type : {"boxfront", "poster", "thumb", "icon"})
+            gap.game->SetArt(type, writes[n].path);
+          gap.game->SetArt("wall", CTextureUtils::GetWrappedImageURL(writes[n].path, "gamewall"));
+        }
         ++result.covers;
       }
       else
       { ++repairs; ++result.direct; }
       result.gaps.erase(result.gaps.begin() + i);
     }
+  }
+}
+
+} // namespace
+
+void AuditGameMedia(const CFileItemList& visibleGames)
+{
+  CFileItemList view;
+  view.Assign(visibleGames);
+  Coverage result;
+  std::atomic<int> percent{0}, checked{0};
+  if (WhileBusy(
+          [&](const std::atomic<bool>& cancel)
+          {
+            auto saved = ReadPreviewChoices();
+            for (int i = 0; i < view.Size(); ++i)
+            {
+              if (cancel)
+                return;
+              if (!view[i]->m_bIsFolder)
+                InspectTile(result, view[i], saved, cancel);
+              checked = i + 1;
+              percent = 90 * (i + 1) / view.Size();
+            }
+            FindBulkMatches(result, cancel);
+            percent = 100;
+          },
+          &percent, 39453, &checked, view.Size()))
+    ReviewMedia(result, false);
+}
+
+void AuditInstalledGameMedia()
+{
+  try
+  {
+    Coverage result;
+    std::atomic<int> percent{0}, checked{0};
+    std::unique_ptr<GameWallIndex> index;
+    if (!WhileBusy([&](const std::atomic<bool>& cancel) {
+          if (!cancel)
+            index = XFILE::CConsoleDirectory().OpenWallIndex();
+        }) || !index)
+      return;
+    const int count = index->Count({}, false);
+    if (!WhileBusy(
+            [&](const std::atomic<bool>& cancel)
+            {
+              const auto clips = ReadPreviewChoices();
+              const auto covers = ReadGameCoverChoices();
+              index->Visit({}, false, false, 0, count, [&](const CFileItemPtr& game) {
+                if (cancel)
+                  return false;
+                const auto key = StringUtils::ToLower(game->GetPath());
+                const auto cover = covers.find(key);
+                if (cover != covers.end())
+                  game->SetArt("boxfront", cover->second);
+                const auto start = result.gaps.size();
+                InspectTile(result, game, clips, cancel, true);
+                // A broken or temporarily unavailable manual choice needs a person.
+                for (auto i = start; i < result.gaps.size(); ++i)
+                  result.gaps[i].protectedChoice = result.gaps[i].kind == Asset::Cover
+                                                      ? cover != covers.end()
+                                                      : clips.count(key) != 0;
+                percent = 90 * ++checked / count;
+                return !cancel;
+              });
+              index.reset();
+              if (!cancel)
+                FindBulkMatches(result, cancel);
+              percent = 100;
+            },
+            &percent, 39453, &checked, count))
+      return;
+    ReviewMedia(result, true);
+  }
+  catch (const std::exception& error)
+  {
+    CGUIDialogOK::ShowAndGetInput(39453, std::string(error.what()));
   }
 }

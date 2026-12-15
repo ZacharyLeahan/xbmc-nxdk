@@ -548,7 +548,7 @@ std::map<std::string, std::string> ReadGameCoverChoices()
   return covers;
 }
 
-bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices, bool missingOnly)
 {
   auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
   if (!db ||
@@ -558,8 +558,10 @@ bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
                    "CREATE TABLE IF NOT EXISTS covers(game TEXT PRIMARY KEY, cover TEXT NOT NULL);",
                    nullptr, nullptr, nullptr) != SQLITE_OK)
     return false;
-  auto clips = Prepare(db.get(), "INSERT OR REPLACE INTO choices VALUES (?,?)");
-  auto covers = Prepare(db.get(), "INSERT OR REPLACE INTO covers VALUES (?,?)");
+  auto clips = Prepare(db.get(), missingOnly ? "INSERT INTO choices VALUES (?,?)"
+                                               : "INSERT OR REPLACE INTO choices VALUES (?,?)");
+  auto covers = Prepare(db.get(), missingOnly ? "INSERT INTO covers VALUES (?,?)"
+                                               : "INSERT OR REPLACE INTO covers VALUES (?,?)");
   if (!clips || !covers)
     return false;
   for (const auto& choice : choices)

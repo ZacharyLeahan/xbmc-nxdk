@@ -2,6 +2,16 @@
 
 The Games browser groups installations by title and original platform. Local posters, emulator media packs and profile artwork can supply a cover. The wall requests a smaller decode than the detail view so several rows fit in memory. Omega recognizes JPEG and PNG by their signatures, including PNG images with a JPG or TBN extension.
 
+## Scan every installed game
+
+Choose **Settings → Add-ons → Xbox add-ons → Find game artwork and previews**.
+This scans the installed index across console types, including titles outside the
+current Games page. The scan reads one indexed game at a time. **Preview exact
+matches** shows thumbnails before assignment. Choose **Apply exact matches** to
+save the whole batch or select a single candidate for review. A missing file
+behind an existing profile choice needs manual repair from its game tile. The
+whole-library action preserves that choice.
+
 ## Audit thumbnails and gameplay previews with a controller
 
 Open **Play → All games**, press Left from the first column, and choose **Audit game media** below **Update library**. Open a console or apply a filter first to scan just that view. You can cancel during the scan.

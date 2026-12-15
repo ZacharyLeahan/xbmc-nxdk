@@ -13,7 +13,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | Partial in xemu. See the install checks below. |
-| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Existing local poster support. Bulk repair untested. |
+| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Open |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Open |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | Open |
@@ -58,9 +58,21 @@ shortcut used to open the browser existed only on the guest disk.
   action. Two guest boots reported a TLS random initialization error on Super
   Mario War. A third boot with the same binary succeeded without relaxing TLS.
   Cancel during extraction returned to the game row and left the managed folder
-  empty. Repeating the request started a new download.
+  empty. The retry installed v0.4.5. An independent readback of default.xbe matched the catalog SHA-256 and the menu offered Play.
 - **Still to check**. Launch and return, a second published version and rollback,
   damaged downloads, insufficient disk space and physical controller behavior.
   The browser manages standalone game slots only. External installations stay
   outside its management. Old slots without executable receipts are eligible for
   rollback only if the bundled catalog still identifies their original archive.
+
+## Whole-library artwork checks
+
+On the 64 MiB guest, a 967-game index with 966 thumbnails and no previews
+produced one match for a synthetic video clip. A second pass with a new cover
+for the uncovered game showed two exact matches. Preview exact matches showed
+the correct thumbnail. Applying both wrote exactly one row each in covers
+and choices in GamePreviewChoices.db. The wall displayed the new image and
+played the two-second test pattern on focus. A substitute cover for an already
+covered title and an image for an absent title were ignored. These checks used
+generated assets in the XBMC-Emustation media layout. No personal game files
+or online metadata requests were needed.
