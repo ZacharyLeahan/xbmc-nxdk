@@ -810,9 +810,12 @@ if(KODI_XODK)
   set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
   set(XBOX_ADDONS_DIR "${XBOX_WEB_DIR}/../addons")
   target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/AtomicFile.cpp" "${XBOX_ADDONS_DIR}/ControllerMap.cpp")
-  set_property(SOURCE xbmc/weather/WeatherJob.cpp xbmc/interfaces/builtins/WeatherBuiltins.cpp
+  set_property(SOURCE xbmc/guilib/GUIColorManager.cpp xbmc/application/ApplicationSkinHandling.cpp
+                      xbmc/music/windows/GUIWindowVisualisation.cpp
+                      xbmc/weather/WeatherJob.cpp xbmc/interfaces/builtins/WeatherBuiltins.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
-  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/XboxWeather.cpp"
+  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/Appearance.cpp"
+                           "${XBOX_ADDONS_DIR}/XboxWeather.cpp"
                            "${XBOX_ADDONS_DIR}/OpenSubtitles.cpp" "${XBOX_ADDONS_DIR}/SubtitleTransport.cpp"
                            "${XBOX_ADDONS_DIR}/SaveBackups.cpp"
                            "${XBOX_ADDONS_DIR}/XisoInstaller.cpp" "${XBOX_ADDONS_DIR}/StagedTree.cpp"

@@ -11,6 +11,7 @@
 #include "cores/XboxMusic.h"
 #ifdef KODI_XODK_APPLICATION
 #include "XboxProjectM.h"
+#include "Appearance.h"
 #include "filesystem/File.h"
 #include <stdexcept>
 #include "filesystem/SpecialProtocol.h"
@@ -242,7 +243,10 @@ void CGUIWindowVisualisation::FrameMove()
       CSettings::SETTING_MUSICPLAYER_VISUALISATION);
   bool levels = selected == "visualization.xbox.levels";
 #ifdef KODI_XODK_APPLICATION
-  const bool classic = selected == "visualization.xbox.projectm";
+  const bool classic = selected == "visualization.xbox.projectm" ||
+                       KODI::Xbox::Appearance::PreviewingPreset();
+  if (classic)
+    levels = false;
   if (classic != m_classicSelected)
   {
     m_classicSelected = classic;
@@ -274,6 +278,7 @@ CGUIWindowVisualisation::~CGUIWindowVisualisation() = default;
 void CGUIWindowVisualisation::OnDeinitWindow(int nextWindow)
 {
   CXboxMusic::EnableWaveform(false);
+  KODI::Xbox::Appearance::EndPresetPreview();
   m_classicSelected = m_startClassic = false;
   m_projectM.reset();
   CGUIWindow::OnDeinitWindow(nextWindow);
@@ -295,7 +300,12 @@ void CGUIWindowVisualisation::Render()
         for (const auto* name : {"Circles", "Orbits", "Stereo lines"})
           if (!XFILE::CFile::Exists(path + "\\" + name + ".milk"))
             throw std::runtime_error("Incomplete classic preset installation");
-        m_projectM = std::make_unique<XboxProjectM>(context.GetWidth(), context.GetHeight(), path);
+        std::string presetPath, presetName;
+        KODI::Xbox::Appearance::Preset(presetPath, presetName);
+        m_projectM = std::make_unique<XboxProjectM>(context.GetWidth(), context.GetHeight(), path,
+                                                    presetPath, presetName);
+        if (KODI::Xbox::Appearance::PreviewingPreset())
+          m_projectM->ToggleLock();
       }
       short pcm[2][512];
       CXboxMusic::GetWaveform(pcm);

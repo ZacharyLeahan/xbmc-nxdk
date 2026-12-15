@@ -26,9 +26,12 @@ projectM::Settings Settings(int width, int height, const std::string& directory)
 class XboxProjectM::Impl
 {
 public:
-  Impl(int width, int height, const std::string& directory)
+  Impl(int width, int height, const std::string& directory,
+       const std::string& presetPath, const std::string& presetName)
     : engine(Settings(width, height, directory), projectM::FLAG_DISABLE_PLAYLIST_LOAD)
   {
+    if (!presetPath.empty())
+      engine.addPresetURL(presetPath, presetName, {3, 3});
     for (const auto* name : {"Circles", "Orbits", "Stereo lines"})
       engine.addPresetURL(directory + "\\" + name + ".milk", name, {3, 3});
     engine.selectPreset(0, true);
@@ -36,8 +39,9 @@ public:
   projectM engine;
 };
 
-XboxProjectM::XboxProjectM(int width, int height, const std::string& directory)
-  : m_impl(std::make_unique<Impl>(width, height, directory)) {}
+XboxProjectM::XboxProjectM(int width, int height, const std::string& directory,
+                           const std::string& presetPath, const std::string& presetName)
+  : m_impl(std::make_unique<Impl>(width, height, directory, presetPath, presetName)) {}
 XboxProjectM::~XboxProjectM() = default;
 
 void XboxProjectM::Render(short (&pcm)[2][512])

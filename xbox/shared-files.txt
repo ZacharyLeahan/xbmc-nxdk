@@ -2531,7 +2531,6 @@ xbmc/guilib/GUIBorderedImage.h
 xbmc/guilib/GUIButtonControl.h
 xbmc/guilib/GUIColorButtonControl.cpp
 xbmc/guilib/GUIColorButtonControl.h
-xbmc/guilib/GUIColorManager.cpp
 xbmc/guilib/GUIColorManager.h
 xbmc/guilib/GUIControl.h
 xbmc/guilib/GUIControlFactory.h

@@ -21,7 +21,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | 64 MiB xemu passed verified backup, corruption rejection, recovery and separate backup lists. |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | 128 MiB xemu passed the OSD with a test provider. Live account and download host pending. |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Live in 64 MiB xemu, saved forecast after reboot. Invalid CA test in 128 MiB. Physical pending. |
-| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | Open |
+| Appearance | Estuary resources and Xbox visualizers | Preview, enable and revert a compatible sound, theme or visualization pack. Verify persistence and removal. | xemu tested palette timeout, persistence, removal and classic presets. Physical pending. |
 
 For each package test, record the build, console RAM, target, input, expected and
 observed behavior. Repeat with no network, insufficient storage, a canceled transfer
@@ -258,3 +258,29 @@ retained its cache byte for byte, and cleared the city on confirmation. The
 test restored its CA file. Earlier warm boots in both guests failed XODK
 random initialization before geocoding. A cold boot worked without changing
 TLS checks. A simulated trust failure is distinct from an unplugged network.
+
+## Themes and visualizations
+
+These are original GPL-2.0-or-later Xbox Omega resources for Team Kodi's
+Estuary and the existing [classic projectM engine](https://github.com/projectM-visualizer/projectm/tree/51d5e1720b83b77e2ca9d5781bcd871971aa8566).
+The profile installer compares each file with the bytes in the executable
+before enabling or removing it. Unknown files remain untouched. No downloaded
+code, shader plugins, sound packs or third-party skins were tested.
+
+Open Xbox add-ons → Themes and visualizations. Install a palette and try
+Preview and enable. Revert or wait 15 seconds to return to the prior colors.
+For a preset, play music, press Back and choose Preview with playing music.
+Back ends a preview. To start with it in the normal rotation, enable it
+with classic MilkDrop selected. Disable before removing a resource.
+
+- 64 MiB xemu. Northern lights preview changed the focus to green. Timeout
+  restored the usual blue. Confirming Ember changed the focus to orange and
+  kept it across a reboot. Solar tide rendered animated amber waves over a
+  generated MP3, with 8,073,216 bytes free in one sample. After enabling
+  and restarting, the opening frames showed Solar tide again. Disabling Ember restored the blue focus.
+  Removal left no installed palettes, presets or selection markers.
+- 128 MiB xemu. Prism bloom rendered changing cyan and violet waves.
+  Replacing the selected preset with invalid bytes on the disposable disk
+  fell back to the stock Circles preset. The test restored the original file.
+  These are Kodi action and screenshot checks. They do not measure frame
+  rate, HDMI sound or physical controller behavior.
