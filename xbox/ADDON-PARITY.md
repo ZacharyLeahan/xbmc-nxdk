@@ -184,7 +184,19 @@ With the diagnostic logging removed, build
 opened Add-ons on Black after a relaunch. Cam Link confirmed the active window.
 Canceling Restore kept the overlay. Confirmation cleared all 20 entries.
 The physical Back input returned to Home and Black no longer opened Add-ons.
-Other button and window combinations still need coverage.
+On build
+`0f103fbbb644262a639f31b0be0c0a1295acadb0a3296d4b19daf734538de1b8`,
+all five Home inputs were assigned together. Black opened Xbox add-ons, White
+opened Get games, Y opened Favorites, Start opened Weather and left stick click
+opened File manager. All five worked a second time after reboot using XID.
+The first ten action indexes retain their original encoding. Six new entries
+use A through F. The host test checks all 256 byte values for a 16-action list.
+Restore all cleared the 20 positions. A second test assigned Black to System
+information separately on Games, Videos and Music. Black left Home unchanged,
+opened System information from each of the other three windows and B returned
+to each source window. Videos used a test-only link to the file browser.
+A final restore cleared all 20 positions. This samples every input and screen,
+without claiming every possible combination or a change to emulator controls.
 
 
 In Add-ons → Xbox add-ons → Controller shortcuts, select Home, Games, Videos

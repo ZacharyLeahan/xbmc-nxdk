@@ -2,6 +2,7 @@
 #include "ControllerMap.h"
 
 #include "AtomicFile.h"
+#include "ShortcutLayout.h"
 #include "ServiceBroker.h"
 #include "dialogs/GUIDialogOK.h"
 #include "dialogs/GUIDialogSelect.h"
@@ -43,10 +44,17 @@ constexpr struct { const char* name; const char* command; } actions[] = {
     {"Context menu", "ContextMenu"},
     {"Show information", "Info"},
     {"Queue item", "Queue"},
-    {"Open playlist", "Playlist"}};
+    {"Open playlist", "Playlist"},
+    {"Xbox add-ons", "ActivateWindow(AddonBrowser,addons://xbox/,return)"},
+    {"Get games", "ActivateWindow(AddonBrowser,addons://xbox/games/,return)"},
+    {"Consoles", "ActivateWindow(Programs,consoles://platforms/,return)"},
+    {"File manager", "ActivateWindow(FileManager)"},
+    {"Weather", "ActivateWindow(Weather)"},
+    {"Favorites", "ActivateWindow(FavouritesBrowser)"}};
 
 constexpr size_t slots = std::size(screens) * std::size(keys);
-static_assert(std::size(actions) <= 10);
+static_assert(std::size(actions) <= Layout::codes.size());
+static_assert(slots == Layout::slots);
 const char* const heading = "Controller shortcuts";
 
 std::string Path()
@@ -63,14 +71,13 @@ bool Read(std::string& data)
     data.assign(slots, '0');
     return true;
   }
-  char raw[4 + slots];
+  char raw[Layout::bytes];
   if (!file.Open(path) || file.GetLength() != sizeof(raw) ||
-      file.Read(raw, sizeof(raw)) != sizeof(raw) || std::string(raw, 4) != "XKS1")
+      file.Read(raw, sizeof(raw)) != sizeof(raw) ||
+      !Layout::Valid({raw, sizeof(raw)}, std::size(actions)))
     return false;
   data.assign(raw + 4, slots);
-  return std::all_of(data.begin(), data.end(), [](char value) {
-    return value >= '0' && value < '0' + static_cast<int>(std::size(actions));
-  });
+  return true;
 }
 
 bool Store(const std::string& data)
@@ -82,7 +89,7 @@ bool Store(const std::string& data)
     return false;
   for (size_t i = 0; i < slots; ++i)
   {
-    const auto index = data[i] - '0';
+    const auto index = Layout::Decode(data[i]);
     if (index && input.GetAction(screens[i / std::size(keys)].id,
                                  CKey(keys[i % std::size(keys)].id), false).GetName() !=
                      actions[index].command)
@@ -128,7 +135,7 @@ void Overlay(const std::function<void(int, uint32_t, const char*)>& apply)
   for (size_t i = 0; i < slots; ++i)
     if (data[i] != '0')
       apply(screens[i / std::size(keys)].id, keys[i % std::size(keys)].id,
-            actions[data[i] - '0'].command);
+            actions[Layout::Decode(data[i])].command);
 }
 
 bool IsWindowShortcut(std::string_view command)
@@ -175,7 +182,7 @@ void Edit()
       std::vector<std::string> buttons;
       for (size_t i = 0; i < std::size(keys); ++i)
       {
-        const auto index = data[screen * std::size(keys) + i] - '0';
+        const auto index = Layout::Decode(data[screen * std::size(keys) + i]);
         const auto active = CServiceBroker::GetInputManager().GetAction(
             screens[screen].id, CKey(keys[i].id)).GetName();
         std::string label = active.empty() ? "Unassigned" : active;
@@ -188,15 +195,28 @@ void Edit()
         break;
       const auto slot = screen * std::size(keys) + button;
       std::vector<std::string> options;
-      for (const auto& action : actions)
-        options.emplace_back(action.name);
+      std::vector<size_t> indexes;
+      int selected = 0;
+      for (size_t i = 0; i < std::size(actions); ++i)
+      {
+        // Keep an existing binding editable, but do not offer actions that
+        // require a media list on Home, or a same-window jump in Games.
+        if (Layout::Decode(data[slot]) == i)
+          selected = static_cast<int>(options.size());
+        else if ((screens[screen].id == WINDOW_HOME && i >= 6 && i <= 8) ||
+                 (screens[screen].id == WINDOW_PROGRAMS && (i == 8 || i == 12)))
+          continue;
+        indexes.push_back(i);
+        options.emplace_back(actions[i].name);
+      }
       const auto title = std::string(screens[screen].name) + "   ·   " + keys[button].name;
-      const auto chosen = Choose(*menu, title, options, data[slot] - '0');
+      const auto chosen = Choose(*menu, title, options, selected);
       if (chosen < 0)
         continue;
+      const auto index = indexes[chosen];
       auto next = data;
-      next[slot] = static_cast<char>('0' + chosen);
-      if (!Confirm(data, next, title + "[CR]" + actions[chosen].name + "?"))
+      next[slot] = Layout::codes[index];
+      if (!Confirm(data, next, title + "[CR]" + actions[index].name + "?"))
         return;
     }
   }
