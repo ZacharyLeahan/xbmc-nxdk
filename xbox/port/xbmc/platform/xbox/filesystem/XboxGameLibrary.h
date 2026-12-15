@@ -68,5 +68,6 @@ struct XboxMediaChoice
   std::string game, path;
   bool cover;
 };
-std::map<std::string, std::string> ReadGameCoverChoices();
+std::map<std::string, std::string> ReadGameCoverChoices(
+    const std::vector<std::string>& games = {});
 bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices, bool missingOnly = false);

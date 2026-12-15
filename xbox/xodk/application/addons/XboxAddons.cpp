@@ -16,6 +16,10 @@
 
 #include "../nativeports/NativePorts.h"
 #include "FileItem.h"
+#include "filesystem/File.h"
+#include "platform/xbox/filesystem/XboxGameLibrary.h"
+#include "utils/StringUtils.h"
+#include "utils/URIUtils.h"
 #ifdef KODI_XBOX_FFMPEG
 #include "programs/GamePreviewRepair.h"
 #endif
@@ -244,6 +248,13 @@ bool List(const std::string& section, CFileItemList& items)
   CFileItemList external;
   // A package manager must never take ownership of a manually installed title.
   NativePorts::AddStandalone(catalog, external, true);
+  // Use only the catalog's stable paths. Do not scan the Games wall, open
+  // network sources or download artwork while the user scrolls the browser.
+  std::vector<std::string> paths;
+  for (const auto& item : catalog)
+    paths.push_back(item->GetPath());
+  const auto covers = paths.empty() ? std::map<std::string, std::string>{}
+                                    : ReadGameCoverChoices(paths);
   for (const auto& item : catalog)
   {
     NativePorts::DescribePackage(*item);
@@ -251,6 +262,14 @@ bool List(const std::string& section, CFileItemList& items)
     if ((section == "installed" && !item->GetProperty("Xbox.Installed").asBoolean()) ||
         (section == "updates" && status != "Update available"))
       continue;
+    const auto cover = covers.find(StringUtils::ToLower(item->GetPath()));
+    if (cover != covers.end() && URIUtils::IsDOSPath(cover->second) &&
+        URIUtils::HasExtension(cover->second, ".png|.jpg|.jpeg") &&
+        XFILE::CFile::Exists(cover->second))
+    {
+      item->SetArt("thumb", cover->second);
+      item->SetArt("poster", cover->second);
+    }
     item->ClearProperty("native.badge");
     item->SetProperty("Xbox.Status", item->GetLabel2());
     item->SetProperty("Xbox.RowStatus", item->GetLabel2());

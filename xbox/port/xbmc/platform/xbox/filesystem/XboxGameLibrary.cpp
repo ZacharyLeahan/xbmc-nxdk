@@ -512,14 +512,16 @@ std::string GetRomOverview(const std::string& platform, const std::string& title
                       "SELECT body FROM names JOIN descriptions USING(id) WHERE name=?", key);
 }
 
-std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+static std::map<std::string, std::string> ReadMediaChoices(
+    const std::vector<std::string>& games, bool covers)
 {
   std::map<std::string, std::string> choices;
   auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
   if (!db) return choices;
   if (!games.empty())
   {
-    auto query = Prepare(db.get(), "SELECT clip FROM choices WHERE game=?");
+    auto query = Prepare(db.get(), covers ? "SELECT cover FROM covers WHERE game=?"
+                                         : "SELECT clip FROM choices WHERE game=?");
     if (!query) return choices;
     for (const auto& game : games)
     {
@@ -531,11 +533,17 @@ std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::str
   }
   else
   {
-    auto query = Prepare(db.get(), "SELECT game, clip FROM choices");
+    auto query = Prepare(db.get(), covers ? "SELECT game, cover FROM covers"
+                                         : "SELECT game, clip FROM choices");
     while (query && sqlite3_step(query.get()) == SQLITE_ROW)
       choices.emplace(Text(query.get(), 0), Text(query.get(), 1));
   }
   return choices;
+}
+
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+{
+  return ReadMediaChoices(games, false);
 }
 
 bool SavePreviewChoice(const std::string& game, const std::string& clip)
@@ -543,17 +551,10 @@ bool SavePreviewChoice(const std::string& game, const std::string& clip)
   return SaveGameMediaChoices({{game, clip, false}});
 }
 
-std::map<std::string, std::string> ReadGameCoverChoices()
+std::map<std::string, std::string> ReadGameCoverChoices(
+    const std::vector<std::string>& games)
 {
-  std::map<std::string, std::string> covers;
-  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
-  if (db)
-  {
-    auto query = Prepare(db.get(), "SELECT game, cover FROM covers");
-    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
-      covers.emplace(Text(query.get(), 0), Text(query.get(), 1));
-  }
-  return covers;
+  return ReadMediaChoices(games, true);
 }
 
 bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices, bool missingOnly)

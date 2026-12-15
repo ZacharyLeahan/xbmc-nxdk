@@ -85,6 +85,14 @@ The view dropped from five to four entries and both files were absent.
 After restarting with the wide list, the four rows and status labels remained,
 with 9,056,256 bytes free at one sample.
 
+Get games, Installed and Available game updates share the local covers
+selected for the Games wall. Each screen looks up just the catalog paths in
+the profile database. No scan or network request is started by scrolling.
+Physical build
+`9b60790d3bbcfc5635e4984c3585588a516a71e13d0b82269a921fc5c49db43a`
+displayed Brick & Mortal and Neverball artwork in both Get games and
+Installed. Super Mario War retained its default icon without an assigned cover.
+
 ## Version and storage regression checks
 
 - **64 MiB xemu** installed Brick & Mortal from the live release. The 1,074,891-byte
