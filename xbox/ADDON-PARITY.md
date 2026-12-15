@@ -14,7 +14,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | --- | --- | --- | --- |
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | Partial in xemu. See the install checks below. |
 | Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
-| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Open |
+| Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Save, cancel, restart and restore tested in 64 MiB xemu. Physical button dispatch pending. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Open |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | Open |
 | XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Open |
@@ -85,3 +85,22 @@ Apply changed coverage from 966 to 967 and a separate FTP readback matched
 the original bytes and one database assignment. No test artwork ships.
 This requires an index from a pack author. There is no bundled online
 artwork collection. See [authoring and trust](GAMES-ARTWORK.md#fetch-missing-assets-from-a-verified-pack).
+
+## Controller shortcuts
+
+In Add-ons → Xbox add-ons → Controller shortcuts, select Home, Games, Videos
+or Music. Choose Black, White, Y, Start or left stick click. The action list
+includes **Use existing keymap** to clear a single override. **Restore all**
+clears the current profile's overrides. The custom choices live in the
+24-byte xbox-shortcuts.dat file. Kodi overlays its allowed commands after
+normal XML keymap loading. A bad length, version or index disables the entire
+overlay. No XML or console-wide controller settings change.
+
+On the 64 MiB xemu guest, declining Home → Black → Add-ons created no file.
+Accepting wrote exactly one override and the normal Kodi input manager
+returned ActivateWindow(AddonBrowser). The assignment remained after an
+emulated reset and relaunch. Restore all left 20 inherited positions and the
+Home button list showed Black as unassigned again. Both previous media choices
+survived the reboot. This covers the editor via Kodi input actions, not a USB
+button press. Editing arbitrary keys, global macros and long presses is outside
+this first implementation.

@@ -8,6 +8,10 @@
 
 #include "ButtonTranslator.h"
 
+#ifdef KODI_XODK_APPLICATION
+#include "ControllerMap.h"
+#endif
+
 #include "AppTranslator.h"
 #include "FileItem.h"
 #include "filesystem/Directory.h"
@@ -118,7 +122,11 @@ bool CButtonTranslator::Load()
     return false;
   }
 
-  // Done!
+#ifdef KODI_XODK_APPLICATION
+  Xbox::ControllerMap::Overlay([&](int window, uint32_t button, const char* action) {
+    MapAction(button, action, m_translatorMap[window]);
+  });
+#endif
   return true;
 }
 

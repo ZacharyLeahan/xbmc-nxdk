@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "NativePorts.h"
 
+#include "../addons/AtomicFile.h"
 #include "../ftp/ftp_server.hpp"
 #include "../web/QRCode.h"
 #include "../web/FanController.h"
@@ -47,6 +48,9 @@ namespace KODI::Xbox::NativePorts
 namespace
 {
 using XFILE::CFile;
+using AtomicFile::Replace;
+using AtomicFile::Temporary;
+using AtomicFile::WriteAtomic;
 namespace tls = xodk::network::tls;
 namespace hash = xodk::crypto::hash;
 using namespace std::chrono_literals;
@@ -271,29 +275,6 @@ bool IsXbe(const std::string& path)
   return f.Open(path) && f.GetLength() >= 0x178 && f.Read(magic, 4) == 4 &&
          !memcmp(magic, "XBEH", 4);
 }
-// The SDK's C rename removes an existing destination first. Request FATX replacement
-// in one kernel call so the old file survives failure and readers see complete data.
-bool Replace(const std::string& staged, const std::string& destination)
-{
-  HANDLE file =
-      CreateFileA(staged.c_str(), DELETE | SYNCHRONIZE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-  if (file == INVALID_HANDLE_VALUE)
-    return false;
-  FILE_RENAME_INFORMATION info{};
-  info.ReplaceIfExists = TRUE;
-  info.RootDirectory = ObDosDevicesDirectory();
-  RtlInitAnsiString(&info.FileName, destination.c_str());
-  IO_STATUS_BLOCK status{};
-  bool ok =
-      NT_SUCCESS(NtSetInformationFile(file, &status, &info, sizeof(info), FileRenameInformation));
-  CloseHandle(file);
-  return ok;
-}
-struct Temporary
-{
-  std::string path;
-  ~Temporary() { CFile::Delete(path); }
-};
 std::string ActiveHash(const Release& r)
 {
   auto digest = ReadSmall(InstalledFile(r, "active.sha"), 64);
@@ -312,15 +293,6 @@ std::string ManagedLauncher(const Release& r, const std::string& digest)
   if (digest.empty())
     return {};
   return VersionFolder(r, digest) + "\\" + r.packageRoot + "\\" + r.launcher;
-}
-bool WriteAtomic(const std::string& dest, const std::string& data)
-{
-  Temporary temp{dest + ".tmp"};
-  FILE* f = fopen(temp.path.c_str(), "wb");
-  if (!f)
-    return false;
-  const bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
-  return fclose(f) == 0 && ok && Replace(temp.path, dest);
 }
 std::string Playable(const Release& r, const CFileItem& tile)
 {

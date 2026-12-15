@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
+#include "ControllerMap.h"
 
 #include "../nativeports/NativePorts.h"
 #include "FileItem.h"
@@ -42,6 +43,7 @@ bool List(const std::string& section, CFileItemList& items)
 #ifdef KODI_XBOX_FFMPEG
     Row(items, "artwork", "Find game artwork and previews", "DefaultPicture.png", false);
 #endif
+    Row(items, "controller", "Controller shortcuts", "DefaultAddonGame.png", false);
     Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
     return true;
   }
@@ -79,6 +81,11 @@ bool Open(const CFileItem& item)
     return true;
   }
 #endif
+  if (item.IsPath("addons://xbox/controller"))
+  {
+    ControllerMap::Edit();
+    return true;
+  }
   if (item.IsPath("addons://xbox/refresh"))
   {
     if (NativePorts::CheckForUpdates())

@@ -809,7 +809,9 @@ if(KODI_XODK)
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
   set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
   set(XBOX_ADDONS_DIR "${XBOX_WEB_DIR}/../addons")
-  set_property(SOURCE xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
+  target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/AtomicFile.cpp" "${XBOX_ADDONS_DIR}/ControllerMap.cpp")
+  set_property(SOURCE xbmc/input/keymaps/ButtonTranslator.cpp
+                      xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
   target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp" "${XBOX_ADDONS_DIR}/XboxAddons.cpp")
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
