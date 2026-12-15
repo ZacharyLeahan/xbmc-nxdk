@@ -1534,7 +1534,6 @@ addons/skin.estuary/xml/View_51_Poster.xml
 addons/skin.estuary/xml/View_52_IconWall.xml
 addons/skin.estuary/xml/View_53_Shift.xml
 addons/skin.estuary/xml/View_54_InfoWall.xml
-addons/skin.estuary/xml/View_55_WideList.xml
 addons/webinterface.default/addon.xml
 addons/webinterface.default/favicon.png
 addons/webinterface.default/icon-128.png

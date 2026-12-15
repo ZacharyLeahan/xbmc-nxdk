@@ -349,28 +349,45 @@ std::string SelectedDirectory()
   return {};
 }
 
-void Browse()
+void Collect(std::vector<Resource>& items)
 {
-  try
+  const auto id = Chosen();
+  for (const auto& pack : catalog)
   {
-    std::vector<std::string> rows;
-    const auto id = Chosen();
-    for (const auto& pack : catalog)
+    const auto dir = Root(pack);
+    const bool present = !dir.empty() && XFILE::CDirectory::Exists(dir);
+    const bool installed = present && Owned(dir, pack);
+    const bool enabled = installed && id == pack.id && Registered(pack);
+    const bool archived = !present && XFILE::CDirectory::Exists(Root(pack, true));
+    items.push_back({pack.id, std::string("Menu sounds · ") + pack.name,
+                     enabled ? "Enabled" : installed ? "Installed" : present ? "External"
+                             : archived ? "Restore" : "Download",
+                     std::string(pack.author) + " · " + pack.version + " · " +
+                         std::to_string(pack.bytes) + " bytes. Kodi interface sounds.",
+                     "Kodi Omega · RWTH Aachen mirror. No license specified in addon.xml. "
+                     "Installed for all profiles. Select sounds separately in each profile. "
+                     "Offline ZIP in this profile: " + LocalZip(pack) +
+                         ". ZIP and installed files checked with SHA-256.",
+                     "DefaultMusicSongs.png", installed});
+  }
+}
+
+bool Open(const std::string& id)
+{
+  for (const auto& pack : catalog)
+  {
+    if (id != pack.id)
+      continue;
+    try
     {
-      std::string label = std::string(pack.name) + " · " + pack.version + " · " + pack.author;
-      if (XFILE::CDirectory::Exists(Root(pack)))
-        label += id == pack.id && Registered(pack) ? " · Selected" : " · Installed";
-      else if (XFILE::CDirectory::Exists(Root(pack, true)))
-        label += " · Restore";
-      rows.push_back(label);
+      Manage(pack);
     }
-    const auto choice = AddonUI::Choose(title, rows);
-    if (choice >= 0)
-      Manage(catalog[choice]);
+    catch (const std::exception& error)
+    {
+      AddonUI::Notice(title, error.what());
+    }
+    return true;
   }
-  catch (const std::exception& error)
-  {
-    AddonUI::Notice(title, error.what());
-  }
+  return false;
 }
 } // namespace KODI::Xbox::KodiSounds

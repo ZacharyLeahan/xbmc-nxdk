@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
-#include <string>
+#include "Resource.h"
 
 namespace KODI::Xbox::KodiSounds
 {
-void Browse();
+void Collect(std::vector<Resource>& items);
+bool Open(const std::string& id);
 std::string SelectedDirectory();
 }

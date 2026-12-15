@@ -2,6 +2,7 @@
 #include "XboxAddons.h"
 #include "AddonUI.h"
 #include "Appearance.h"
+#include "KodiSounds.h"
 #include "AtomicFile.h"
 #include "XboxWeather.h"
 #include "OpenSubtitles.h"
@@ -78,7 +79,7 @@ constexpr Tool tools[] = {
     {"appearance", "Themes and visualizations", "DefaultAddonSkin.png",
      "Try an Estuary palette, menu sounds or a MilkDrop preset.",
      "Preview colors or sounds before keeping them. Install, enable or remove bundled packs here. Select classic MilkDrop to use the presets.",
-     Appearance::Browse},
+     nullptr},
     {"controller", "Controller shortcuts", "DefaultAddonGame.png",
      "Customize buttons on Home and in Games, Videos and Music. Restore defaults anytime.",
      "Choose a button and action, then review and save. Back stays available to exit. These shortcuts do not change gameplay controls.",
@@ -133,8 +134,8 @@ void Row(CFileItemList& items, const std::string& key, const std::string& label,
          const std::string& icon, const std::string& summary, const std::string& help,
          const Tool* tool = nullptr, bool hidden = false)
 {
-  const bool folder = !tool && key != "refresh";
-  auto item = std::make_shared<CFileItem>("addons://xbox/" + key, folder);
+  const bool folder = tool ? !tool->open : key != "refresh";
+  auto item = std::make_shared<CFileItem>("addons://xbox/" + key + (folder && tool ? "/" : ""), folder);
   item->SetLabel(label);
   item->SetLabelPreformatted(true);
   item->SetArt("icon", icon);
@@ -178,9 +179,9 @@ bool List(const std::string& section, CFileItemList& items)
       Row(items, "games/", "Get games", "DefaultAddonGame.png",
           "Download Xbox homebrew games. Check release details and memory requirements before installing.",
           "Select a game to see available versions and actions. Downloads are checked against the catalog.");
-      Row(items, "installed/", "Installed games", "DefaultAddonsInstalled.png",
-          "Play, disable, roll back or remove games installed through this catalog.",
-          "Removing a game keeps a backup. Open Get games to restore it. Manually installed copies stay separate.");
+      Row(items, "installed/", "Installed", "DefaultAddonsInstalled.png",
+          "Manage downloaded games, interface sounds, palettes and MilkDrop presets.",
+          "Games and Kodi sounds keep a backup on removal. Bundled packs can be installed again. External files stay separate.");
       Row(items, "updates/", "Available game updates", "DefaultAddonsUpdates.png",
           "See newer releases for games installed through this catalog.",
           "Use Check for game updates for the latest list. Select a game to review its release before installing.");
@@ -207,11 +208,38 @@ bool List(const std::string& section, CFileItemList& items)
     }
     return true;
   }
+  if (section == "appearance" || section == "installed")
+  {
+    std::vector<Resource> resources;
+    Appearance::Collect(resources);
+    KodiSounds::Collect(resources);
+    for (const auto& pack : resources)
+    {
+      if (section == "installed" && !pack.installed)
+        continue;
+      auto item = std::make_shared<CFileItem>("addons://xbox/resources/" + pack.id, false);
+      item->SetLabel(pack.label);
+      item->SetLabel2(pack.status);
+      item->SetLabelPreformatted(true);
+      item->SetArt("icon", pack.icon);
+      item->SetProperty("Xbox.Resource", pack.id);
+      item->SetProperty("Xbox.Status", pack.status);
+      item->SetProperty("Xbox.RowStatus", pack.status);
+      item->SetProperty("Xbox.Summary", pack.summary);
+      item->SetProperty("Xbox.Help", pack.details);
+      items.Add(item);
+    }
+    if (section == "appearance")
+    {
+      items.SetLabel("Themes and visualizations");
+      return true;
+    }
+  }
   if (section != "games" && section != "installed" && section != "updates")
     return false;
 
   items.SetLabel(section == "games" ? "Get games" :
-                 section == "installed" ? "Installed games" : "Available game updates");
+                 section == "installed" ? "Installed" : "Available game updates");
   CFileItemList catalog;
   CFileItemList external;
   // A package manager must never take ownership of a manually installed title.
@@ -223,14 +251,25 @@ bool List(const std::string& section, CFileItemList& items)
     if ((section == "installed" && !item->GetProperty("Xbox.Installed").asBoolean()) ||
         (section == "updates" && status != "Update available"))
       continue;
+    item->ClearProperty("native.badge");
     item->SetProperty("Xbox.Status", item->GetLabel2());
+    item->SetProperty("Xbox.RowStatus", item->GetLabel2());
     item->SetProperty("Xbox.Summary", item->GetProperty("Addon.Summary"));
     item->SetProperty("Xbox.Help", item->GetProperty("Addon.Description"));
     items.Add(item);
   }
   if (items.IsEmpty())
-    RefreshRow(items, section == "updates" ? "No updates listed. Check again"
-                                             : "No managed games. Refresh catalog");
+  {
+    if (section == "installed")
+    {
+      Row(items, "games/", "Get games", "DefaultAddonGame.png",
+          "No managed packages yet. Browse games.", "Only games installed through the catalog appear here.");
+      Row(items, "appearance/", "Themes and visualizations", "DefaultAddonSkin.png",
+          "Choose a palette, visualization or sound pack.", "Installed packs appear here.");
+    }
+    else
+      RefreshRow(items, section == "updates" ? "No updates listed. Check again" : "Refresh catalog");
+  }
   return true;
 }
 
@@ -272,11 +311,16 @@ bool Open(const CFileItem& item)
 {
   for (const auto& tool : tools)
   {
-    if (item.IsPath(std::string("addons://xbox/") + tool.key))
+    if (tool.open && item.IsPath(std::string("addons://xbox/") + tool.key))
     {
       tool.open();
       return true;
     }
+  }
+  if (item.HasProperty("Xbox.Resource"))
+  {
+    const auto id = item.GetProperty("Xbox.Resource").asString();
+    return Appearance::Open(id) || KodiSounds::Open(id);
   }
   if (item.IsPath("addons://xbox/refresh"))
   {

@@ -955,7 +955,7 @@ void ManagePackage(const CFileItem& tile)
       if (disabled ? !CFile::Delete(path) : (CFile::Exists(path) || !WriteAtomic(path, r->id)))
         throw std::runtime_error("The game setting could not be changed.");
       ClearGameCollectionSnapshot();
-      ShowOKDialogText(r->title, disabled ? "Enabled in Play." : "Disabled in Play. Re-enable from Installed games.");
+      ShowOKDialogText(r->title, disabled ? "Enabled in Play." : "Disabled in Play. Re-enable from Xbox add-ons → Installed.");
     }
     else if (choice == remove || choice == recover)
       MoveInstallation(*r, choice == recover);

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "Appearance.h"
-#include "KodiSounds.h"
 
 #include "AddonUI.h"
 #include "AppearanceResources.h"
@@ -208,30 +207,39 @@ void Details(const Pack& pack)
 }
 } // namespace
 
-void Browse()
+void Collect(std::vector<Resource>& items)
 {
-  std::vector<std::string> labels;
   const auto* sounds = Active(Kind::Sounds);
   const auto* palette = Active(Kind::Palette);
   const auto* preset = Active(Kind::MilkDrop);
   for (const auto& pack : packs)
   {
-    std::string row = pack.kind == Kind::Sounds ? "Menu sounds   ·   "
-                    : pack.kind == Kind::MilkDrop ? "MilkDrop   ·   "
-                                                  : "Estuary   ·   ";
-    row += pack.name;
-    if (palette == &pack || preset == &pack || sounds == &pack)
-      row += "   ·   Enabled";
-    else if (Installed(pack))
-      row += "   ·   Installed";
-    labels.push_back(row);
+    const bool active = palette == &pack || preset == &pack || sounds == &pack;
+    const bool installed = active || Installed(pack);
+    const bool voice = pack.kind == Kind::Sounds;
+    const bool music = pack.kind == Kind::MilkDrop;
+    const std::string type = voice ? "Menu sounds" : music ? "MilkDrop" : "Estuary";
+    items.push_back({pack.file, type + " · " + pack.name,
+                     active ? "Enabled" : installed ? "Installed" : "Bundled",
+                     std::string(pack.description) + ".",
+                     std::string("Xbox Omega v1 · GPL-2.0-or-later. Installed in the current profile. ") +
+                         (voice ? "Try the sounds for 15 seconds before keeping them."
+                          : music ? "Play a song or station before previewing. Requires classic MilkDrop."
+                                  : "Try the palette for 15 seconds before keeping it."),
+                     voice || music ? "DefaultMusicSongs.png" : "DefaultAddonSkin.png",
+                     installed});
   }
-  labels.emplace_back("Get Kodi sound add-ons…");
-  const int pick = AddonUI::Choose(title, labels);
-  if (pick == static_cast<int>(std::size(packs)))
-    KodiSounds::Browse();
-  else if (pick >= 0)
-    Details(packs[pick]);
+}
+
+bool Open(const std::string& id)
+{
+  for (const auto& pack : packs)
+    if (id == pack.file)
+    {
+      Details(pack);
+      return true;
+    }
+  return false;
 }
 
 std::string SoundVoice()

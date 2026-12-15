@@ -64,6 +64,27 @@ Neverball's scrollable notes with White. Hiding Controller shortcuts changed
 On a 64 MiB guest the hidden entry survived a cold restart. Restoring cleared
 the profile preference. One browser memory sample showed 9,322,496 free bytes.
 
+### One Installed view
+
+**Installed** lists catalog-managed games, verified profile packs and managed
+Kodi interface sounds side by side. White opens details and A opens the
+corresponding controls. Themes and visualizations now has an Estuary wide list.
+Each row shows its status, including Download, Bundled, Installed, Enabled
+and Restore. A backup stays available in the original catalog after removal.
+Available game updates applies only to managed games. New bundled resources
+and pinned sound versions require a Kodi update.
+
+On physical 128 MiB Xbox build
+`ba1d9fd20a3c4335b7b678e8ee8941bd0fc20bed5eee6f702b829d914900a98e`,
+the controller reached the eight-entry resource list. Restoring Nebula there
+returned all seven files and the verified receipt. Installed displayed seven
+packages with separate status labels. The previous build verified White
+details, activation, disable and removal on this screen. A 64 MiB guest
+installed Wood, enabled it, then disabled and removed it through Installed.
+The view dropped from five to four entries and both files were absent.
+After restarting with the wide list, the four rows and status labels remained,
+with 9,056,256 bytes free at one sample.
+
 ## Version and storage regression checks
 
 - **64 MiB xemu** installed Brick & Mortal from the live release. The 1,074,891-byte
@@ -643,7 +664,7 @@ and removing it cleared both marker and resource.
 
 ### Downloading real Kodi UI sound resources
 
-From **Themes and visualizations → Get Kodi sound add-ons**, choose
+From **Themes and visualizations**, choose
 [Bursting Bubbles 1.0.0 by Team Kodi](https://github.com/xbmc/repo-resources/tree/5f51d055b71771ff010a2d147fed4b73445d0a4a/resource.uisounds.bursting-bubbles)
 or [Nebula UI Sounds 1.0.1 by takoi / Tgx](https://github.com/xbmc/repo-resources/tree/5f51d055b71771ff010a2d147fed4b73445d0a4a/resource.uisounds.nebula).
 The [Omega mirror](https://mirrors.kodi.tv/addons/omega/) ZIPs were compared
