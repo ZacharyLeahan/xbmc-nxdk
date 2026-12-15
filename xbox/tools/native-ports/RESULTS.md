@@ -57,3 +57,11 @@ Tested December 11, 2026 on a physical 128 MiB Xbox. From Home, Play showed Get 
 | Carry player data | A temporary file in the older version’s Scores directory arrived byte-for-byte in the active version. Both QA copies were removed after verification. |
 
 The standalone host verifier passed all 1,523 archive entries in both tagged Neverball ZIPs. Three emulator launch-rule tests passed. The stock 64 MiB compatibility message and the completely empty All games entry point were not exercised on physical hardware.
+
+## Brick & Mortal v1.0 — host verification
+
+The latest-release tool fetched the [official Xbox ZIP](https://github.com/kooscode/brick_and_mortal/releases/tag/v1.0) twice. The second run left catalog revision 3 unchanged. The 1,074,891-byte ZIP passed GitHub digest and CRC checks. Its outer launcher and the actual game have different hashes.
+
+The Xbox build embedded the catalog. The host build of [the extraction test](test_game_disc.cpp) read the single 2,351,104-byte game at byte 542,720 of the disc image. The resulting executable matched the catalog SHA-256. The test rejected a bad offset and a read past the end of the image. Use a temporary copy of the ISO for this test because successful installation removes the staged image.
+
+Physical Xbox check still pending. Open Play → Get games → Brick & Mortal, choose Install and play, check the game title screen, then return to the wall and confirm that Play launches the installed copy without downloading it again.

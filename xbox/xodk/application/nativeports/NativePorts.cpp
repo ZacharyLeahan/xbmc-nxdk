@@ -7,6 +7,7 @@
 #include "../web/FanController.h"
 #include "BundledCatalog.h"
 #include "Catalog.h"
+#include "SingleGameDisc.h"
 #include "FileItem.h"
 #include "ServiceBroker.h"
 #include "URL.h"
@@ -177,7 +178,17 @@ Catalog ParseCatalog(const std::string& body)
     if (r.packageRoot)
     {
       r.archiveRoot = release.value("archive_root", std::string(r.packageRoot));
-      if (!safe(r.archiveRoot) || r.archiveRoot.size() > 42)
+      if (r.singleGameIso)
+      {
+        // This layout has a fixed folder name, including spaces and an ampersand.
+        const auto offset = release.at("game_offset").get<int64_t>();
+        const auto bytes = release.at("game_bytes").get<int64_t>();
+        if (r.archiveRoot != r.packageRoot || !ValidGameExtent(offset, bytes))
+          throw std::runtime_error("Invalid game image in catalog.");
+        r.gameOffset = static_cast<unsigned>(offset);
+        r.gameBytes = static_cast<unsigned>(bytes);
+      }
+      else if (!safe(r.archiveRoot) || r.archiveRoot.size() > 42)
         throw std::runtime_error("Invalid package directory in game catalog.");
     }
     r.zipSize = static_cast<unsigned>(size);
@@ -472,7 +483,7 @@ bool Install(const Release& r, const std::string& previous)
   if (r.packageRoot)
   {
     const std::string root = r.archiveRoot + "/";
-    uint64_t required = 0;
+    uint64_t required = r.gameBytes;
     for (const auto& entry : entries)
       required += entry.size;
     auto free = xodk::console::storage::GetDriveSpace(r.installDir.c_str());
@@ -482,7 +493,12 @@ bool Install(const Release& r, const std::string& previous)
     for (const auto& entry : entries)
       if (entry.path == root + r.launcher && !entry.isFolder)
         executable = true;
-      else if (StringUtils::StartsWith(entry.path, root + r.dataFolder + "/"))
+      else if (r.singleGameIso && entry.path == root + r.singleGameIso && !entry.isFolder &&
+               entry.size >= uint64_t(r.gameOffset) + r.gameBytes && !assets)
+        assets = true;
+      else if (r.singleGameIso && entry.path == root + "README.txt" && !entry.isFolder)
+        continue;
+      else if (r.dataFolder && StringUtils::StartsWith(entry.path, root + r.dataFolder + "/"))
         assets |= !entry.isFolder;
       else if (r.includesDocumentation && (StringUtils::StartsWith(entry.path, root + "licenses/") ||
                                 StringUtils::StartsWith(entry.path, root + "docs/") ||
@@ -543,8 +559,12 @@ bool Install(const Release& r, const std::string& previous)
     if (!cancel && result == archive::Result::SUCCESS && r.archiveRoot != r.packageRoot &&
         !MoveFileA((folder + "\\" + r.archiveRoot).c_str(), (folder + "\\" + r.packageRoot).c_str()))
       throw std::runtime_error("Could not prepare the verified game folder.");
+    const auto gameDir = folder + "\\" + r.packageRoot + "\\";
+    const auto launcher = gameDir + r.launcher;
     if (cancel || result != archive::Result::SUCCESS ||
-        !LauncherMatches(r, folder + "\\" + r.packageRoot + "\\" + r.launcher))
+        (r.singleGameIso && !ExtractSingleGame(gameDir + r.singleGameIso, launcher,
+                                              r.gameOffset, r.gameBytes)) ||
+        !LauncherMatches(r, launcher))
     {
       (void)xodk::console::storage::DeleteTree(folder.c_str());
       if (cancel)

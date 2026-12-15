@@ -26,6 +26,8 @@ struct Release
   bool includesDocumentation;
   std::vector<std::string> userFiles, userDirectories;
   std::string archiveRoot, notes;
+  const char* singleGameIso;
+  unsigned gameOffset, gameBytes;
 };
 
 // The executable defines supported layouts. releases.json pins the compatible
@@ -72,5 +74,15 @@ inline const Release catalogV1[] = {
      .dataFolder = "Neverball",
      .includesDocumentation = true,
      .userFiles = {"neverballrc", "xbox-launcher.txt"},
-     .userDirectories = {"Scores", "Replays", "Screenshots"}}};
+     .userDirectories = {"Scores", "Replays", "Screenshots"}},
+    {.title = "Brick & Mortal",
+     .platform = "Xbox",
+     .repository = "kooscode/brick_and_mortal",
+     .launcher = "default.xbe",
+     .installDir = R"(E:\KodiPorts\BrickAndMortal)",
+     .id = "brick_and_mortal",
+     .packageRoot = "Brick & Mortal",
+     .titleId = 0x424d0001,
+     .description = "Explore twenty floors of a voxel dungeon and face the Ember King.",
+     .singleGameIso = "Brick_and_Mortal.iso"}};
 } // namespace KODI::Xbox::NativePorts
