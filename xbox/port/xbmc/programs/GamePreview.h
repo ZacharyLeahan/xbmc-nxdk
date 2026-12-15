@@ -29,6 +29,7 @@ public:
   }
   void Clear();
   static std::vector<std::string> CandidatePaths(const CFileItem& item);
+  static bool Thumbnail(const std::string& path, const std::string& target);
   static bool CanDecode(const std::string& path);
 
 private:
@@ -40,7 +41,7 @@ private:
     float aspect{1};
     std::atomic<unsigned> serial{0};
   };
-  static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe = false);
+  static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe = false, bool firstOnly = false);
   std::string m_path;
   std::chrono::steady_clock::time_point m_since;
   std::shared_ptr<Frames> m_frames;

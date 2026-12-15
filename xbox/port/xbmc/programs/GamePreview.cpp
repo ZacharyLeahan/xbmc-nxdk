@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GamePreview.h"
+#include "guilib/JpegIO.h"
 #include "platform/xbox/XboxMemoryBudget.h"
 
 #include "FileItem.h"
@@ -120,6 +121,14 @@ std::vector<std::string> CGamePreview::CandidatePaths(const CFileItem& item)
   return Candidates(item);
 }
 
+bool CGamePreview::Thumbnail(const std::string& path, const std::string& target)
+{
+  auto frame = std::make_shared<Frames>();
+  Decode({path}, frame, false, true);
+  return frame->serial && CJpegIO::CreateThumbnailFromSurface(
+      frame->pixels.data(), width, height, XB_FMT_A8R8G8B8, width * 4, target);
+}
+
 bool CGamePreview::CanDecode(const std::string& path)
 {
   auto frames = std::make_shared<Frames>();
@@ -201,7 +210,7 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
   }
 }
 
-void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe)
+void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe, bool firstOnly)
 {
   for (const auto& path : paths)
   {
@@ -238,7 +247,7 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     d.codec->thread_count = 1;
     d.codec->max_pixels = 1920 * 1080;
     if (avcodec_open2(d.codec, decoder, nullptr) < 0) continue;
-    if (!probe) CLog::Log(LOGNOTICE, "Games preview opened {}", path);
+    if (!probe && !firstOnly) CLog::Log(LOGNOTICE, "Games preview opened {}", path);
     d.frame = av_frame_alloc();
     if (!d.frame) return;
     const double fps = av_q2d(av_guess_frame_rate(d.format, stream, nullptr));
@@ -297,8 +306,9 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
       std::lock_guard<std::mutex> lock(frames->mutex);
       frames->aspect = float(f->width) / f->height * (sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1);
       frames->pixels.swap(pixels);
-      if (pixels.empty()) pixels.resize(width * height * 4);
       ++frames->serial;
+      if (firstOnly) return;
+      if (pixels.empty()) pixels.resize(width * height * 4);
       if (frames->serial == 1) CLog::Log(LOGNOTICE, "Games preview decoded {}", path);
       lastShown = t;
     }

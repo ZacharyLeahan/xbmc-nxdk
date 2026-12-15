@@ -5,8 +5,16 @@ The Games browser groups installations by title and original platform. Local pos
 ## Scan every installed game
 
 Choose **Settings → Add-ons → Xbox add-ons → Find game artwork and previews**.
-This scans the installed index across console types, including titles outside the
-current Games page. The scan reads one indexed game at a time. **Preview exact
+Choose **All installed games** for everything outside the current page as well,
+or select one platform to finish sooner. Counts exclude downloadable games.
+For an offline profile pack put matching files in the profile's
+`GameMedia/xbox/boxart` and `GameMedia/xbox/videos` directories. For example,
+use `Omega Test Disc.jpg` and `Omega Test Disc.mp4`. Substitute the platform
+directory such as `nes` or `snes` for other systems. No game files need to move.
+The review list shows a decoded first frame for compatible clips when scratch
+space is available. It prepares at most 32 stills per page and discards the
+temporary files when you leave the list.
+ The scan reads one indexed game at a time. **Preview exact
 matches** shows thumbnails before assignment. Choose **Apply exact matches** to
 save the whole batch or select a single candidate for review. A missing file
 behind an existing profile choice needs manual repair from its game tile. The

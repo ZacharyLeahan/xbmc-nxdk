@@ -13,7 +13,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
 | Downloader | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. Physical checks pending. |
-| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Local pack repair passed in 64 MiB xemu. See the fixture below. |
+| Game artwork | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. xemu also checked the online manifest and video stills. |
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested the editor only. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Physical 128 MiB Xbox passed two live streams, HDMI audio, controller pause, resume, stop, offline station and MilkDrop. Directory tested in xemu. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
@@ -380,3 +380,22 @@ no destination. Confirming extracted four files under a QA-only Games source.
 All 1,204,504 bytes matched the host by FTP. A duplicate install was refused.
 The console retained Ember across relaunch. Its Tailscale and ngrok status
 reported enabled and ready locally. This is not an external routing test.
+
+## Physical media and downloader checks
+
+On a 128 MiB Xbox, game media cancellation returned to the browser after
+212 of 1,314 entries were shown as scanned. Build
+`c8475fe3adceb9418a96cb169405ffe47c8c8ca630d9d354b46dbf09907bddbb`
+offered a three-game Xbox subset. It matched the test cover and two-second
+clip under the disposable profile's GameMedia/xbox directories. Preview
+showed the generated cover. Apply saved one row each in covers and choices,
+both for the extracted Omega Test Disc. Play → Xbox displayed the cover,
+played the short test pattern on focus and restored the cover. A second
+scan offered no duplicate repairs. The video row in the first review lacked
+a picture. A subsequent 64 MiB build decoded a still for the page and the
+individual candidate on a 969-entry guest. Back left no staging folder.
+
+Get games downloaded Brick & Mortal v1.0 into a previously absent F drive
+package folder. Disabling removed Play. Remove and keep backup retained
+the full executable hash listed above, as did restoring the removed game.
+The disabled marker persisted until Enable in Play was selected.

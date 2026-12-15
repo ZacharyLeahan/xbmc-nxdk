@@ -1,5 +1,8 @@
-#include "LibrarySetup.h"
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "LibrarySetup.h"
+#include "AddonUI.h"
+#include "StagedTree.h"
+#include "StorageBudget.h"
 #include "GamePreviewRepair.h"
 #include "MediaPack.h"
 
@@ -445,6 +448,8 @@ void FindBulkMatches(Coverage& result, const std::atomic<bool>& cancel)
     const auto leaf = kind == Asset::Preview ? "videos" : "boxart";
     for (const auto& alias : aliases)
     {
+      folders.insert(CSpecialProtocol::TranslatePath(
+          StringUtils::Format("special://profile/GameMedia/{}/{}", alias, leaf)));
       const auto suffix = StringUtils::Format("\\media\\{}\\", alias);
       for (char drive : {'F', 'E', 'G'})
         folders.insert(
@@ -522,6 +527,48 @@ bool ExportGaps(const Coverage& result, std::string& filename)
 
 namespace
 {
+// One temporary page at a time. A missing frame must not prevent manual
+// repair on a low-space console. Never reuse another session's files.
+class ReviewFrames
+{
+public:
+  bool Prepare(const std::vector<std::string>& videos)
+  {
+    if (videos.empty())
+      return true;
+    return WhileBusy([&](const std::atomic<bool>& cancel) {
+      try
+      {
+        auto free = KODI::Xbox::StorageBudget::ForPath("E:\\");
+        if (!free.Reserve(1024 * 1024 + videos.size() * 256 * 1024))
+          return;
+        m_scratch = std::make_unique<KODI::Xbox::StagedTree>("E:\\ReviewFrames");
+        for (const auto& file : videos)
+        {
+          if (cancel || m_images.size() >= 32)
+            return;
+          const auto out = m_scratch->Path() + "\\" + std::to_string(m_images.size()) + ".jpg";
+          if (CGamePreview::Thumbnail(file, out))
+            m_images.emplace(file, out);
+        }
+      }
+      catch (const std::exception&)
+      {
+        // The filenames and paths remain usable without a thumbnail.
+      }
+    });
+  }
+  std::string Image(const std::string& file) const
+  {
+    const auto found = m_images.find(file);
+    return found == m_images.end() ? "" : found->second;
+  }
+
+private:
+  std::unique_ptr<KODI::Xbox::StagedTree> m_scratch;
+  std::map<std::string, std::string> m_images;
+};
+
 // Keep dialog items bounded independently of the number of installed games.
 int BrowseGaps(CGUIDialogSelect& dialog, const Coverage& result,
                const std::vector<size_t>& indices)
@@ -532,6 +579,16 @@ int BrowseGaps(CGUIDialogSelect& dialog, const Coverage& result,
   {
     const size_t end = std::min(start + pageSize, indices.size());
     dialog.Reset();
+    ReviewFrames frames;
+    std::vector<std::string> videosOnPage;
+    for (size_t row = start; row < end; ++row)
+    {
+      const auto& gap = result.gaps[indices[row]];
+      if (gap.kind == Asset::Preview && !gap.candidates.empty())
+        videosOnPage.emplace_back(gap.candidates.front());
+    }
+    if (!frames.Prepare(videosOnPage))
+      return -1;
     dialog.SetHeading(StringUtils::Format("{}   {}-{} / {}", g_localizeStrings.Get(39453),
                                           start + 1, end, indices.size()));
     dialog.SetUseDetails(true);
@@ -542,8 +599,9 @@ int BrowseGaps(CGUIDialogSelect& dialog, const Coverage& result,
                          g_localizeStrings.Get(gap.kind == Asset::Cover ? 39460 : 39459);
       if (gap.protectedChoice)
         hint += " · Saved choice unavailable";
-      AddRow(dialog, gap.label, hint, gap.kind == Asset::Cover && !gap.candidates.empty()
-                                         ? gap.candidates.front() : "");
+      const auto image = gap.candidates.empty() ? "" :
+          gap.kind == Asset::Cover ? gap.candidates.front() : frames.Image(gap.candidates.front());
+      AddRow(dialog, gap.label, hint, image);
     }
     const int next = end < indices.size() ? dialog.Add("Next page") : -1;
     const int previous = start ? dialog.Add("Previous page") : -1;
@@ -647,7 +705,7 @@ bool DownloadPack(Coverage& result)
   return true;
 }
 
-void ReviewMedia(Coverage& result, bool installedScan)
+void ReviewMedia(Coverage& result, bool installedScan, bool wholeLibrary = false)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
       WINDOW_DIALOG_SELECT);
@@ -664,7 +722,8 @@ void ReviewMedia(Coverage& result, bool installedScan)
   unsigned repairs = 0;
   for (;;)
   {
-    kodi::web::RecordPreviewCoverage(result.games,result.games-result.direct-result.grouped);
+    if (!installedScan || wholeLibrary)
+      kodi::web::RecordPreviewCoverage(result.games, result.games - result.direct - result.grouped);
     std::vector<XboxMediaChoice> writes;
     std::vector<size_t> review, absent, exact;
     for (size_t i = 0; i < result.gaps.size(); ++i)
@@ -711,8 +770,9 @@ void ReviewMedia(Coverage& result, bool installedScan)
     const int action = dialog->GetSelectedItem();
     if (!dialog->IsConfirmed() || action < 0)
     {
-      kodi::web::RecordSetupResult("game_previews",repairs,result.games-result.direct-result.grouped,
-                                   "Local audit closed; skipped counts tiles still missing previews");
+      if (!installedScan || wholeLibrary)
+        kodi::web::RecordSetupResult("game_previews", repairs, result.games - result.direct - result.grouped,
+                                     "Local audit closed. Skipped counts tiles still missing previews.");
       return;
     }
     if (action == download)
@@ -756,11 +816,15 @@ void ReviewMedia(Coverage& result, bool installedScan)
       dialog->Reset();
       dialog->SetHeading(gap.label);
       dialog->SetUseDetails(true);
+      ReviewFrames frames;
+      if (gap.kind == Asset::Preview && !frames.Prepare(gap.candidates))
+        continue;
       for (const auto& path : gap.candidates)
-        AddRow(*dialog, URIUtils::GetFileName(path), path, gap.kind == Asset::Cover ? path : "");
+        AddRow(*dialog, URIUtils::GetFileName(path), path,
+               gap.kind == Asset::Cover ? path : frames.Image(path));
       dialog->Open();
       const int match = dialog->GetSelectedItem();
-      if (match < 0)
+      if (!dialog->IsConfirmed() || match < 0)
         continue;
       const auto& path = gap.candidates[match];
       if (!CGUIDialogYesNo::ShowAndGetInput(gap.label, path))
@@ -841,13 +905,46 @@ void AuditInstalledGameMedia()
             index = XFILE::CConsoleDirectory().OpenWallIndex();
         }) || !index)
       return;
-    const int count = index->Count({}, false);
+    const int total = index->Count({}, false);
+    if (!total)
+    {
+      CGUIDialogOK::ShowAndGetInput(39453, "No installed games found. Add games to Play first.");
+      return;
+    }
+    std::vector<std::string> rows = {StringUtils::Format("All installed games  ·  {}", total)};
+    std::vector<std::string> systems = {""};
+    for (const auto& system : index->Platforms())
+    {
+      if (system.empty())
+        continue;
+      const auto available = index->Count(system, false);
+      if (available > 0)
+      {
+        rows.push_back(StringUtils::Format("{}  ·  {}", system, available));
+        systems.push_back(system);
+      }
+    }
+    rows.emplace_back("Where to put covers and previews");
+    int pick = 0;
+    do
+    {
+      pick = KODI::Xbox::AddonUI::Choose("Find game artwork and previews", rows);
+      if (pick < 0)
+        return;
+      if (static_cast<size_t>(pick) == systems.size())
+        KODI::Xbox::AddonUI::Notice("Game media packs",
+            "In your profile use GameMedia/xbox/boxart for covers and GameMedia/xbox/videos "
+            "for clips. Match the full game title. Use nes or snes for those consoles. "
+            "Installed XBMC-Emustation packs also work.");
+    } while (static_cast<size_t>(pick) == systems.size());
+    const auto& platform = systems[pick];
+    const int count = index->Count(platform, false);
     if (!WhileBusy(
             [&](const std::atomic<bool>& cancel)
             {
               const auto clips = ReadPreviewChoices();
               const auto covers = ReadGameCoverChoices();
-              index->Visit({}, false, false, 0, count, [&](const CFileItemPtr& game) {
+              index->Visit(platform, false, false, 0, count, [&](const CFileItemPtr& game) {
                 if (cancel)
                   return false;
                 const auto key = StringUtils::ToLower(game->GetPath());
@@ -871,7 +968,7 @@ void AuditInstalledGameMedia()
             },
             &percent, 39453, &checked, count))
       return;
-    ReviewMedia(result, true);
+    ReviewMedia(result, true, platform.empty());
   }
   catch (const std::exception& error)
   {
