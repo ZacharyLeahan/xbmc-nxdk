@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
+#include "XisoInstaller.h"
 #include "ControllerMap.h"
 #include "InternetRadio.h"
 #ifdef KODI_XBOX_FFMPEG
@@ -49,6 +50,7 @@ bool List(const std::string& section, CFileItemList& items)
     Row(items, "artwork", "Find game artwork and previews", "DefaultPicture.png", false);
 #endif
     Row(items, "radio", "Internet radio", "DefaultMusicSongs.png", false);
+    Row(items, "xiso", "Install Xbox disc image", "DefaultDVDRom.png", false);
     Row(items, "controller", "Controller shortcuts", "DefaultAddonGame.png", false);
     Row(items, "refresh", "Check for game updates", "DefaultNetwork.png", false);
     return true;
@@ -95,6 +97,11 @@ bool Open(const CFileItem& item)
   if (item.IsPath("addons://xbox/radio"))
   {
     Radio::Browse();
+    return true;
+  }
+  if (item.IsPath("addons://xbox/xiso"))
+  {
+    Disc::Install();
     return true;
   }
   if (item.IsPath("addons://xbox/controller"))

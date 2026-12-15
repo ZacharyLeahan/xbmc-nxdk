@@ -17,7 +17,7 @@ Use native equivalents or compatible resources until a runtime is verified.
 | Controller mapper | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Save, cancel, restart and restore tested in 64 MiB xemu. Physical button dispatch pending. |
 | Radio | FMstream and SHOUTcast | Play two live stations, hear audio, see MilkDrop, stop cleanly and handle an offline station. | Two live HTTPS streams, directory, stop and visualization on xemu. HDMI audio and physical controls pending. |
 | Jellyfin | JellyCon | Connect to a test server, browse, play, seek and resume after restart. Never log credentials. | 128 MiB xemu passed direct play, seek and re-paired resume. See limits below. |
-| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | Open |
+| XISO | Rocky5 XISO installer | Inspect a generated fixture, check free space, install to a new folder, launch and cancel a second install without partial content. | 64 MiB xemu passed extract, boot, duplicate refusal and in-flight cancellation. |
 | Save manager | XBMC4Gamers profiles | Back up and restore a disposable save with matching hashes. Switch two test profiles and verify isolation. | Open |
 | Subtitles | OpenSubtitles | Choose language, preview results, load a matching subtitle and verify timing. Handle no results and unavailable login. | Open |
 | Weather | Gismeteo and Redux weather | Choose a location, show current conditions and forecast, then show the last refresh time offline. | Open |
@@ -156,3 +156,34 @@ path. Searches for the server address, authorization header, token key and
 Quick Connect secret parameter were negative. Sign out returned to the browser.
 The Xbox player’s existing codec and resolution limits apply. Unsupported
 entries are labeled. Long-form resume follows the Kodi ignore thresholds.
+
+## Disc installer
+
+**Install Xbox disc image** accepts a local single-part XDVDFS .iso. Select
+one under DiscImages in your active profile or browse local drives. Choose
+an unlocked Games source on E, F or G. Confirm the destination and size,
+then choose whether to launch. The source is retained. Existing directories
+are never merged. This implementation extracts the file tree directly.
+It does not redistribute or depend on the embedded Cerbios attacher used
+by Rocky5's [installer](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/XISO%20to%20HDD%20Installer).
+No full retail dumps, split images, CCI, non-ASCII names or images requiring
+disc emulation. Each folder is limited to 4,096 entries, 16 nested levels
+and 256 KiB of directory records. The disc limit is 65,536 entries.
+Use trusted images only. File hashes check transfer integrity, not provenance.
+
+In [the test directory](xodk/application/addons/tests), compile XisoBoot.cpp
+as an XODK application and pass its XBE and a new directory to make_fixture.py
+with extract-xiso on PATH. Compile XisoTest.cpp with C++17 and run it with
+the generated Omega Test Disc.iso. The host reader accepted four files and
+two folders and rejected corrupted descriptors, invalid offsets, a directory
+cycle, unsafe names and truncation. Only launch this fixture in a disposable
+guest. It writes ran.ok in its game directory and reboots.
+
+64 MiB xemu rejected Invalid.iso, installed all four files (1,204,504 bytes)
+under the configured Games source, and launched the generated app. All files
+matched by FTP readback before and after the boot marker appeared. Repeating
+the install refused the conflict. A second disc with 501 files showed a
+temporary directory during copy. Cancel removed that directory and left no
+installed game. Both ISO sources still matched byte for byte. Interrupted
+power can leave a KodiStage folder outside the library. Cleanup on the next
+boot is not automatic.
