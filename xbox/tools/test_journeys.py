@@ -74,7 +74,7 @@ class Journeys(unittest.TestCase):
         db.executescript("""
             CREATE TABLE tvshow(idShow INTEGER, c01 TEXT);
             CREATE TABLE seasons(idShow INTEGER, idSeason INTEGER, season INTEGER);
-            CREATE TABLE episode(idShow INTEGER, c01 TEXT, c12 TEXT, c13 TEXT);
+            CREATE TABLE episode(idShow INTEGER, idSeason INTEGER, c01 TEXT, c12 TEXT, c13 TEXT);
             CREATE TABLE art(media_type TEXT, media_id INTEGER, type TEXT, url TEXT);
         """)
         count = lambda: db.execute(query).fetchone()[0]
@@ -82,7 +82,7 @@ class Journeys(unittest.TestCase):
         db.executescript("""
             INSERT INTO tvshow VALUES (1, NULL);
             INSERT INTO seasons VALUES (1, 11, 1);
-            INSERT INTO episode VALUES (1, '', '1', '2'), (1, NULL, '0', '3');
+            INSERT INTO episode VALUES (1, 11, '', '1', '2'), (1, NULL, NULL, '0', '3');
         """)
         self.assertEqual(count(), 1)
         db.executescript("""
@@ -91,6 +91,9 @@ class Journeys(unittest.TestCase):
         """)
         self.assertEqual(count(), 1)
         db.execute("UPDATE episode SET c01='Plot' WHERE c12='1'")
+        self.assertEqual(count(), 0)
+        # Omega may index empty Specials and future seasons without episodes.
+        db.execute("INSERT INTO seasons VALUES (1, 12, 0), (1, 13, 99)")
         self.assertEqual(count(), 0)
         db.execute("DELETE FROM art WHERE media_type='season'")
         self.assertEqual(count(), 1)

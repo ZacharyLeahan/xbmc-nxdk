@@ -1,8 +1,32 @@
 # Xbox user journeys
 
-**Home → A → A → Start → type and submit → A.** From Play to launching the first title match takes **4 fixed presses** plus text entry and any launch prompts. The former route through Filter took **12** plus movement, text and prompts. Replaying the first recent game still takes **2** plus prompts.
+**On the physical Xbox, three presses opened Search and entering `don` took another 21.** From Play, A → A → Start → type and submit → A costs four fixed presses plus keyboard input and any launch prompts when the first result is the right one. The former route through Filter took **12** plus movement, text and prompts. Replaying the first recent game still takes **2** plus prompts.
 
-[Agent queries](#ask-a-personal-agent) · [Home](#home) · [Three views](#three-views) · [Games](#games) · [Watch, Listen and Photos](#watch-listen-and-photos) · [Settings](#settings) · [Connections](#connections) · [Add-ons](#add-ons) · [Improvements](#what-changed) · [Review](#review)
+[Measured counts](#measured-on-the-xbox) · [Agent queries](#ask-a-personal-agent) · [Home](#home) · [Three views](#three-views) · [Games](#games) · [Watch, Listen and Photos](#watch-listen-and-photos) · [Settings](#settings) · [Connections](#connections) · [Add-ons](#add-ons) · [Improvements](#what-changed) · [Review](#review)
+
+## Measured on the Xbox
+
+Physical 128 MiB Xbox, 720p Estuary, XODK 0.1.14. An IP KVM sent individual controller presses and Cam Link showed the result. The totals below include D-pad movement. They exclude test setup, waits and actions after the named result. Rows start at the stated focus. Build journeys06 covered All games search, browser QR and agent playback. Build journeys07 corrected the TV assessment and covered the media controller paths, library actions and SNES handoffs. We checked the adjusted Start hint against the scrolling synopsis on the same executable. The separate QA Home added Return to stable and Xbox add-ons between Play and Watch. Do not add those two steps to a standard Home.
+
+| Journey | Observed path | Presses | Result |
+|---|---|---:|---|
+| Search All games from Home on Play | A → A → Start → enter `don` and submit | **24** | 47 matches out of 6,774. No launch. |
+| Open search in Wall, Filmstrip or List | Start with the collection ready | **1** each | The keyboard retained the current term. |
+| Cancel a search from List | Start → Down → A | **3** | Returned to 283 results for `do`. B alone deletes a character. |
+| Launch an SNES game from Home on Play | A → Down → A → Start → enter `don` and submit → Right ×4 → A | **30** | 9 matches out of 1,102. The fifth opened Donkey Kong Country’s intro. |
+| Get the Tailscale browser QR from Home on Play | Up → Right → A → Down → A → Down ×2 | **7** | The decoded URL matched the agent’s browser_url. |
+| Play Babygirl (2024) from QA Home on Play | Down ×3 → A → Right ×2 → A | **7** | 4 to Watch, 3 from South Park to the movie. Playback advanced. |
+| Start Sinatra’s second track from Home on Watch | Down → A → Right ×2 → A → Right → A → Down ×2 → A | **10** | 2 to Listen, then 8 from Genres to The Best Is Yet to Come. |
+| Try a video scan from Home on Play | Up → Right → A → Right ×2 → A → Down → Right → A | **9** | 6 to Library, 3 to the missing-source message. |
+| Request a music scan from that message | A → Down → A | **3** | Dismissed the prompt, selected Scan for music and saw the request notification. |
+| Find TV artwork from Library on Sources | Down ×2 → Right → Down → A | **5** | The result dialog reported zero additions. A dismissed it. |
+| Open the save prompt from the highlighted SNES Rev 1 game | A | **1** | Resume slot 2 was selected. |
+| Inspect both saved slots from that game | A → Down ×2 → A | **4** | Slot 2 and slot 1 were listed newest first. |
+| Resume after inspecting both slots | B → A | **2** more | Back returned to Resume. A loaded slot 2 at Reptile Rumble. |
+
+**What typing costs.** From OK on English QWERTY, Left → Down ×2 → Right ×2 → A enters D (6). Up → Right ×6 → A enters O (8). Down ×2 → Left ×3 → A enters N (6). Start submits (1). That’s **21 presses** for three letters and submit. The best next shortcut to investigate is reducing keyboard travel.
+
+**Reliability matters.** On a separate run after movie and music playback the A and Start sequence landed on the console picker. An early Start during SNES loading did not open search. The log reported 7,854 ms to open the collection and 3,232 KiB free. White placeholders remained and the Xbox restarted around the next Start press. The log does not establish why. The successful SNES count above came from a fresh dashboard with a fully populated wall.
 
 ## Ask a personal agent
 
@@ -36,7 +60,7 @@ Reuse the `Xbox.Games` example parameters as MCP `arguments` for the games tool.
 
 ## How to count
 
-These routes follow the Xbox source on the journey branch. Counts are controller estimates from fresh focus. They exclude load times and require a controller walkthrough to confirm. [Earlier Settings baseline](https://github.com/ZacharyLeahan/xbmc-nxdk/commit/e2f91ae9f15589efa8d5acf9e1090a4df071c30b).
+These routes follow the Xbox source on the journey branch. The measured table above counts actual device input. The reference tables below give the cost from fresh focus, with typing and movement separated. They exclude load times. [Earlier Settings baseline](https://github.com/ZacharyLeahan/xbmc-nxdk/commit/e2f91ae9f15589efa8d5acf9e1090a4df071c30b).
 
 - Start at the named screen with its first item focused, default Home entries visible, no playback and a populated library. Home starts on **Play**. Settings starts on **Games**. Returning to a remembered item can change the count.
 - **→** means next step. Each direction, button or deliberate stick tilt costs one. **↓×3** costs three. A screen name in parentheses costs zero. **B** backs out one level in Kodi. External games have their own controls.
@@ -100,7 +124,7 @@ With the default controls and no active media, press **Start** in Wall, Filmstri
 | Clear active filters | Filter games → Move to Reset → A → Move to Show games → A | 2 + moves | Clear the filters and show All games. | `Xbox.Games {"action":"show_results","filters":{}}` | `games.show_results` <br>TV |
 | Launch the selected result | A → Resolve any version or save prompt | 1 + prompts | Launch the game I just picked. | `Xbox.Games {"action":"details","game_id":"$g"}` → `Xbox.Games {"action":"launch","game_id":"$g"}` | `games.details` → `games.launch` <br>Known ID |
 
-**Worked example** — Home → A (Play) → A (All games) → Start → type Turtles and submit → A (first match). The final A is the launch decision. The keyboard counts as typing, including submit. If several games match, count the moves to the right one. A miss leaves the previous list intact. Home’s general search is separate.
+**Worked example** — Home → A (Play) → A (All games) → Start → type Turtles and submit → A (first match). The final A is the launch decision. The keyboard counts as typing, including submit. If several games match, count the moves to the right one. A miss leaves the previous list intact. On the keyboard, B deletes one character. From OK, Down → A cancels. Home’s general search is separate.
 
 **Phone shortcut** — From Play in the browser, tap Search → type a title → tap the title suggestion. For a platform or genre, tap its suggestion → Show on Xbox. Check the TV for the resulting selection before launching. [Browser controls](README.md#xbox-web-dashboard-and-chorus2-over-the-lan)
 
@@ -308,7 +332,17 @@ The next friction to measure is **recovery**. Try a misspelled game, two films w
 
 The XODK 0.1.14 test build passed kernel import checks. The packaged skill text matched all four source files. Ten host checks passed across journeys, Settings and emulator selection. The synthetic C++ save tests covered direct SNES slots, latest-only rules and guided emulators. A scripted client fixture issued one games.search for Turtles. This checks client routing with a simulated model response.
 
-**Still to check on the Xbox** — Press Start from all three game views, try cancellation and a miss, and verify the same filtered title in each view. Test a browser URL from another device, confirm movie and song playback by title, compare TV and scan results with the library, and load a backed-up state. Verify that a guided slot never starts a new game without permission. The earlier Settings build does not include these changes.
+### Agent results on hardware
+
+These were authenticated MCP requests to the physical console. Voice interpretation in Muse was outside this run.
+
+| Journey | Evidence |
+|---|---|
+| Title search | One `games.search` query for Turtles returned 14 matches without changing the TV. |
+| Web remote | The Tailscale browser link matched the QR and was separate from the agent URL. Tailscale reported connected and ngrok accepted HTTPS. The Windows client denied HTTP with socket error 10013 and Tailscale ping timed out. End-to-end browser access remains unverified. |
+| Movie and song | Babygirl (2024) advanced from 2.45 to 8.87 seconds. Sinatra track 2 advanced from 2.22 to 14.04 seconds. An invalid track ID was rejected and playback remained idle. |
+| Maintenance | A music scan went from queued to running to scan_ended. The Sinatra album remained searchable. With zero video sources the scan was skipped. TV assessment initially counted an empty Specials row. After the fix South Park reported complete and the job skipped. Both season posters and all three episode plots were present in the database. No new artwork download or populated video scan was demonstrated. |
+| Saves | The SNES Rev 1 copy reported two direct slots. MCP launched slot 1 at Cranky’s Cabin on the Reptile Rumble map, matching its previous capture. The controller loaded slot 2 at Funky’s Flights. These were distinct from the normal intro. Slot 99 and a guided SM64 slot were rejected without launching. Halo 2 reported an in-game save. |
 
 ### Controller review sheet
 
@@ -317,15 +351,20 @@ Use the same build and profile. Try once from fresh focus and once after returni
 | Journey | Reference | Fresh | Return | Time to usable | Where did I hesitate? |
 |---|---:|---|---|---|---|
 | Home → replay first recent, no prompts | 2 | — | — | — | — |
-| Home → All games | 2 | — | — | — | — |
-| Home → search → launch first match | 4 + variable inputs | — | — | — | — |
+| Home → All games | 2 | 2 | — | — | A separate run stopped on Platforms |
+| Home → All games → submit don | 3 + typing | 24 | — | — | 21 keyboard presses |
+| Home → SNES → don → fifth game | 4 + typing + moves + launch | 30 | — | — | Intro appeared |
+| Watch wall → Babygirl | 1 + moves | 3 | — | — | From South Park |
+| Listen root → Sinatra track 2 | 3 + moves | 8 | — | — | Parent rows cost a press each |
+| Library → Find TV artwork | 5 | 5 | — | — | No additions needed |
+| SNES Rev 1 → inspect slots | 4 | 4 | — | — | Two slots visible |
 | Play → cycle three views | 3 | — | — | — | — |
 | Watch → cycle three views | 3 | — | — | — | — |
 | Listen → cycle three views | 3 | — | — | — | — |
 | Photos → cycle three views | 3 | — | — | — | — |
 | Home → Photos timeline | 4 | — | — | — | — |
 | Home → toggle preview sound | 7 | — | — | — | — |
-| Home → connected Tailscale QR | 7 | — | — | — | — |
+| Home → connected Tailscale QR | 7 | 7 | — | — | Matched browser URL |
 | Home → controller ports | 8 | — | — | — | — |
 
 ### Where the routes come from

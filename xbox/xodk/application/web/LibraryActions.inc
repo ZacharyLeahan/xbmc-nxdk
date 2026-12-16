@@ -128,7 +128,8 @@ Json Assess()
     gaps = shows > 0 ? Count(video,
         "SELECT count(*) FROM tvshow t WHERE COALESCE(t.c01,'')='' OR "
         "NOT EXISTS (SELECT 1 FROM art WHERE media_type='tvshow' AND media_id=t.idShow AND type='poster' AND url<>'') OR "
-        "EXISTS (SELECT 1 FROM seasons s WHERE s.idShow=t.idShow AND s.season>=0 AND NOT EXISTS "
+        "EXISTS (SELECT 1 FROM seasons s WHERE s.idShow=t.idShow AND s.season>=0 AND "
+        "EXISTS (SELECT 1 FROM episode ep WHERE ep.idShow=s.idShow AND ep.idSeason=s.idSeason) AND NOT EXISTS "
         "(SELECT 1 FROM art WHERE media_type='season' AND media_id=s.idSeason AND type='poster' AND url<>'')) OR "
         "EXISTS (SELECT 1 FROM episode e WHERE e.idShow=t.idShow AND COALESCE(e.c01,'')='' AND "
         "CAST(e.c12 AS INTEGER)>0 AND CAST(e.c13 AS INTEGER)>0)") : shows;

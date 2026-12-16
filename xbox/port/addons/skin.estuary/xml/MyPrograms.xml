@@ -389,7 +389,7 @@
                     <scroll>false</scroll><label>$INFO[ListItem.Label]</label>
                 </control>
                 <control type="label">
-                    <right>530</right><width>202</width><height>60</height>
+                    <right>370</right><width>202</width><height>60</height>
                     <visible>!Player.HasMedia + !String.IsEqual(Container.FolderPath,consoles://platforms/get/)</visible>
                     <aligny>center</aligny><font>font25</font>
                     <label>[COLOR FFFFD867]Start[/COLOR] Search</label>
@@ -402,7 +402,7 @@
                     <label>$INFO[Window.Property(XboxGameOverview)]</label>
                 </control>
                 <control type="label" id="9563">
-                    <right>370</right><width>158</width><height>60</height>
+                    <right>583</right><width>158</width><height>60</height>
                     <align>left</align><aligny>center</aligny><font>font25</font>
                     <label>$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]</label>
                 </control>
