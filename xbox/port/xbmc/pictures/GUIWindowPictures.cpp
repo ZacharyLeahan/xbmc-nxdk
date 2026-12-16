@@ -13,6 +13,9 @@
 #include "TextureDatabase.h"
 #ifdef KODI_XODK_APPLICATION
 #include "GUILargeTextureManager.h"
+#include "utils/JobManager.h"
+#include <atomic>
+#include <map>
 #include "platform/xbox/XboxMemoryBudget.h"
 #endif
 #include "filesystem/Directory.h"
@@ -90,18 +93,32 @@ public:
     KODI::MEMORY::MemoryStatus memory{};
     KODI::MEMORY::GetMemoryStatus(&memory);
     constexpr unsigned MiB = 1024 * 1024;
-    if (KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * MiB || memory.availPhys < 18 * MiB)
+    if (KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * MiB || memory.availPhys < 9 * MiB)
       return;
-    std::vector<CFileItemPtr> recent(items.begin(), items.end());
-    const auto count = std::min<size_t>(32, recent.size());
-    std::partial_sort(recent.begin(), recent.begin() + count, recent.end(),
-                      [](const auto& a, const auto& b) { return a->m_dateTime > b->m_dateTime; });
+    // Leave space for the visible page and full-size preview. A 192px
+    // tile may occupy a padded 256x256 RGBA texture.
+    const auto budget = (memory.availPhys - 8 * MiB) / (256 * 256 * 4);
+    const auto count = std::min<size_t>(42, items.Size());
+    std::vector<CFileItemPtr> recent(count);
+    std::partial_sort_copy(items.begin(), items.end(), recent.begin(), recent.end(),
+                           [](const auto& a, const auto& b) { return a->m_dateTime > b->m_dateTime; });
     auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
-    for (size_t i = 0; i < count; ++i)
+    size_t pending = 0;
+    for (const auto& item : recent)
     {
-      m_keys.emplace_back(TileKey(*recent[i]));
+      auto key = TileKey(*item);
       CTextureArray image;
-      textures.GetImage(m_keys.back(), image, true);
+      // A resident tile costs no additional texture memory on re-entry.
+      if (pending >= budget)
+      {
+        textures.GetImage(key, image, false);
+        if (!image.size())
+          continue;
+      }
+      textures.GetImage(key, image, true);
+      if (image.size() == 0)
+        ++pending;
+      m_keys.emplace_back(std::move(key));
     }
   }
 
@@ -114,6 +131,48 @@ private:
   std::vector<std::string> m_keys;
 };
 #endif
+
+std::vector<std::string> PhotoRoots()
+{
+  std::vector<std::string> roots;
+  if (const auto* sources = CMediaSourceSettings::GetInstance().GetSources("pictures"))
+  {
+    for (const auto& source : *sources)
+    {
+      if (source.m_iHasLock == LOCK_STATE_LOCKED)
+        continue;
+      if (source.vecPaths.empty())
+        roots.push_back(source.strPath);
+      else
+        roots.insert(roots.end(), source.vecPaths.begin(), source.vecPaths.end());
+    }
+  }
+  return roots;
+}
+
+void ScanPhotos(CFileItemList& items, const std::vector<std::string>& roots,
+                const std::vector<std::string>& exclude, int limit = 0)
+{
+  std::set<std::string> seen;
+  for (const auto& root : roots)
+  {
+    if (!URIUtils::IsDOSPath(root))
+      continue;
+    CDirectory::EnumerateDirectory(root, [&](const CFileItemPtr& item) {
+      if ((!limit || items.Size() < limit) && item->IsPicture() &&
+          !StringUtils::EqualsNoCase(item->GetLabel(), "folder.jpg") &&
+          !CUtil::ExcludeFileOrFolder(item->GetPath(), exclude) &&
+          seen.insert(StringUtils::ToLower(item->GetPath())).second)
+      {
+        item->SetProperty("ParentPath", TIMELINE);
+        items.Add(item);
+      }
+    }, [&](const CFileItemPtr& folder) {
+      return (!limit || items.Size() < limit) && !folder->IsParentFolder() &&
+             !CUtil::ExcludeFileOrFolder(folder->GetPath(), exclude);
+    }, true, "", DIR_FLAG_NO_FILE_DIRS | DIR_FLAG_BYPASS_CACHE);
+  }
+}
 
 void GroupPhotos(CFileItemList& items)
 {
@@ -156,6 +215,90 @@ void GroupPhotos(CFileItemList& items)
   }
 }
 } // namespace
+
+#ifdef KODI_XODK_APPLICATION
+struct CGUIWindowPictures::Prediction
+{
+  CFileItemList files;
+  std::atomic<bool> scanned{false};
+  std::atomic<bool> ready{false};
+  std::map<std::string, CPictureInfoTag> tags;
+};
+
+// Hold texture references exclusively on the GUI thread. The metadata
+// job may still be reading a JPEG when the window is destroyed.
+struct CGUIWindowPictures::PreparedTiles : TimelineWarmup
+{
+  using TimelineWarmup::TimelineWarmup;
+};
+
+void CGUIWindowPictures::PrimeTimeline(bool nearby, bool available)
+{
+  // Give the first small library scan a head start at Home. Do not keep
+  // re-reading the library as the user moves past other menu entries.
+  if (!nearby)
+    m_tiles.reset();
+  if (!available)
+  {
+    m_prediction.reset();
+    return;
+  }
+  if (m_prediction)
+  {
+    if (nearby && m_prediction->scanned && !m_tiles)
+    {
+      m_tiles = std::make_unique<PreparedTiles>(m_prediction->files);
+      Initialize();
+    }
+    return;
+  }
+  if (!nearby && m_homeScanStarted)
+    return;
+  KODI::MEMORY::MemoryStatus ram{};
+  KODI::MEMORY::GetMemoryStatus(&ram);
+  constexpr unsigned MiB = 1024 * 1024;
+  if (KODI::MEMORY::TitleMemoryBudget(ram) <= 64 * MiB || ram.availPhys < (nearby ? 9 : 12) * MiB)
+    return;
+  m_homeScanStarted = true;
+  m_prediction = std::make_shared<Prediction>();
+  const auto settings = CServiceBroker::GetSettingsComponent();
+  const bool useTags = settings->GetSettings()->GetBool(CSettings::SETTING_PICTURES_USETAGS);
+  CServiceBroker::GetJobManager()->Submit(
+      [weak = std::weak_ptr<Prediction>(m_prediction), roots = PhotoRoots(), useTags,
+       exclude = settings->GetAdvancedSettings()->m_pictureExcludeFromListingRegExps] {
+        auto prediction = weak.lock();
+        if (!prediction)
+          return;
+        auto& files = prediction->files;
+        ScanPhotos(files, roots, exclude, 128);
+        files.SetPath(TIMELINE);
+        files.SetFastLookup(true);
+        prediction->scanned = true;
+        // Keep the published file list immutable while the GUI requests
+        // tiles. Never touch GUI objects on this worker.
+        if (useTags && files.Size() < 128)
+        {
+          CFileItemList cached;
+          cached.SetPath(TIMELINE);
+          cached.Load();
+          cached.SetFastLookup(true);
+          for (const auto& item : files)
+          {
+            if (prediction.use_count() == 1)
+              return;
+            const auto& path = item->GetPath();
+            const auto old = cached[path];
+            if (old && old->HasPictureInfoTag() && old->m_dateTime == item->m_dateTime &&
+                old->m_dwSize == item->m_dwSize)
+              prediction->tags.emplace(path, *old->GetPictureInfoTag());
+            else
+              prediction->tags[path].Load(path);
+          }
+        }
+        prediction->ready = true;
+      }, CJob::PRIORITY_NORMAL);
+}
+#endif
 
 bool CGUIWindowPictures::OnAction(const CAction& action)
 {
@@ -314,12 +457,46 @@ void CGUIWindowPictures::OnPrepareFileItems(CFileItemList& items)
 
   if (items.GetFolderCount() == items.Size() || !CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_PICTURES_USETAGS))
   {
+#ifdef KODI_XODK_APPLICATION
+    PrimeTimeline(false);
+#endif
     GroupPhotos(items);
     return;
   }
 
 #ifdef KODI_XODK_APPLICATION
   TimelineWarmup warmup(items);
+  auto prediction = std::move(m_prediction);
+  m_tiles.reset();
+  if (items.IsPath(TIMELINE) && prediction)
+  {
+    bool complete = prediction->ready;
+    if (complete)
+    {
+      // Only enrich items found by the current scan of unlocked sources.
+      // The normal loader handles any additions or edits since focus.
+      for (auto& item : items)
+      {
+        const auto& path = item->GetPath();
+        auto old = prediction->files[path];
+        auto tag = prediction->tags.find(path);
+        if (!old || old->m_dateTime != item->m_dateTime || old->m_dwSize != item->m_dwSize ||
+            tag == prediction->tags.end())
+        {
+          complete = false;
+          continue;
+        }
+        *item->GetPictureInfoTag() = tag->second;
+      }
+    }
+    CLog::Log(LOGNOTICE, "Photos prepared {} (ready {})", items.Size(), complete);
+    if (complete)
+    {
+      GroupPhotos(items);
+      return;
+    }
+  }
+  prediction.reset();
 #endif
   // Load capture dates before grouping across cameras.
   CPictureInfoLoader loader;
@@ -411,37 +588,8 @@ bool CGUIWindowPictures::GetDirectory(const std::string &strDirectory, CFileItem
 {
   if (strDirectory == TIMELINE)
   {
-    std::set<std::string> seen;
-    const auto& exclude = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_pictureExcludeFromListingRegExps;
-    const auto* sources = CMediaSourceSettings::GetInstance().GetSources("pictures");
-    if (sources)
-    {
-      for (const auto& source : *sources)
-      {
-        if (source.m_iHasLock == LOCK_STATE_LOCKED)
-          continue;
-        auto scan = [&](const std::string& root) {
-          if (!URIUtils::IsDOSPath(root))
-            return;
-          CDirectory::EnumerateDirectory(root, [&](const CFileItemPtr& item) {
-            if (item->IsPicture() && !StringUtils::EqualsNoCase(item->GetLabel(), "folder.jpg") &&
-                !CUtil::ExcludeFileOrFolder(item->GetPath(), exclude) &&
-                seen.insert(StringUtils::ToLower(item->GetPath())).second)
-            {
-              item->SetProperty("ParentPath", TIMELINE);
-              items.Add(item);
-            }
-          }, [&](const CFileItemPtr& folder) {
-            return !folder->IsParentFolder() && !CUtil::ExcludeFileOrFolder(folder->GetPath(), exclude);
-          }, true, "", DIR_FLAG_NO_FILE_DIRS | DIR_FLAG_BYPASS_CACHE);
-        };
-        if (source.vecPaths.empty())
-          scan(source.strPath);
-        else
-          for (const auto& path : source.vecPaths)
-            scan(path);
-      }
-    }
+    ScanPhotos(items, PhotoRoots(), CServiceBroker::GetSettingsComponent()
+                                        ->GetAdvancedSettings()->m_pictureExcludeFromListingRegExps);
     if (items.Size())
     {
       items.SetPath(TIMELINE);

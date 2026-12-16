@@ -21,6 +21,16 @@ public:
   bool OnMessage(CGUIMessage& message) override;
   void OnInitWindow() override;
   bool OnAction(const CAction& action) override;
+#ifdef KODI_XODK_APPLICATION
+  void PrimeTimeline(bool nearby, bool available = false);
+
+private:
+  bool m_homeScanStarted{false};
+  struct Prediction;
+  struct PreparedTiles;
+  std::unique_ptr<PreparedTiles> m_tiles;
+  std::shared_ptr<Prediction> m_prediction;
+#endif
 
 protected:
   bool GetDirectory(const std::string &strDirectory, CFileItemList& items) override;

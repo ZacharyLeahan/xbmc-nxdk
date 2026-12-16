@@ -284,3 +284,16 @@ Compared 7104982232 (browse5) with browse8. Each side used one executable across
 Start Play in Large, nudge left twice and use seven 165 ms Down presses. Resize right, left, right, right and cycle views with Y, moving right in Filmstrip. In the other three sections start in Medium, move right, nudge left twice (second at the limit), move right, nudge right twice, then Y, Right, Y, Down, Y. All twelve Y transitions completed in the second run. Review animated previews separately from static posters.
 
 The controller sampler keeps one missed navigation tap for up to 450 ms within the same browsing window. It cannot reconstruct a burst of several taps during a stall. On expanded memory the game wall spends spare frames preparing Large and the timeline overlaps tile requests with date loading. No decode dimensions changed. The 41-photo scan still delays entry. First-frame fill here does not mean instant response to the button. Retail 64 MiB operation and larger libraries still need separate tests.
+
+### Photos opening on the 128 MiB Xbox
+
+Compared 16f7d50387 with the photo16 test executable on the same 41-photo library. From Listen, move down to Photos, release for 900 ms, press A, move right twice, go Back, wait 2.4 s and reopen. Move right, switch to Filmstrip, move right, switch to List and then Wall. Camera capture was 720p60.
+
+Measure extra delay by subtracting the median of three Right-to-selection-change times from A-to-filled-grid time in each saved capture. This compensates for the common KVM and recording delay. It estimates the additional wait to open the page, not absolute button latency. For a filled grid, compare the downsampled content region to the settled image, allowing under 1.5% of pixels to differ by at least 18 luma levels.
+
+| Capture | First entry | Reopen |
+| --- | ---: | ---: |
+| Previous | 1083 ms | 867 ms |
+| Updated | 200 ms | 17 ms |
+
+The Xbox checks the unlocked roots and exclusions again at entry. On expanded RAM Home starts one bounded scan when the Photos menu entry is available. Fewer than 128 records qualify for background capture dates. Moving within one Home menu item of Photos requests up to 42 tiles, with a budget for new allocations. The loader still handles missing, stale or incomplete predictions. Home skips its close animation when opening Pictures. Tile keys remain 192 x 192 and the larger views use their prior sources. Verify retail RAM, larger collections and selecting Photos immediately without the hover interval separately.

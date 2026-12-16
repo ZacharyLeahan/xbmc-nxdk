@@ -241,7 +241,7 @@ bool CGUILargeTextureManager::CLargeTexture::DecrRef(bool deleteImmediately)
         KODI::MEMORY::MemoryStatus memory{};
         KODI::MEMORY::GetMemoryStatus(&memory);
         if (KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024 &&
-            memory.availPhys >= 14 * 1024 * 1024)
+            memory.availPhys >= 9 * 1024 * 1024)
           lifetime = 8000;
       }
 #endif
