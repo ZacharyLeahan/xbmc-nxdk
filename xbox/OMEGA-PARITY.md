@@ -12,6 +12,12 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 **Partial on the physical 128 MiB Xbox.** [Controller counts and MCP evidence](USER-JOURNEYS.md#measured-on-the-xbox) cover Start search, the web remote QR, movie and track playback, maintenance and save handoff. SNES resumed two distinct slots. A fresh dashboard reached a normal SNES launch in 30 inputs including text and movement. After movie and music playback, opening the SNES wall took 7,854 ms and left 3,232 KiB free. The console restarted around a subsequent Start press. Reproduce with memory logging before declaring that transition reliable. Tailscale browser reachability from the Windows client and scanning a populated video source remain open.
 
+**Playback and setup.** The agent started the 2024 film by ID and the second Sinatra track by album and track IDs. Both playback clocks advanced. An invalid track ID left the player idle. A music scan reached an idle queue and the album remained searchable. The video library had indexed titles but no configured video source. The scan correctly directed the user to Sources. TV assessment now ignores empty season placeholders. Two South Park season posters and three episode plots were present, so the corrected job skipped the complete show. A missing-art download and a populated video scan still need separate tests.
+
+**Remote links.** The browser QR took seven presses from Play. Its decoded address matched the browser URL returned by MCP. Both services reported ready. Windows denied HTTP with socket error 10013 and the tailnet ping timed out. Earlier cellular results below are separate evidence.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## Controller settings
 
 ➕ The XODK dashboard keeps Estuary's settings panels and Kodi's saved values, with [eight task-based tiles](../README.md#settings-on-the-original-xbox) and a separate Advanced entry. The Xbox build omits desktop window controls, PVR, touch mode and RetroPlayer options that do not control external emulators.

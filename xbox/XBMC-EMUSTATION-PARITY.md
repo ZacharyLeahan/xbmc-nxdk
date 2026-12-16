@@ -14,6 +14,14 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 
 Cellular Safari reached the running Xbox through Tailscale. The verified browser workflow covers movies; emulator discovery and launch are assessed separately below. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 
+## Launch and resume by installed version
+
+The physical Xbox started one Donkey Kong Country entry at its intro. For the SNES Rev 1 copy, controller Resume loaded slot 2 at Funky’s Flights and MCP selected slot 1 at Cranky’s Cabin. The screen captures distinguish both positions on the Reptile Rumble map. A nonexistent SNES slot and a guided SM64 slot were refused without a fresh launch.
+
+**Scope.** Check the version and slot before offering direct resume. The Nintendo 64 rejection verifies the handoff rule. A user still has to load that state in the emulator. Recheck each additional core independently.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## From choosing a console to playing a game
 
 | Status and workflow | What Emustation does | What Omega does today | Evidence and remaining gap |

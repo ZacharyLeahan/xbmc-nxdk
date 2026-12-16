@@ -8,6 +8,14 @@ stages Python metadata, but the target source list lacks a Python interpreter an
 invoker. All ten non-library entries in the audited Xodi feed require xbmc.python.
 Use native equivalents or compatible resources until a runtime is verified.
 
+## Controller shortcuts and library maintenance
+
+On the physical Xbox, default Start opened title search in Wall, Filmstrip and List. During playback the shortcut is designed to leave player controls available. Test an explicit custom Start binding, restore defaults and repeat during music playback. These checks are still open.
+
+From Library, five presses opened Find TV artwork. The corrected agent assessment ignored an empty Specials season and skipped the complete show. This tests the built-in library workflow. The add-on provider and installation results below retain their own test dates.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## What passed on 15 December 2026
 
 **Seven core workflows passed on the 128 MiB Xbox, two passed partly and

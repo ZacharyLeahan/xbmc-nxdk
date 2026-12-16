@@ -12,6 +12,14 @@ Redux is the reference for controller navigation and launch behavior. Omega serv
 
 Kodi can serve Chorus2 to an authorized phone away from home while Kodi is the running title. Launching another XBE ends that session. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 
+## Latest Omega dashboard checks
+
+The agent detected a Halo 2 save and identified the game as the place to load it. That check establishes save presence only. On an SNES title, the controller resumed the newest slot and MCP loaded an explicitly selected older slot. Compare native save visibility across profiles before treating title-level detection as profile isolation.
+
+**Regression to reproduce first.** Earlier wall-only runs remain useful baselines. A later movie → music → SNES session ended in a restart. Repeat that sequence with allocation logging before comparing long-session reliability against Redux.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## Remaining priorities after the December 12 hardware comparison
 
 | Priority | Open work | What would close it |
@@ -137,4 +145,4 @@ The controller Save path still needs a physical write and restore check.
 
 ### Drive information
 
-✅ Verified on a 128 MiB physical Xbox with XODK. From Home, Settings → System information → Storage showed the installed SATA SSD model and firmware, 3726.0 GiB capacity, disabled password protection, an unlocked session, and free/total space for C, E and F. Summary agreed with Storage on the Games volume. This run exercised a drive with protection disabled. Protected drives and controllers that omit ATA identity data still need hardware coverage. [Implementation and credits](README.md#xbox-drive-information)
+✅ Verified on a 128 MiB physical Xbox with XODK. From Home, Settings → Information → Storage showed the installed SATA SSD model and firmware, 3726.0 GiB capacity, disabled password protection, an unlocked session, and free/total space for C, E and F. Summary agreed with Storage on the Games volume. This run exercised a drive with protection disabled. Protected drives and controllers that omit ATA identity data still need hardware coverage. [Implementation and credits](README.md#xbox-drive-information)

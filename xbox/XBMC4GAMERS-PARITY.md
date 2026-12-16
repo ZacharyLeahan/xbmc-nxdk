@@ -12,6 +12,14 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 The XODK build adds private browser access to Kodi’s movie controls. The per-profile save and game-utility comparisons below cover the local dashboard. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 
+## Save visibility and ownership
+
+The Xbox reported a native Halo 2 save through MCP. A highlighted SNES game opened its save prompt with one press. A → Down ×2 → A displayed both slots, newest first. The normal game launch and two distinct resume destinations were verified separately.
+
+**Still open.** Verify the same native title under two profiles, including switching back, checking the displayed saves and confirming which progress the game actually loads. No backup restore or profile isolation claim follows from the badge alone.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## What this fork adds beyond XBMC4Gamers
 
 | Status | Addition | Reference and evidence |

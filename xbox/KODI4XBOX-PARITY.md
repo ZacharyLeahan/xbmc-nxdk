@@ -10,6 +10,14 @@ Nikola Antonić (antonic901) and the Kodi4Xbox contributors brought Kodi’s GUI
 
 The XODK development build served Chorus2 over Tailscale on a physical Xbox. Porting the virtual network interface to NXDK remains untested. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 
+## Runtime regression to isolate
+
+On a 128 MiB physical Xbox running XODK 0.1.14, opening 1,102 SNES entries after movie and music playback took 7,854 ms. The log reported 3,232 KiB free. White placeholders remained and the console restarted around the next Start press. A fresh dashboard completed the search and launch.
+
+Repeat with the same library and both remote services enabled. Compare fresh entry, movie only, music only and both. Capture free memory and outstanding player and texture allocations before and after each transition. The trigger is unconfirmed. This observation does not establish an NXDK defect or justify a new SDK patch.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## What this fork adds beyond the original Kodi4Xbox NXDK port
 
 **LAN movies and music on XODK.** A physical 128 MiB Xbox streamed a 102-minute movie to natural EOF and marked it watched. It then played local and LAN MP3 albums between movie sessions. The first overnight run completed 21 movie Stop and album cycles before freezing during the 22nd Stop. A separate instrumented build completed 142 accelerated seeks and stops in one hour. The revised player completed two Stop and album cycles after the feature before the operator ended the repeat. Subsequent short checks passed 30/30 movie transitions and 26/26 movie-to-album cycles on the physical Xbox. A later full feature followed by 24/24 movie Stop and album cycles passed, including the former cycle-22 failure. Eight-hour endurance and playback without underruns remain open. [Retail playback and Stop results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox) In a fresh 64 MiB xemu guest the feature reached EOF with zero reported underruns. Separate short-movie tests completed 38 movie-to-album cycles per source. A second, larger local AVI exposed a decoder thread startup failure after prior playback. It reproduced with the title limited on both 64 and 128 MiB guest configurations. The [compact video index passed the subsequent guest and retail playback checks](tools/gui-parity/RESULTS.md#large-avi-after-movie-and-album-playback). [Guest playback results](tools/gui-parity/RESULTS.md#64-mib-xemu-overnight-run-december-12-13-2026)
