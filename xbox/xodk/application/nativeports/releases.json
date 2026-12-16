@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 4,
+  "revision": 5,
   "releases": {
     "sk2": {
       "tag": "xbox-launcher-v0.1.0",
@@ -41,11 +41,11 @@
     "assaultcube": {
       "tag": "xbox-prototype-4",
       "asset": "AssaultCube-Xbox.zip",
-      "archive_root": "AssaultCube",
-      "sha256": "08baf55892b359daa47dbd9e72002529dbbd11592ce821673eb2d5c36bc2d214",
       "bytes": 25024509,
+      "sha256": "08baf55892b359daa47dbd9e72002529dbbd11592ce821673eb2d5c36bc2d214",
       "xbe_sha256": "7d0f72ca1bd61f342584754c1097684ce8ba8a29e15051e117de98e634cda4ec",
-      "notes": "## Original Xbox · Prototype 4\r\n\r\nDownload **AssaultCube-Xbox.zip** and extract the **AssaultCube** folder into your Xbox Games directory. Keep the included `_resources` folder beside `default.xbe` for the full cover and Games wall thumbnail. In Kodi Omega, choose **Play → All games → Options → Update library**.\r\n\r\nPress **Start** for a one-bot duel on ac_desert. Press **A** for **Join LAN Game**.\r\n\r\nFor two-player private LAN crossplay, extract **Windows-LAN-host.zip** into a stock AssaultCube 1.3.0.2 Windows installation and run **Host ac_desert LAN.cmd**. The server rotates through ac_desert, ac_desert2, ac_snow and ac_douze. Public server authentication is unsupported.\r\n\r\nThis early build uses [XODK](https://github.com/ZacharyLeahan/xodk). The offline duel and four-map LAN rotation were verified in 64 MB xemu. Original Xbox hardware testing of this build is pending. xbased 1.2.15 and 1.2.25 stop at RtlVsnprintf during startup.\r\n\r\nThe standalone **default.xbe** contains all game data. The ZIP adds the artwork. **AssaultCube-Cover.png** is the full-resolution cover. \r\n\r\nCover credits: the original [AssaultCube title artwork](https://github.com/assaultcube/AC/blob/master/packages/misc/startscreen.png) by Lewis Communications and Rabid Viper Productions is layered over gameplay captured from this Xbox port on ac_desert. The [Xbox case frame](https://github.com/Team-Resurgent/Xbox-Cover-Art-Builder/blob/HEAD/bg2.png) is from Team Resurgent. This unofficial homebrew cover adaptation is shared under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) with the [original attribution and origin terms](https://github.com/ZacharyLeahan/assaultcube-nxdk/blob/xbox-prototype-4/packages/misc/license.txt)."
+      "archive_root": "AssaultCube",
+      "notes": "Original Xbox · Prototype 4\n\nDownload AssaultCube-Xbox.zip and extract the AssaultCube folder into your Xbox Games directory. Keep the included _resources folder beside default.xbe for the full cover and Games wall thumbnail. In Kodi Omega, choose Play → All games → Options → Update library.\n\nPress Start for a one-bot duel on ac_desert. Press A for Join LAN Game.\n\nFor two-player private LAN crossplay, extract Windows-LAN-host.zip into a stock AssaultCube 1.3.0.2 Windows installation and run Host ac_desert LAN.cmd. The server rotates through ac_desert, ac_desert2, ac_snow and ac_douze. Public server authentication is unsupported.\n\nThis early build uses XODK. The offline duel and four-map LAN rotation were verified in 64 MB xemu. Original Xbox hardware testing of this build is pending. xbased 1.2.15 and 1.2.25 stop at RtlVsnprintf during startup.\n\nThe standalone default.xbe contains all game data. The ZIP adds the artwork. AssaultCube-Cover.png is the full-resolution cover. \n\nCover credits: the original AssaultCube title artwork by Lewis Communications and Rabid Viper Productions is layered over gameplay captured from this Xbox port on ac_desert. The Xbox case frame is from Team Resurgent. This unofficial homebrew cover adaptation is shared under CC BY-NC-SA 3.0 with the original attribution and origin terms."
     }
   }
 }
