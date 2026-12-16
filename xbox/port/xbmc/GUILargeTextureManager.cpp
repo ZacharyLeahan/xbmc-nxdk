@@ -336,7 +336,9 @@ bool CGUILargeTextureManager::PrefetchWallCover(const std::string& path)
   }
   // Bound speculative work behind real requests. QueueImage coalesces
   // duplicate paths and the normal visible path can promote a pending job.
-  if (m_queued.size() >= (XboxPosterType(path) == GamePoster::LargeWall ? 10u : 14u))
+  // A full-size poster can cost 512 KiB. Keep outstanding allocations
+  // within the headroom reserved by the caller.
+  if (m_queued.size() >= (XboxPosterType(path) == GamePoster::LargeWall ? 5u : 14u))
     return false;
   QueueImage(path, false);
   return true;

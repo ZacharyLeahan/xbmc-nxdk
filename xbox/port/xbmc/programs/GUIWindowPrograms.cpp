@@ -123,11 +123,14 @@ static bool CanChooseEmulator(const CFileItem& item)
 // requests. A cancelled or already cached cover cannot hold the spinner open.
 bool CGUIWindowPrograms::DeferResizingCover()
 {
-  if (!m_resizingWall)
+  // A cold row used to decode all fourteen files before polling again.
+  // Bound promotions on scroll as well as on a full layout change.
+  if (!m_resizingWall && (m_viewControl.GetCurrentControl() != 562 ||
+                          GetFocusedControlID() != 562))
     return false;
   // The low-priority queue alone can starve under a running preview.
   // Promote a small batch on each frame without blocking on the full grid.
-  if (++m_resizeLoads <= 6 && !CServiceBroker::GetPeripherals().IsTriggerDown())
+  if (++m_resizeLoads <= 5 && !CServiceBroker::GetPeripherals().IsTriggerDown())
     return false;
   m_waitingForCover = true;
   return true;
@@ -190,7 +193,7 @@ void CGUIWindowPrograms::WarmWallSizes()
   // its own references before acquiring those of the new layout.
   auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
   constexpr int visible = columns * rows;
-  constexpr int span = visible + 3 * columns;
+  constexpr int span = visible + columns;
   auto identity = wall->GetListItem(0, INFOFLAG_LISTITEM_ABSOLUTE);
   if (identity != m_wallFirst.lock())
   {
@@ -213,7 +216,7 @@ void CGUIWindowPrograms::WarmWallSizes()
     range.start = origin;
     range.next = 0;
   };
-  slide(m_smallRange, start, start - columns, start + visible + 2 * columns);
+  slide(m_smallRange, start, start, start + span);
   constexpr int mediumCount = 9 * 4, largeCount = 7 * 3;
   const int medium = origin(9, 4);
   slide(m_mediumRange, medium, medium, medium + mediumCount);
@@ -223,7 +226,7 @@ void CGUIWindowPrograms::WarmWallSizes()
   // Keep the next Large viewport through a quick Small/Medium round trip.
   // Give back the extra page first under memory pressure.
   const int large = origin(7, 3);
-  if (memory.availPhys < 9 * MiB)
+  if (memory.availPhys < 7 * MiB)
     slide(m_largeRange, -1, 0, 0);
   else
     slide(m_largeRange, large, large, large + largeCount);
@@ -250,7 +253,17 @@ void CGUIWindowPrograms::WarmWallSizes()
         return true;
       path = CTextureUtils::GetWrappedImageURL(path, key);
     }
-    if (!textures.PrefetchWallCover(path))
+    if (&range == &m_largeRange && !returning)
+    {
+      // Preview playback can starve the low-priority loader. Spend at most
+      // one idle frame's decode on the next Large viewport.
+      if (m_resizeLoads || std::chrono::steady_clock::now() - m_selectionChanged <
+                               std::chrono::milliseconds(100))
+        return false;
+      CTextureArray texture;
+      textures.GetImage(path, texture, true, false);
+    }
+    else if (!textures.PrefetchWallCover(path))
       return false;
     covers.emplace(index, std::move(path));
     return true;
@@ -279,10 +292,13 @@ void CGUIWindowPrograms::WarmWallSizes()
   // A resident Medium or Large poster can satisfy a smaller request.
   if (size == "small")
     prepare(m_smallRange, visible, "compactgamewall");
-  // During repeated row changes the stick lands on Medium first. Prepare
-  // that viewport before the second nudge, then fill Large while idle.
   if (size != "small" || memory.availPhys >= 11 * MiB)
     prepare(m_mediumRange, mediumCount, nullptr);
+  // Prioritize the next resize over speculative rows. Keep the full-size
+  // page pinned until the visible layout has acquired its references.
+  if (size != "large" && memory.availPhys >= 10 * MiB && m_largeRange.start >= 0 &&
+      m_mediumRange.next == mediumCount)
+    prepare(m_largeRange, largeCount, "largegamewall");
   if (size == "medium" || size.empty())
   {
     // The current Medium page can overlap the *end* of the predicted
@@ -297,21 +313,7 @@ void CGUIWindowPrograms::WarmWallSizes()
     }
     prepare(m_smallRange, visible, "compactgamewall");
   }
-  if (size != "large" && memory.availPhys >= 13 * MiB && m_largeRange.start >= 0 &&
-      m_mediumRange.next == mediumCount)
-    prepare(m_largeRange, largeCount, "largegamewall");
-  prepare(m_smallRange, visible + columns, "compactgamewall");
-  // Then the preceding row and a second row in the forward direction.
-  auto& next = m_smallRange.next;
-  if (next < visible + columns || memory.availPhys < 14 * MiB)
-    return;
-  for (; next < span; ++next)
-  {
-    const int index = next < visible + 2 * columns ? start + next - visible - 2 * columns
-                                                  : start + next - columns;
-    if (!request(m_smallRange, index, "compactgamewall"))
-      break;
-  }
+  prepare(m_smallRange, memory.availPhys >= 14 * MiB ? span : visible, "compactgamewall");
 }
 
 void CGUIWindowPrograms::DoProcess(unsigned int currentTime, CDirtyRegionList& dirtyRegions)
@@ -337,12 +339,19 @@ void CGUIWindowPrograms::ChangeCoverSize(int direction)
   if (index == next)
     return;
   constexpr const char* sizes[] = {"small", "medium", "large"};
+  KODI::MEMORY::MemoryStatus ram{};
+  KODI::MEMORY::GetMemoryStatus(&ram);
+  CLog::Log(LOGNOTICE, "Wall transition {} to {} at {}: {} KiB free, prepared {}/{}/{} from {}/{}/{}",
+            index, next, m_viewControl.GetSelectedItem(), ram.availPhys / 1024,
+            m_smallRange.covers.size(), m_mediumRange.covers.size(), m_largeRange.covers.size(),
+            m_smallRange.start, m_mediumRange.start, m_largeRange.start);
   m_badgeFirst.reset();
   m_selectionChanged = std::chrono::steady_clock::now();
   m_resizingWall = true;
   SetProperty("WallResizing", "true");
+  // SkinInfo::SetString schedules its own save. Don't serialize the
+  // unrelated global settings synchronously on every stick nudge.
   skin.SetString(setting, sizes[next]);
-  CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
 }
 
 bool CGUIWindowPrograms::OnAction(const CAction& action)

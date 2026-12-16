@@ -11,6 +11,10 @@
 #include "Autorun.h"
 #include "GUIUserMessages.h"
 #include "TextureDatabase.h"
+#ifdef KODI_XODK_APPLICATION
+#include "GUILargeTextureManager.h"
+#include "platform/xbox/XboxMemoryBudget.h"
+#endif
 #include "filesystem/Directory.h"
 #include "input/actions/Action.h"
 #include "input/keyboard/KeyIDs.h"
@@ -67,6 +71,50 @@ namespace
 {
 constexpr auto TIMELINE = "special://profile/phototimeline/";
 
+std::string TileKey(const CFileItem& photo)
+{
+  return CTextureUtils::GetWrappedImageURL(photo.GetPath(), "", "width=192&height=192");
+}
+
+#ifdef KODI_XODK_APPLICATION
+// The EXIF loader can take several hundred milliseconds even on a cache hit.
+// Overlap it with tile loading. Only use paths from the current unlocked scan.
+// The real timeline still sorts by EXIF and can discard a bad prediction.
+class TimelineWarmup
+{
+public:
+  explicit TimelineWarmup(const CFileItemList& items)
+  {
+    if (!items.IsPath(TIMELINE) || !items.Size())
+      return;
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    constexpr unsigned MiB = 1024 * 1024;
+    if (KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * MiB || memory.availPhys < 18 * MiB)
+      return;
+    std::vector<CFileItemPtr> recent(items.begin(), items.end());
+    const auto count = std::min<size_t>(32, recent.size());
+    std::partial_sort(recent.begin(), recent.begin() + count, recent.end(),
+                      [](const auto& a, const auto& b) { return a->m_dateTime > b->m_dateTime; });
+    auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
+    for (size_t i = 0; i < count; ++i)
+    {
+      m_keys.emplace_back(TileKey(*recent[i]));
+      CTextureArray image;
+      textures.GetImage(m_keys.back(), image, true);
+    }
+  }
+
+  ~TimelineWarmup()
+  {
+    for (const auto& key : m_keys)
+      CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(key);
+  }
+private:
+  std::vector<std::string> m_keys;
+};
+#endif
+
 void GroupPhotos(CFileItemList& items)
 {
   if (!items.IsPath(TIMELINE))
@@ -95,8 +143,11 @@ void GroupPhotos(CFileItemList& items)
     const auto month = photo.taken.IsValid()
         ? photo.taken.GetAsLocalizedDate(std::string("MMMM YYYY")) : "Undated";
     // Wall tiles have a separate cache key so the filmstrip stays sharp.
-    photo.item->SetProperty("photo.tile", CTextureUtils::GetWrappedImageURL(
-        photo.item->GetPath(), "", "width=192&height=192"));
+    photo.item->SetProperty("photo.tile", TileKey(*photo.item));
+    // Keep List at the original thumb resolution. Let the visible preview
+    // request it on demand instead of racing Wall for every full thumbnail.
+    if (!photo.item->HasArt("thumb"))
+      photo.item->SetArt("thumb", CTextureUtils::GetWrappedThumbURL(photo.item->GetPath()));
     photo.item->SetProperty("photo.month", month);
     if (previous != month)
       photo.item->SetProperty("photo.boundary", month);
@@ -267,6 +318,9 @@ void CGUIWindowPictures::OnPrepareFileItems(CFileItemList& items)
     return;
   }
 
+#ifdef KODI_XODK_APPLICATION
+  TimelineWarmup warmup(items);
+#endif
   // Load capture dates before grouping across cameras.
   CPictureInfoLoader loader;
   loader.SetProgressCallback(m_dlgProgress);
@@ -319,6 +373,8 @@ bool CGUIWindowPictures::Update(const std::string &strDirectory, bool updateFilt
     return false;
 
   m_vecItems->SetArt("thumb", "");
+  if (m_vecItems->IsPath(TIMELINE))
+    return true;
   if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_PICTURES_GENERATETHUMBS))
     m_thumbLoader.Load(*m_vecItems);
 

@@ -265,3 +265,22 @@ For the other sections, open All videos, Albums or the photo timeline. Step righ
 These are individual paired observations. The first Small grid uses the final overlap-first change. The seven-row comparison uses the immediately preceding test build. In that earlier pass the first Small grid took 517 ms to fill. The overlap-first build filled all 84 on its first frame but reached a different row after the taps. Its later resizes are excluded from the seven-row comparison. One attempted repeat launched a game during setup. The console returned to its stable dashboard. No end-to-end latency or repeatability claim follows from the edited comparison.
 
 The game wall prepares nearby sizes and the next return from List or Filmstrip when memory permits. Photo tiles can survive a short view cycle under their own cache key. Full previews keep their original source and the decode sizes are unchanged. The photos test used 41 images. A first entry still needs to scan folders and load thumbnails. Timing on retail 64 MiB hardware, larger media libraries and sustained holds remains open.
+
+### Second pass on the same 128 MiB console
+
+Compared 7104982232 (browse5) with browse8. Each side used one executable across Play, Watch, Listen and Photos, in that order. Both services stayed enabled. The saved HDMI streams had no timestamp gaps over 16.7 ms. Timings below describe the visible UI in a single matched run per build.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Play, seven Down taps from game 1 in Small | Game 99 | Game 99 |
+| Play, final Medium to Large at game 99 | 517 ms visible refill | First frame, including preview slot |
+| Watch, third Y tap | Stayed in List | Returned to Wall |
+| Listen, Filmstrip move | 100 ms | 100 ms |
+| Photos, first timeline fill | 517 ms visible refill | First frame |
+| Photos, leaving Home to filled timeline | About 1.4 s | About 1.0 s |
+| Photos, resize to Small | 200 ms | 183 ms |
+| Photos, List to Wall | First frame | 83 ms |
+
+Start Play in Large, nudge left twice and use seven 165 ms Down presses. Resize right, left, right, right and cycle views with Y, moving right in Filmstrip. In the other three sections start in Medium, move right, nudge left twice (second at the limit), move right, nudge right twice, then Y, Right, Y, Down, Y. All twelve Y transitions completed in the second run. Review animated previews separately from static posters.
+
+The controller sampler keeps one missed navigation tap for up to 450 ms within the same browsing window. It cannot reconstruct a burst of several taps during a stall. On expanded memory the game wall spends spare frames preparing Large and the timeline overlaps tile requests with date loading. No decode dimensions changed. The 41-photo scan still delays entry. First-frame fill here does not mean instant response to the button. Retail 64 MiB operation and larger libraries still need separate tests.
