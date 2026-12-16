@@ -67,3 +67,18 @@ The Xbox build embedded the catalog. The host build of [the extraction test](tes
 On December 14–15 the 128 MiB physical Xbox downloaded v1.0, verified the launcher, disabled the game, removed it to a backup, restored it and enabled it again. The launcher kept the expected digest. The 64 MiB xemu guest also reached the Sunken Gardens demo and Start prompt. [Install evidence and limits](../../ADDON-PARITY.md#version-and-storage-regression-checks)
 
 The remaining physical check is to launch the game, reach the title screen, return to the dashboard and confirm a second launch uses the installed copy without downloading again.
+
+
+## AssaultCube Prototype 4
+
+Tested December 16, 2026 with the Omega XODK 0.1.14 build on a physical 128 MiB Xbox and in a separate 128 MiB xemu guest. The [published prerelease](https://github.com/ZacharyLeahan/assaultcube-nxdk/releases/tag/xbox-prototype-4) provides `AssaultCube-Xbox.zip` (25,024,509 bytes). Its GitHub SHA-256, downloaded ZIP and catalog pin agreed. The package contains `AssaultCube/default.xbe` and both JPEGs under `AssaultCube/_resources/artwork/`.
+
+| Check | Observed result |
+| --- | --- |
+| Clean guest | Play → Get games showed the cover and offered Install and play before installation. The xemu TLS random generator failed to initialize. The same ZIP installed via Xbox add-ons → Get games → Verify and install local ZIP. No TLS checks were disabled. |
+| Physical Xbox | Get games recognized a manual copy, showed the cover and description, and offered Install catalog version. The new package downloaded over HTTPS and activated on F. Existing development folders were left in place. The exact-title library search returned one AssaultCube. |
+| Installed files | FTP readback on both systems matched all three ZIP entries byte for byte. The guest installed on E. The physical console installed on F. |
+| Play | All games on the guest showed one tile with the cover. Launch from that tile in xemu and from Get games on hardware reached ac_desert. Start began a timed bot match on each. |
+| Open checks | The physical console went black after the game's Return to dashboard command. The reset chord did not restore video or HTTP. An upgrade from an older managed AssaultCube release, guest HTTPS, 64 MiB and LAN play remain unverified in this pass. |
+
+The bundled cover is the unmodified `poster_small.jpg` from the release. It combines [title art](https://github.com/assaultcube/AC/blob/master/packages/misc/startscreen.png) by Lewis Communications and Rabid Viper Productions, gameplay captured from the Xbox port and [Team Resurgent's Xbox case frame](https://github.com/Team-Resurgent/Xbox-Cover-Art-Builder/blob/HEAD/bg2.png). The release distributes this unofficial adaptation under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). See the [original attribution and terms](https://github.com/ZacharyLeahan/assaultcube-nxdk/blob/xbox-prototype-4/packages/misc/license.txt).
