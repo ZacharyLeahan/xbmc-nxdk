@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
 	<include file="XboxGamePlatform.xml" />
+	<include file="XboxMediaViews.xml" />
 	<include name="View_500_Wall">
 		<param name="animate">true</param>
 		<param name="preload">2</param>

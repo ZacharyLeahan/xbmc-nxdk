@@ -7,34 +7,90 @@
 			<param name="breadcrumbs_label" value="Watch / All videos"/>
 		</include>
 		<control type="panel" id="510">
-			<left>75</left><right>650</right><top>140</top><height>850</height>
-			<onleft>610</onleft>
-			<ondown>610</ondown>
-			<itemlayout width="320" height="425">
-				<include content="InfoWallMovieLayout">
-					<param name="focused" value="false"/>
-				</include>
-			</itemlayout>
-			<focusedlayout width="320" height="425">
-				<include content="InfoWallMovieLayout">
-					<param name="focused" value="true"/>
-				</include>
-			</focusedlayout>
-			<content target="videos">multipath://videodb%3a%2f%2ftvshows%2ftitles%2f/videodb%3a%2f%2fmovies%2ftitles%2f/</content>
+            <left>60</left><top>136</top><width>1800</width><height>840</height>
+            <onleft>610</onleft><ondown>610</ondown><scrolltime>150</scrolltime><preloaditems>0</preloaditems>
+            <itemlayout width="300" height="420" condition="!String.IsEqual(Window.Property(XboxWatchView),strip) + !String.IsEqual(Window.Property(XboxWatchView),list)">
+                <control type="image">
+                    <top>0</top><left>10</left><width>280</width><height>352</height>
+                    <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+                </control>
+                <control type="image"><left>5</left><top>358</top><width>290</width><height>56</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
+                <control type="label">
+                    <left>14</left><top>358</top><width>272</width><height>56</height>
+                    <align>center</align><aligny>center</aligny><font>font25</font><scroll>false</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+            </itemlayout>
+            <focusedlayout width="300" height="420" condition="!String.IsEqual(Window.Property(XboxWatchView),strip) + !String.IsEqual(Window.Property(XboxWatchView),list)">
+                <control type="image">
+                    <top>0</top><left>10</left><width>280</width><height>352</height>
+                    <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+                </control>
+                <control type="image"><left>5</left><top>358</top><width>290</width><height>56</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                <control type="label">
+                    <left>14</left><top>358</top><width>272</width><height>56</height>
+                    <align>center</align><aligny>center</aligny><font>font25</font><scroll>true</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+            </focusedlayout>
+            <itemlayout width="360" height="840" condition="String.IsEqual(Window.Property(XboxWatchView),strip)">
+                <control type="image">
+                    <top>240</top><left>10</left><width>340</width><height>512</height>
+                    <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+                </control>
+                <control type="image"><left>5</left><top>758</top><width>350</width><height>76</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
+                <control type="label">
+                    <left>14</left><top>758</top><width>332</width><height>76</height>
+                    <align>center</align><aligny>center</aligny><font>font25</font><scroll>false</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+            </itemlayout>
+            <focusedlayout width="360" height="840" condition="String.IsEqual(Window.Property(XboxWatchView),strip)">
+                <control type="image">
+                    <top>240</top><left>10</left><width>340</width><height>512</height>
+                    <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+                </control>
+                <control type="image"><left>5</left><top>758</top><width>350</width><height>76</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                <control type="label">
+                    <left>14</left><top>758</top><width>332</width><height>76</height>
+                    <align>center</align><aligny>center</aligny><font>font25</font><scroll>true</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+            </focusedlayout>
+            <itemlayout width="1800" height="84" condition="String.IsEqual(Window.Property(XboxWatchView),list)">
+                <control type="image"><width>758</width><height>80</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
+                <control type="label"><left>22</left><width>712</width><height>80</height><aligny>center</aligny><font>font27</font><label>$INFO[ListItem.Label]</label></control>
+            </itemlayout>
+            <focusedlayout width="1800" height="84" condition="String.IsEqual(Window.Property(XboxWatchView),list)">
+                <control type="image"><width>758</width><height>80</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                <control type="label"><left>22</left><width>712</width><height>80</height><aligny>center</aligny><font>font27</font><label>$INFO[ListItem.Label]</label></control>
+            </focusedlayout>
+            <content target="videos">multipath://videodb%3a%2f%2ftvshows%2ftitles%2f/videodb%3a%2f%2fmovies%2ftitles%2f/</content>
 		</control>
 		<control type="group">
-			<left>1310</left><right>80</right><top>140</top>
-			<control type="textbox">
-				<width>530</width><height>110</height><font>font36_title</font>
-				<label>$INFO[Container(510).ListItem.Label]</label>
-			</control>
-			<control type="textbox">
-				<top>120</top><width>530</width><height>670</height><font>font27</font>
-				<label>$INFO[Container(510).ListItem.Plot]</label>
-				<autoscroll delay="7000" time="3000" repeat="5000">Skin.HasSetting(autoscroll)</autoscroll>
-			</control>
-		</control>
-		<control type="grouplist" id="610">
+            <left>60</left><top>136</top><visible>String.IsEqual(Window.Property(XboxWatchView),strip)</visible>
+            <include>XboxStripDetails</include>
+        </control>
+        <control type="group">
+            <left>60</left><top>136</top><visible>String.IsEqual(Window.Property(XboxWatchView),list)</visible>
+            <include>XboxListDetails</include>
+        </control>
+        <control type="label">
+            <visible>Control.HasFocus(510) + !String.IsEqual(Window.Property(XboxWatchView),strip) + !String.IsEqual(Window.Property(XboxWatchView),list) + !System.HasActiveModalDialog</visible>
+            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
+            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Filmstrip</label>
+        </control>
+        <control type="label">
+            <visible>Control.HasFocus(510) + String.IsEqual(Window.Property(XboxWatchView),strip) + !System.HasActiveModalDialog</visible>
+            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
+            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  List</label>
+        </control>
+        <control type="label">
+            <visible>Control.HasFocus(510) + String.IsEqual(Window.Property(XboxWatchView),list) + !System.HasActiveModalDialog</visible>
+            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
+            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Wall</label>
+        </control>
+<control type="grouplist" id="610">
 			<left>90</left><right>90</right><bottom>12</bottom><height>68</height>
 			<orientation>horizontal</orientation><itemgap>24</itemgap>
 			<control type="button" id="611">

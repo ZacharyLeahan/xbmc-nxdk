@@ -10,6 +10,10 @@
 
 #include "FileItem.h"
 #include "GUIInfoManager.h"
+#include "GUIUserMessages.h"
+#include "utils/Variant.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
 #include "guilib/WindowIDs.h"
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
@@ -358,6 +362,44 @@ void CGUIBaseContainer::RenderItem(float posX, float posY, CGUIListItem *item, b
 
 bool CGUIBaseContainer::OnAction(const CAction &action)
 {
+#if defined(KODI_XODK_APPLICATION)
+  // Only consume Y on the collection itself. Menus, playlists and playback
+  // retain their mappings. Native media windows own selection and view state.
+  if ((m_parentID == WINDOW_VIDEO_NAV || m_parentID == WINDOW_MUSIC_NAV) &&
+      (GetID() == 500 || GetID() == 53 || GetID() == 50) &&
+      action.GetButtonCode() == KEY_BUTTON_Y && action.GetID() == ACTION_QUEUE_ITEM)
+  {
+    if (!action.GetHoldTime())
+    {
+      CGUIMessage next(GUI_MSG_CHANGE_VIEW_MODE, m_parentID, 0, 0, 1);
+      SendWindowMessage(next);
+    }
+    return true;
+  }
+
+  // All videos uses one plugin-free mixed directory panel. Switching its
+  // conditional layouts preserves the selection without querying both DBs again.
+  if (m_parentID == WINDOW_HOME + 1111 && GetID() == 510)
+  {
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow(m_parentID);
+    if (window && action.GetButtonCode() == KEY_BUTTON_Y && action.GetID() == ACTION_QUEUE_ITEM)
+    {
+      if (!action.GetHoldTime())
+      {
+        const auto mode = window->GetProperty("XboxWatchView").asString();
+        window->SetProperty("XboxWatchView", mode == "strip" ? "list" : mode == "list" ? "wall" : "strip");
+      }
+      return true;
+    }
+    if (window && (action.GetID() == ACTION_MOVE_LEFT || action.GetID() == ACTION_MOVE_RIGHT) &&
+        window->GetProperty("XboxWatchView").asString() == "strip" && !m_items.empty())
+    {
+      const int target = GetSelectedItem() + (action.GetID() == ACTION_MOVE_LEFT ? -1 : 1);
+      SelectItem(std::clamp(target, 0, static_cast<int>(m_items.size()) - 1));
+      return true;
+    }
+  }
+#endif
   if (action.GetID() == KEY_UNICODE)
   {
     std::string letter;
