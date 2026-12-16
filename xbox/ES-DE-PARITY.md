@@ -16,6 +16,14 @@ ES-DE’s online multi-scraper is the reference for acquiring absent footage. Ro
 
 For remote use of the same console, the Xbox also serves the Chorus2 movie UI to a phone on its tailnet. The ES-DE comparison below covers the Games library. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
 
+## Finding a title with a controller
+
+Start opens title input in one press inside an installed collection. From Play, reaching 47 matches for `don` took 24 presses. The keyboard accounted for 21. Inside Super Nintendo the same term returned nine matches. Selecting the fifth reached the game intro in 30 presses from Play. A single agent query found 14 Turtles titles without moving the TV.
+
+**Next usability check.** Compare the same short controller search with incremental title suggestions. Count presses to the intended game, verify Cancel restores the previous selection and ensure a single match never launches by itself.
+
+[December 16 controller counts and agent checks](USER-JOURNEYS.md#measured-on-the-xbox)
+
 ## Repair a gameplay preview
 
 | Workflow | ES-DE on Windows | Omega today and evidence | Gap |

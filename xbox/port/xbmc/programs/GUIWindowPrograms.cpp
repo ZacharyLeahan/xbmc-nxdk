@@ -411,6 +411,16 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
   const int view = m_viewControl.GetCurrentControl();
   const bool browsing = (view == 50 || view == 562 || view == 563) && GetFocusedControlID() == view &&
                         m_vecItems->GetContent() == "games";
+  // Retain player controls during playback and respect custom Start mappings.
+  if (browsing && action.GetButtonCode() == KEY_BUTTON_START &&
+      StringUtils::EqualsNoCase(action.GetName(), "ActivateWindow(PlayerControls)") &&
+      IsGameCollection(m_vecItems->GetPath()) && !m_vecItems->IsPath("consoles://platforms/get/") &&
+      !CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->IsPlaying())
+  {
+    if (!action.GetHoldTime())
+      EditGameFilters(true);
+    return true;
+  }
   if (browsing && action.GetButtonCode() == KEY_BUTTON_Y && action.GetID() == ACTION_QUEUE_ITEM)
   {
     if (!action.GetHoldTime())
@@ -535,6 +545,13 @@ KODI::GAME::XPORT::Request FindWallSaves(const std::string& path, const std::str
   const bool pointer = mode == "pointer" || mode == "pointer-relative" ||
                        (mode.empty() && platform == "Nintendo (NES)");
   return KODI::GAME::XPORT::Find(path, core, pointer, mode == "absolute");
+}
+
+bool DirectSlot(const KODI::GAME::XPORT::Request& state, int number)
+{
+  using namespace KODI::GAME::XPORT;
+  return !state.slots.empty() &&
+         CanResumeSlot(state.method, number, state.slots.front().number);
 }
 
 struct BadgeProbe
@@ -1049,7 +1066,9 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
         ++it;
     }
   };
-  if (args.contains("query") && action!="filter_values") throw -32602;
+  if (args.contains("save_slot") && action != "launch") throw -32602;
+  const bool titleQuery = args.contains("query") && (action == "search" || action == "show_results");
+  if (args.contains("query") && !titleQuery && action != "filter_values") throw -32602;
   const auto sort = args.value("sort", std::string{});
   if (args.contains("sort") && (action != "search" || (sort != "last_played" && sort != "play_count")))
     throw -32602;
@@ -1058,6 +1077,13 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   Filters filters{};
   auto criteria = args.value("filters", Json::object());
   if (!criteria.is_object()) throw -32602;
+  if (titleQuery)
+  {
+    auto title = args.at("query").get<std::string>();
+    if (StringUtils::Trim(title).empty() || title.size() > 256 || criteria.contains("title"))
+      throw -32602;
+    filters[TITLE].push_back(title);
+  }
   for (const auto& [key, choices] : criteria.items())
   {
     int field = fieldIndex(key);
@@ -1169,7 +1195,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   int diskTotal = -1;
   if (disk)
   {
-    if (action == "details" || action == "launch")
+    if (action == "details" || action == "save_states" || action == "launch")
     {
       if (auto item = disk->ByPath(args.at("game_id").get<std::string>())) loaded.Add(item);
     }
@@ -1243,7 +1269,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   }
   Json results = Json::array();
   int total = 0;
-  const bool details = action == "details" || action == "launch";
+  const bool details = action == "details" || action == "save_states" || action == "launch";
   const auto id = details ? args.at("game_id").get<std::string>() : std::string{};
   if (!details && action != "search" && action != "show_results") throw -32602;
   const auto history = disk && !sort.empty() ? decltype(ReadXboxPlayHistory()){} : ReadXboxPlayHistory();
@@ -1290,20 +1316,73 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     {
       if (item->GetPath() != id) continue;
       const auto& variants = item->GetProperty("game.other");
-      if (action == "launch")
+      if (action == "save_states" || action == "launch")
       {
         if (item->GetProperty("native.catalogonly").asBoolean())
           throw std::runtime_error("This game is not installed");
-        if (manager.HasModalDialog(false)) throw std::runtime_error("Close the current dialog before launching");
+        if (action == "launch" && manager.HasModalDialog(false))
+          throw std::runtime_error("Close the current dialog before launching");
+        if (args.contains("version_index") && (!args.at("version_index").is_number_integer() ||
+            args.at("version_index") < 0 || args.at("version_index") > INT_MAX)) throw -32602;
         if (variants.size() && !args.contains("version_index"))
           throw std::runtime_error("Choose a version_index from games details");
         const int version = args.value("version_index", 0);
         if (version < 0 || static_cast<unsigned>(version) > variants.size()) throw -32602;
         auto selected = std::make_shared<CFileItem>(*item);
         selected->SetProperty("game.webversion", version);
+        if (action == "save_states" || args.contains("save_slot"))
+        {
+          using namespace KODI::GAME::XPORT;
+          const auto platform = item->GetProperty("game.platform").asString();
+          auto path = item->GetPath();
+          auto core = item->GetProperty("snes.emulator").asString();
+          auto mode = item->GetProperty("game.launchmode").asString();
+          auto crc = item->GetProperty("n64.crc").asString();
+          if (version)
+          {
+            const auto& other = variants[version - 1];
+            path = other["path"].asString();
+            core = other["emulator"].asString();
+            mode = other["launchMode"].asString();
+            crc = other["crc"].asString();
+          }
+          Json report = {{"game_id",id},{"version_index",version},{"slots",Json::array()},
+                         {"load_in","unknown"}};
+          if (core.empty() && platform == "Xbox")
+          {
+            report["load_in"] = "game";
+            report["save_detected"] = HasNamedXboxSave(path);
+          }
+          else if (!core.empty() && !item->HasProperty("native.rom") &&
+                   !item->GetProperty("native.standalone").asBoolean() &&
+                   KODI::GAME::ResolveConsoleLaunch(path, core, mode,
+                       [](const std::string& file) { return XFILE::CFile::Exists(file); }) &&
+                   XFILE::CFile::Exists(core) && XFILE::CFile::Exists(path))
+          {
+            const auto state = FindWallSaves(path, platform, core, mode, crc);
+            report["load_in"] = "emulator";
+            report["save_detected"] = !state.slots.empty();
+            for (const auto& slot : state.slots)
+            {
+              const bool direct = DirectSlot(state, slot.number);
+              report["slots"].push_back({{"number",slot.number},{"modified",slot.modified},{"direct",direct}});
+              if (direct && args.contains("save_slot") && args.at("save_slot").is_number_integer() &&
+                  args.at("save_slot") == slot.number)
+              {
+                selected->SetProperty("game.webslot",slot.number);
+                selected->SetProperty("game.webmodified",slot.modified);
+              }
+            }
+          }
+          if (action == "save_states") return report;
+          if (!selected->HasProperty("game.webslot"))
+            throw std::runtime_error("No direct resume for this slot. Check save_states before launching.");
+        }
         CGUIMessage launch(WebPlayGame, 0, 0, 0, 0, selected);
         manager.SendThreadMessage(launch, WINDOW_PROGRAMS);
-        return {{"status", "queued"}, {"game_id", id}, {"version_index", version}};
+        Json queued = {{"status","queued"},{"game_id",id},{"version_index",version}};
+        if (args.contains("save_slot")) queued["save_slot"] = args.at("save_slot");
+        return queued;
       }
       Json attributes = Json::object();
       for (int i = GENRE; i < FIELD_COUNT; ++i)
@@ -1475,13 +1554,24 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
   return baseFiltered || custom;
 }
 
-void CGUIWindowPrograms::EditGameFilters()
+void CGUIWindowPrograms::EditGameFilters(bool quickTitle)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
   if (!dialog)
     return;
   auto& filters = m_vecItems->IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   auto draft = filters;
+  std::string term;
+  if (quickTitle)
+  {
+    if (draft[TITLE].size() == 1)
+      term = draft[TITLE].front();
+    if (!CGUIKeyboardFactory::ShowAndGetInput(term, g_localizeStrings.Get(137), true))
+      return;
+    draft[TITLE].clear();
+    if (!StringUtils::Trim(term).empty())
+      draft[TITLE].push_back(term);
+  }
   const auto platform = m_vecItems->GetProperty("wall.platform").asString();
   auto disk = m_vecItems->GetProperty("wall.paged").asBoolean() ? XFILE::CConsoleDirectory().OpenWallIndex() : nullptr;
   int focus = TITLE;
@@ -1513,18 +1603,32 @@ void CGUIWindowPrograms::EditGameFilters()
       }
     }
     dialog->Reset();
-    dialog->SetHeading(39332);
-    for (int i = TITLE; i < FIELD_COUNT; ++i)
-      dialog->Add(GameFilterLabel(i) + "   " + Describe(draft[i]));
-    dialog->Add(StringUtils::Format(g_localizeStrings.Get(39337), count));
-    dialog->Add(g_localizeStrings.Get(13007));
-    dialog->SetSelected(focus);
-    dialog->Open();
-    FinishFilterCovers(dialog->IsConfirmed() && dialog->GetSelectedItem() == FIELD_COUNT &&
-                       revision == m_libraryRevision);
-    if (!dialog->IsConfirmed())
-      return;
-    focus = dialog->GetSelectedItem();
+    if (quickTitle)
+    {
+      if (!count && !term.empty())
+      {
+        FinishFilterCovers(false);
+        KODI::MESSAGING::HELPERS::ShowOKDialogText(137, StringUtils::Format("{} (0)", term));
+        return;
+      }
+      FinishFilterCovers(revision == m_libraryRevision);
+      focus = FIELD_COUNT;
+    }
+    else
+    {
+      dialog->SetHeading(39332);
+      for (int i = TITLE; i < FIELD_COUNT; ++i)
+        dialog->Add(GameFilterLabel(i) + "   " + Describe(draft[i]));
+      dialog->Add(StringUtils::Format(g_localizeStrings.Get(39337), count));
+      dialog->Add(g_localizeStrings.Get(13007));
+      dialog->SetSelected(focus);
+      dialog->Open();
+      FinishFilterCovers(dialog->IsConfirmed() && dialog->GetSelectedItem() == FIELD_COUNT &&
+                         revision == m_libraryRevision);
+      if (!dialog->IsConfirmed())
+        return;
+      focus = dialog->GetSelectedItem();
+    }
     if (focus == FIELD_COUNT)
     {
       m_gamePageOffset = 0;
@@ -1536,6 +1640,8 @@ void CGUIWindowPrograms::EditGameFilters()
       }
       OnFilterItems("");
       m_confirmedMatches = nullptr;
+      if (quickTitle && !m_vecItems->IsEmpty())
+        m_viewControl.SetSelectedItem(0);
       m_focusAfterFilter = true;
       return;
     }
@@ -2551,7 +2657,19 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Game files or emulator missing. Check the installation or choose another version.");
       return false;
     }
-    if (offerSave)
+    if (webVersion && pItem->HasProperty("game.webslot"))
+    {
+      // Recheck at handoff. A changed or removed state must never become a normal start.
+      resume = FindWallSaves(path, platform, emulator, launchMode, crc);
+      resumeSlot = static_cast<int>(pItem->GetProperty("game.webslot").asInteger());
+      const auto modified = pItem->GetProperty("game.webmodified").asInteger();
+      if (!DirectSlot(resume, resumeSlot) ||
+          std::none_of(resume.slots.begin(), resume.slots.end(), [&](const auto& slot) {
+            return slot.number == resumeSlot && slot.modified == modified;
+          }))
+        return false;
+    }
+    else if (offerSave)
     {
       auto find = [&](const std::string& core, const std::string& mode, const std::string& id) {
         return FindWallSaves(path, platform, core, mode, id);

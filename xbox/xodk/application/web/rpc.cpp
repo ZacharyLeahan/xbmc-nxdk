@@ -8,6 +8,8 @@
 #include "favourites/FavouritesService.h"
 #include "favourites/FavouritesURL.h"
 #include "settings/MediaSourceSettings.h"
+#include "music/MusicLibraryQueue.h"
+#include "video/VideoLibraryQueue.h"
 #include "addons/Skin.h"
 #include "guilib/guiinfo/GUIInfoLabel.h"
 #include "platform/xbox/filesystem/SnesLibrary.h"
@@ -27,6 +29,7 @@
 #include "settings/lib/Setting.h"
 #include <deque>
 int ScanXboxAlbumArt(const std::vector<std::string>&);
+int ScanXboxTvArt(const std::vector<std::string>&);
 int ScanXboxMovieArt(const std::vector<std::string>&);
 #include "Thermals.h"
 #include "FanController.h"
@@ -840,7 +843,21 @@ Json Dashboard(const Json& args)
 Json Media(const Json& args)
 {
   const auto action = args.at("action").get<std::string>();
-  if (action == "search_albums" || action == "album_details" || action == "play_album") return AlbumAction(args);
+  if ((action == "play_movie" || action == "play_track" || action == "play_album") &&
+      CServiceBroker::GetGUI()->GetWindowManager().HasModalDialog(false))
+    throw std::runtime_error("Close the current TV dialog before starting playback");
+  if (action == "play_movie")
+  {
+    CVideoDatabase db;
+    CVideoInfoTag tag;
+    const auto& id = args.at("movie_id");
+    if (!id.is_number_integer() || id < 0 || id > INT_MAX || !SourcesUnlocked("video") ||
+        !db.Open() || !db.GetMovieInfo("", tag, id.get<int>()))
+      throw -32602;
+    CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_PLAY, 0, 0, new CFileItem(tag));
+    return {{"state","queued"},{"movie_id",id}};
+  }
+  if (action == "play_track" || action == "search_albums" || action == "album_details" || action == "play_album") return AlbumAction(args);
   if (action == "search" || action == "recent")
   {
     const auto query = args.value("query", std::string{});
@@ -852,7 +869,7 @@ Json Media(const Json& args)
     SortDescription sort;
     sort.sortBy = action == "recent" ? SortByDateAdded : SortByTitle;
     sort.sortOrder = action == "recent" ? SortOrderDescending : SortOrderAscending;
-    if (!db.Open() || !db.GetMoviesNav("videodb://movies/titles/", list, -1, -1, -1, -1, -1, -1, -1, -1, sort))
+    if (!SourcesUnlocked("video") || !db.Open() || !db.GetMoviesNav("videodb://movies/titles/", list, -1, -1, -1, -1, -1, -1, -1, -1, sort))
       throw std::runtime_error("Could not read the movie library");
     Json movies = Json::array();
     int matches = 0;
@@ -922,6 +939,19 @@ void RecordSetupResult(const char* activity,unsigned saved,unsigned skipped,cons
     if (j.state=="waiting_on_tv" && j.activity==activity && j.profile==ProfilePath())
       j.outcome = {{"saved",saved},{"skipped",skipped},{"message",message}};
 }
+void RecordTvResult(const char* state, unsigned posters, unsigned shows, unsigned episodes,
+                    const std::string& message)
+{
+  for (auto& job : jobs)
+  {
+    if (job.state != "waiting_on_tv" || job.activity != "tv_art" || job.profile != ProfilePath())
+      continue;
+    job.state = state;
+    job.outcome = {{"saved",posters + shows + episodes},{"posters",posters},
+                   {"series_plots",shows},{"episode_plots",episodes},{"message",message}};
+  }
+}
+
 int RunSetupJob(const std::vector<std::string>& parameters)
 {
   if (parameters.size()!=1) return -1;
@@ -942,7 +972,33 @@ int RunSetupJob(const std::vector<std::string>& parameters)
     j.state="waiting_on_tv";
     try
     {
-      if (j.activity=="album_art" && SourcesUnlocked("music")) ScanXboxAlbumArt({});
+      if (j.activity=="scan_video" || j.activity=="scan_music")
+      {
+        const bool music = j.activity=="scan_music";
+        if (SourceCount(music) <= 0 || ScanBusy(music))
+        {
+          j.state="skipped";
+          return 0;
+        }
+        if (music) CMusicLibraryQueue::GetInstance().ScanLibrary("");
+        else CVideoLibraryQueue::GetInstance().ScanLibrary("");
+        j.state=ScanBusy(music) ? "running" : "scan_requested";
+        j.outcome={{"verified",false},{"message","Check the library for the requested titles after scanning."}};
+        return 0;
+      }
+      if ((j.activity=="tv_art" || j.activity=="movie_posters") &&
+          (!SourcesUnlocked("video") || ScanBusy(false)))
+      {
+        j.state="skipped";
+        return 0;
+      }
+      if (j.activity=="album_art" && (!SourcesUnlocked("music") || ScanBusy(true)))
+      {
+        j.state="skipped";
+        return 0;
+      }
+      if (j.activity=="tv_art") ScanXboxTvArt({});
+      else if (j.activity=="album_art" && SourcesUnlocked("music")) ScanXboxAlbumArt({});
       else if (j.activity=="movie_posters" && SourcesUnlocked("video")) ScanXboxMovieArt({"indexed"});
       else if (j.activity=="game_previews")
       {
@@ -958,7 +1014,8 @@ int RunSetupJob(const std::vector<std::string>& parameters)
         j.outcome["library_total"]=total;
         j.outcome["next_offset"]=list.Size() && j.offset+list.Size()<total ? Json(j.offset+list.Size()) : Json(nullptr);
       }
-      j.state=j.outcome.is_null() ? "closed_on_tv" : "finished";
+      if (j.state == "waiting_on_tv")
+        j.state=j.outcome.is_null() ? "closed_on_tv" : "finished";
     }
     catch (...) { j.state="failed"; }
     return 0;
@@ -1061,26 +1118,29 @@ std::string DispatchMcp(const std::string& body, const std::string& ingress, Mcp
     Json action = {{"type", "string"}, {"enum", {"status", "thermals", "controllers", "storage", "video_output"}}};
     tool["inputSchema"]["properties"]["action"] = action;
     tool["inputSchema"]["required"] = {"action"};
-    action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus", "launch"};
+    action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus", "save_states", "launch"};
     Json properties = {{"action", action},
       {"filters", {{"type", "object"}, {"description", "Field names from filters; each value is an array of alternatives. Use null for unknown metadata."},
                    {"additionalProperties", {{"type", "array"}, {"items", {{"type", {"string", "null"}}}}}}}},
-      {"query",{{"type","string"},{"description","Optional case-insensitive substring for filter_values."}}},
+      {"query",{{"type","string"},{"description","Case-insensitive title substring for search or show_results (omit filters.title), or substring for filter_values."}}},
       {"field", {{"type", "string"}, {"description", "Field for filter_values; counts predict toggling each choice."}}},
       {"game_id", {{"type", "string"}, {"description", "ID from search for details or focus. Focus selects a cover on the current results wall."}}},
-      {"version_index", {{"type", "integer"}, {"minimum", 0}, {"description", "Launch only. Select an installed version from details."}}},
+      {"save_slot", {{"type","integer"},{"minimum",1},{"description","Launch only. Use a direct slot from save_states for the same game and version."}}},
+      {"version_index", {{"type", "integer"}, {"minimum", 0}, {"description", "For launch or save_states, select an installed version from details."}}},
       {"sort", {{"type", "string"}, {"enum", {"play_count", "last_played"}},
                 {"description", "Search only. Most launches or most recently launched first."}}},
       {"offset", {{"type", "integer"}, {"minimum", 0}}},
       {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}}};
-    Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV focus a cover, or launch a selected installed game. Launch exits Kodi."},
+    Json games = {{"name", "games"}, {"description", "Use search with query to find titles without changing TV. show_results changes TV. For resume check save_states first. Only direct slots support save_slot. Launch exits Kodi."},
       {"inputSchema", {{"type", "object"}, {"properties", properties}, {"required", {"action"}}, {"additionalProperties", false}}}};
     Json screenshot = {{"name", "screenshot"}, {"description", "Capture the current Kodi screen on the Xbox and return it as a JPEG image."},
       {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
       {"annotations", {{"readOnlyHint", true}}}};
-    Json media = {{"name", "media"}, {"description", "Find albums or movies by title, read album tracks or play the selected album by ID, browse recently added movies, see what is playing and time remaining, or pause and resume playback."},
+    Json media = {{"name", "media"}, {"description", "Find albums or movies by title. On explicit play, use play_movie with movie_id, play_album with album_id, or play_track with album_id and the string id from album_details. Verify queued starts with now_playing. Also browse recently added movies, see what is playing and time remaining, or pause and resume playback."},
       {"inputSchema", {{"type", "object"}, {"required", {"action"}}, {"additionalProperties", false},
-        {"properties", {{"action", {{"type", "string"}, {"enum", {"search", "recent", "search_albums","album_details","play_album","now_playing", "pause", "resume"}}}},
+        {"properties", {{"action", {{"type", "string"}, {"enum", {"search", "recent", "search_albums","album_details","play_album","play_track","play_movie","now_playing", "pause", "resume"}}}},
+                        {"movie_id",{{"type","integer"},{"minimum",0}}},
+                        {"track_id",{{"type","string"},{"minLength",1}}},
                         {"album_id",{{"type","integer"},{"minimum",1}}},
                         {"query", {{"type", "string"}, {"description", "Album or movie title or substring, required for search."}}},
                         {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}},
@@ -1103,10 +1163,10 @@ std::string DispatchMcp(const std::string& body, const std::string& ingress, Mcp
           {"properties",extra},{"additionalProperties",false},{"required",{"action"}}}}};
     };
     const Json stringField = {{"type","string"}};
-    auto setup = workflow("setup","Assess collection gaps, start a requested TV maintenance job, or read job status.",
-      {"assess","start","status"},{{"activity",{{"type","string"},{"enum",{"album_art","movie_posters","game_previews"}}}},
+    auto setup = workflow("setup","Assess gaps. To start, supply activity and unique request_id. Poll status with job_id. Scan availability only means sources exist. scan_ended means the queue is idle. Verify library results.",
+      {"assess","start","status"},{{"activity",{{"type","string"},{"enum",{"album_art","movie_posters","game_previews","tv_art","scan_video","scan_music"}}}},
       {"request_id",stringField},{"job_id",stringField},{"offset",{{"type","integer"},{"minimum",0},{"description","Game audit page start. Up to 48 tiles per job."}}}});
-    auto remote = workflow("remote_access","Inspect connectivity, begin provider pairing on the TV, or poll a handoff.",
+    auto remote = workflow("remote_access","For a phone or browser use tailscale.browser_url. Use mcp_url only for agents. Inspect connectivity, begin provider pairing on TV or poll a handoff.",
       {"get_state","begin_setup","setup_status"},{{"provider",{{"type","string"},{"enum",{"tailscale","ngrok"}}}},
       {"setup_id",stringField}});
     reply["result"] = {{"tools", Json::array({games, tool, media, screenshot, fan, history, setup, remote})}};

@@ -40,6 +40,8 @@ We obsess over keeping the interface simple. Once you know how to browse games, 
 - Measure speed by what players see. On a 128 MiB Xbox at 720p, the next tile highlighted in **138 ms** and the All games wall reopened in **370 ms** (medians). [Benchmarks](xbox/RESPONSIVENESS.md)
 - Pin tested SDK revisions. Revisit local fixes when updating either SDK and send generally useful fixes upstream with a small reproduction.
 
+[Controller and personal agent journeys](xbox/USER-JOURNEYS.md) pairs each task with button counts, example phrases, RPC requests and MCP tools.
+
 ### Settings on the original Xbox
 
 Open the gear on Home. Move between two rows with the D-pad, press **A** to open a tile and **B** to return. **Advanced** sits below the second row. You can go straight there without cycling through settings levels.

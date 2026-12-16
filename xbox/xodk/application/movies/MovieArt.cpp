@@ -637,6 +637,7 @@ int ScanXboxTvArt(const std::vector<std::string>&)
 {
   const std::string title = "Find TV artwork";
   unsigned int saved = 0, plots = 0, seriesPlots = 0;
+  const char* state = "finished";
   std::string error;
   try
   {
@@ -725,9 +726,11 @@ int ScanXboxTvArt(const std::vector<std::string>&)
       }
     });
   }
-  catch (const Cancelled&) { error = "Stopped. "; }
-  catch (const std::exception& e) { error = std::string(e.what()) + "[CR]"; }
+  catch (const Cancelled&) { state = "cancelled"; error = "Stopped. "; }
+  catch (const std::exception& e) { state = "failed"; error = std::string(e.what()) + "[CR]"; }
   if (saved || plots || seriesPlots) Refresh();
-  CGUIDialogOK::ShowAndGetInput(title, error + fmt::format("{} posters, {} series synopses and {} episode synopses added from TVmaze.", saved, seriesPlots, plots));
+  const auto summary = error + fmt::format("{} posters, {} series synopses and {} episode synopses added from TVmaze.", saved, seriesPlots, plots);
+  kodi::web::RecordTvResult(state, saved, seriesPlots, plots, summary);
+  CGUIDialogOK::ShowAndGetInput(title, summary);
   return 0;
 }
