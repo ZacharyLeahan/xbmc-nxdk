@@ -261,26 +261,35 @@ bool CPicture::ScaleImage(uint8_t* in_pixels,
                           unsigned int out_height,
                           unsigned int out_pitch)
 {
-#if 0
-  struct SwsContext* context =
-      sws_getContext(in_width, in_height, PIX_FMT_BGRA, out_width, out_height, PIX_FMT_BGRA,
-                     SWS_FAST_BILINEAR | SwScaleCPUFlags(), NULL, NULL, NULL);
-
-  uint8_t *src[] = { in_pixels, 0, 0, 0 };
-  int     srcStride[] = { (int)in_pitch, 0, 0, 0 };
-  uint8_t *dst[] = { out_pixels , 0, 0, 0 };
-  int     dstStride[] = { (int)out_pitch, 0, 0, 0 };
-
-  if (context)
+  // The Xbox build does not link libswscale. Interpolate the four BGRA
+  // channels in place in the destination, respecting both padded pitches.
+  if (!in_pixels || !out_pixels || !in_width || !in_height || !out_width || !out_height ||
+      in_width > in_pitch / 4 || out_width > out_pitch / 4)
+    return false;
+  const unsigned dx = out_width > 1 ? ((in_width - 1) << 12) / (out_width - 1) : 0;
+  const unsigned dy = out_height > 1 ? ((in_height - 1) << 12) / (out_height - 1) : 0;
+  for (unsigned y = 0; y < out_height; ++y)
   {
-    sws_scale(context, src, srcStride, 0, in_height, dst, dstStride);
-    sws_freeContext(context);
-    return true;
+    const unsigned iy = (y * dy) >> 12;
+    const unsigned fy = ((y * dy) >> 4) & 255;
+    const auto* top = in_pixels + iy * in_pitch;
+    const auto* bottom = iy + 1 < in_height ? top + in_pitch : top;
+    auto* dst = out_pixels + y * out_pitch;
+    for (unsigned x = 0; x < out_width; ++x)
+    {
+      const unsigned ix = (x * dx) >> 12;
+      const unsigned fx = ((x * dx) >> 4) & 255;
+      const unsigned left = ix * 4;
+      const unsigned right = ix + 1 < in_width ? left + 4 : left;
+      for (unsigned c = 0; c < 4; ++c)
+      {
+        const unsigned a = top[left+c] * (256-fx) + top[right+c] * fx;
+        const unsigned b = bottom[left+c] * (256-fx) + bottom[right+c] * fx;
+        *dst++ = static_cast<uint8_t>((a * (256-fy) + b * fy + 32768) >> 16);
+      }
+    }
   }
-#else
-  CLog::Log(LOGWARNING, "{} - missing libswscale!", __FUNCTION__);
-#endif
-  return false;
+  return true;
 }
 
 bool CPicture::OrientateImage(std::unique_ptr<uint32_t[]>& pixels,
