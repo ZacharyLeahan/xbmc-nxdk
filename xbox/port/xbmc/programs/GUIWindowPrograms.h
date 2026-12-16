@@ -78,6 +78,7 @@ private:
   void StepGameplayBrowser(int direction);
   std::vector<CFileItemPtr> m_gameplayOrder;
   int m_gameplayPosition{};
+  bool m_autoPreview{true};
   CGamePreview m_preview;
   std::unique_ptr<CTexture> m_saveBookmark;
 #endif

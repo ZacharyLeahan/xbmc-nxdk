@@ -732,7 +732,7 @@ void CGUIWindowPrograms::FrameMove()
   }
   const int focused = m_viewControl.GetSelectedItem();
   const int control = m_viewControl.GetCurrentControl();
-  const bool previewFocused = !m_resizingWall && (control == 562 || control == 50) && GetFocusedControlID() == control &&
+  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50) && GetFocusedControlID() == control &&
                       !CServiceBroker::GetPeripherals().IsTriggerDown() &&
                       IsGameCollection(m_vecItems->GetPath()) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
                       !wm.HasModalDialog(false) && focused >= 0 && focused < m_vecItems->Size();
@@ -1596,6 +1596,8 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_WINDOW_INIT:
     {
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+      m_autoPreview = settings->GetBool("gamesgeneral.previews");
       // One shared Estuary glyph, never a texture lookup per tile or frame.
       m_saveBookmark = CTexture::LoadFromFile(
           "special://xbmc/addons/skin.estuary/media/osd/fullscreen/buttons/bookmarks.png");
@@ -2426,7 +2428,8 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
   if (m_badges) m_badges->stop = true;
   int resumeSlot = -1;
   const auto platform = pItem->GetProperty("game.platform").asString();
-  const bool offerSave = fromWall && !webVersion;
+  const bool offerSave = fromWall && !webVersion &&
+      CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool("gamesgeneral.offersaves");
   // A system preference can hide saves from the original core. Only
   // offer that core for the same file and without an explicit game choice.
   const auto primaryCore = emulator;

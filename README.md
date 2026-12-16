@@ -30,6 +30,8 @@ We obsess over keeping the interface simple. Once you know how to browse games, 
 
 **Keep the controls predictable.** If you spot a game on the Wall, press **Y** to read about it in Filmstrip. Press **Y** again and that same game is highlighted in List. A third press takes you back to it on the Wall. The size shortcut appears only on the Wall, where it has a job to do.
 
+**Every visible control should work on the Xbox.** A setting earns its place when someone can use it with a controller and see the result. Hide unavailable features, show what a switch affects, and tell people what to do when a prerequisite is missing. A request to scan a library is only the first step. Check the library before reporting that the scan found anything.
+
 **Give every new view a reason to exist.** Before adding a fourth, ask what it would help someone do that these three can't. A different cover size belongs in Wall. A richer synopsis belongs in the details already on screen.
 
 - Get people to their collection in as few presses as possible. **Play** opens the game chooser, **Watch** brings movies and TV shows together in All videos, and **Photos** groups pictures by year and month across camera and lens folders. Offer filters where people browse. Keep secondary destinations such as Weather optional in Skin settings.
@@ -37,6 +39,25 @@ We obsess over keeping the interface simple. Once you know how to browse games, 
 - Keep filters checked across fields. Match any selected value within a field and every selected field. Show the resulting game count before selection.
 - Measure speed by what players see. On a 128 MiB Xbox at 720p, the next tile highlighted in **138 ms** and the All games wall reopened in **370 ms** (medians). [Benchmarks](xbox/RESPONSIVENESS.md)
 - Pin tested SDK revisions. Revisit local fixes when updating either SDK and send generally useful fixes upstream with a small reproduction.
+
+### Settings on the original Xbox
+
+Open the gear on Home. Move between two rows with the D-pad, press **A** to open a tile and **B** to return. **Advanced** sits below the second row. You can go straight there without cycling through settings levels.
+
+| Tile | What you can do |
+| --- | --- |
+| Games | Control gameplay previews and sound, choose cover size, and decide whether to see available saves before launch. |
+| Playback | Set video and music skip controls, choose a music visualisation and adjust slideshows. |
+| Library | Add sources, request scans, find movie, TV and album artwork, manage files and check free space. |
+| Appearance | Choose which sections appear on Home, adjust the skin, set regional preferences and choose a screensaver. |
+| Connections | Open the browser remote, transfer files over FTP, connect Tailscale, configure personal agents or pair ngrok. |
+| Xbox | Check controller ports, temperatures and fan control. **Xbox system audio** affects the whole console. Menu sound controls apply to Kodi. |
+| Add-ons | Browse Xbox add-ons and manage installed extras. |
+| Information | Inspect storage, network services, video output, hardware and the running build. |
+
+Use **Advanced** for diagnostics, file permissions and profiles. **Watch** still includes library TV shows. Live broadcast recording (PVR) is separate and has no tile here.
+
+When updating an installed dashboard, deploy the matching executable, Estuary XML, settings definitions and language resources together. [Xbox setup and testing](xbox/README.md)
 
 ## Getting started
 
@@ -79,11 +100,11 @@ After indexing your music, open **Listen → Options → Find album artwork** on
 
 MCP hosts can discover four Xbox skills for finding content, checking which library setup tasks apply, configuring remote access and diagnosing cooling. Ask which controllers are connected, or ask who controls the fan and how the temperature has changed. [Skills and local client test](xbox/README.md#test-mcp-skills-with-a-local-model)
 
-Open Chorus2 from a browser on the same LAN to browse movies and control playback on the Xbox. For an MCP client, enable HTTP and LAN MCP under **Settings → Services → Control**. The `games` tool searches the library by attributes such as publisher and reports play count and last-played time. The `dashboard` tool reports the current Kodi state. [LAN setup and example queries](xbox/README.md#lan-mcp-dashboard-status)
+Open Chorus2 from a browser on the same LAN to browse movies and control playback on the Xbox. Open **Settings → Connections → Web remote** for the browser QR code. For an MCP client, also enable **Personal agents** and use **Show agent address**. The `games` tool searches the library by attributes such as publisher and reports play count and last-played time. The `dashboard` tool reports the current Kodi state. [LAN setup and example queries](xbox/README.md#lan-mcp-dashboard-status)
 
-To reach Kodi outside your home with an SSH-enabled build, open **Settings → Services → Remote access → Pair a phone**. The QR code opens a guide to connect your ngrok account. Point a Streamable HTTP client at `https://YOUR_DOMAIN/mcp` and authenticate with the MCP bearer token. The endpoint is available while Kodi is running. [Xbox tunnel setup](xbox/tools/xssh-xodk/README.md) · [Remote control roadmap](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
+To reach Kodi outside your home with an SSH-enabled build, open **Settings → Connections → Public access → Show setup code for ngrok**. The QR code opens a guide to connect your ngrok account. Point a Streamable HTTP client at `https://YOUR_DOMAIN/mcp` and authenticate with the MCP bearer token. The endpoint is available while Kodi is running. [Xbox tunnel setup](xbox/tools/xssh-xodk/README.md) · [Remote control roadmap](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
 
-**Chorus2 over Tailscale (XODK).** Connect the Xbox from **Settings → Services → Remote access → Set up Tailscale**. A phone on the same tailnet can then open Chorus2 away from home while Kodi runs. [TV and phone setup](xbox/README.md#tailscale-phone-setup) · [Hardware results](xbox/OMEGA-PARITY.md#chorus2-over-tailscale)
+**Chorus2 over Tailscale (XODK).** Connect the Xbox from **Settings → Connections → Tailscale → Set up Tailscale**. A phone on the same tailnet can then open Chorus2 away from home while Kodi runs. [TV and phone setup](xbox/README.md#tailscale-phone-setup) · [Hardware results](xbox/OMEGA-PARITY.md#chorus2-over-tailscale)
 
 ## Feature comparisons
 

@@ -132,7 +132,7 @@ includes the longest observed wake time in whole milliseconds.
 
 ### Xbox system audio
 
-Open **Settings → System → Audio → Xbox system audio (whole console)**.
+Open **Settings → Xbox → Sound → Xbox system audio (whole console)**.
 These settings persist across restarts and affect games, emulators and other dashboards.
 Press **A** to cycle between Stereo, Mono and Surround, or to toggle Dolby Digital
 and DTS independently. **TV or monitor stereo** selects Stereo and turns both
@@ -150,23 +150,23 @@ and [LithiumX](https://github.com/Ryzee119/LithiumX/blob/cbea9330527597dc5201423
 
 ### Xbox web dashboard and Chorus2 over the LAN
 
-Launch the XODK application alongside your dashboard. Under **Settings → Services → Control**, set a web server password and enable **Allow remote control via HTTP**. The default username is `kodi` and the default port is `8080`.
+Launch the XODK application alongside your dashboard. Under **Settings → Connections → Web remote**, set a web server password and enable **Enable web remote**. The default username is `kodi` and the default port is `8080`.
 
-Scan the QR code on the Control page or open `http://<xbox-ip>:<port>/` from the same LAN. The web Home reads the active skin’s Home menu, including its labels, order and visibility settings. With the default configuration it opens **Play → Recently played**. Tap a cover to launch that game on the Xbox. **All games** and **Get games** use the Xbox library. Any setup or version choices appear on the TV and can be operated with **Remote**. External games take over the console until you return to Kodi.
+Scan the QR code on the Web remote page or open `http://<xbox-ip>:<port>/` from the same LAN. The web Home reads the active skin’s Home menu, including its labels, order and visibility settings. With the default configuration it opens **Play → Recently played**. Tap a cover to launch that game on the Xbox. **All games** and **Get games** use the Xbox library. Any setup or version choices appear on the TV and can be operated with **Remote**. External games take over the console until you return to Kodi.
 
 **Watch** shows the Xbox movie library and opens a selected movie in Chorus2. The original Chorus2 movie link `/#movies` still works. **Photos** browses configured picture sources, and **Favourites** opens saved favourites on the TV. Optional Home sections offer their configured Xbox action. In Chorus2, **Remote** also supports playback and the Xbox search keyboard.
 
-Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Allow remote control via HTTP** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
+Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Enable web remote** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
 
 ### Tailscale phone setup
 
-In an XODK build with Tailscale support, open **Settings → Services → Remote access → Set up Tailscale**. Accept the web-server prompt if shown. Scan the approval code with the phone camera, sign in to Tailscale and approve **kodi-xbox**. Connect the [Tailscale app](https://tailscale.com/download) on the phone using that account. The TV then shows a new QR code and the HTTP address for Chorus2. Scan it while Kodi is running.
+In an XODK build with Tailscale support, open **Settings → Connections → Tailscale → Set up Tailscale**. Accept the web-server prompt if shown. Scan the approval code with the phone camera, sign in to Tailscale and approve **kodi-xbox**. Connect the [Tailscale app](https://tailscale.com/download) on the phone using that account. The TV then shows a new QR code and the HTTP address for Chorus2. Scan it while Kodi is running.
 
-If Safari asks for a login, use the Kodi web-server credentials under **Services → Control**. **Access Chorus2 over Tailscale** disconnects or reconnects the Xbox using its saved identity. [Physical test results](OMEGA-PARITY.md#chorus2-over-tailscale)
+If Safari asks for a login, use the Kodi web-server credentials under **Connections → Web remote**. **Enable Tailscale** disconnects or reconnects the Xbox using its saved identity. [Physical test results](OMEGA-PARITY.md#chorus2-over-tailscale)
 
 ### LAN MCP dashboard status
 
-In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dashboard access**. Choose **Show LAN MCP address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `games`, `dashboard`, `media`, `screenshot`, `fan` and `thermals_history`. Call `screenshot` with empty arguments to receive the current Kodi screen as an inline JPEG. HD captures retain the framebuffer resolution. SD captures use square pixels at the display’s 4:3 or 16:9 aspect. Call `dashboard` with `{"action":"status"}` (older clients can still call `dashboard_status` with empty arguments). It returns the active Kodi window ID and name, application version, volume, mute state and active players. `kodi_uptime_seconds` measures this Kodi run and `xbox_uptime_seconds` measures time since the Xbox kernel started. Under `memory`, `total_bytes` and `available_bytes` report physical RAM. Under `ftp`, `listening` reports whether the server accepts connections, `connections` counts open control sessions (including idle and pre-login clients), and `uploads` and `downloads` count active file transfers. Directory listings are excluded. Switching off MCP leaves Chorus2 available. [Questions tested on hardware](MCP-QUESTIONS.md)
+In **Settings → Connections**, enable **Web remote**, then **Personal agents → Enable personal agents (MCP)**. Choose **Show agent address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `games`, `dashboard`, `media`, `screenshot`, `fan` and `thermals_history`. Call `screenshot` with empty arguments to receive the current Kodi screen as an inline JPEG. HD captures retain the framebuffer resolution. SD captures use square pixels at the display’s 4:3 or 16:9 aspect. Call `dashboard` with `{"action":"status"}` (older clients can still call `dashboard_status` with empty arguments). It returns the active Kodi window ID and name, application version, volume, mute state and active players. `kodi_uptime_seconds` measures this Kodi run and `xbox_uptime_seconds` measures time since the Xbox kernel started. Under `memory`, `total_bytes` and `available_bytes` report physical RAM. Under `ftp`, `listening` reports whether the server accepts connections, `connections` counts open control sessions (including idle and pre-login clients), and `uploads` and `downloads` count active file transfers. Directory listings are excluded. Switching off MCP leaves Chorus2 available. [Questions tested on hardware](MCP-QUESTIONS.md)
 
 Call `games` with `{"action":"search","filters":{"genre":["Action","Racing"]}}`. Use `filters` to list fields and `filter_values` with a field name and current filters to predict the count after toggling each value. Pass `null` as a choice to match missing metadata. Search and filter values accept `offset` and `limit` (1–50). Use `details` with a returned `game_id` for metadata and version paths. Use `show_results` with the same filters to display the wall, then `focus` with an ID from those results. IDs are the collection items' full paths and stay valid while those paths stay the same.
 
@@ -185,7 +185,7 @@ The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers
 | `fan {"action":"set_smc_auto"}` | Disables both Kodi modes and hands the fan to firmware. |
 | `thermals_history {"minutes":10}` | Returns uptime-stamped readings and statistics. The Xbox samples every 15 seconds and keeps four hours in RAM. History starts fresh when Kodi restarts. |
 
-Targets are clamped to 40–68 °C. Manual duty is clamped to 20–100% unless the request explicitly supplies `"force":true`, which permits the full hardware range. Odd percentages round up to the next 2% step. **Settings → System → Power saving** exposes Kodi's cooling settings. MCP uses Kodi's in-process settings setters and batches callbacks so each request applies one hardware policy. Sensor loss during curve control hands the fan back to firmware. Changes appear in the Kodi log, and the profile stores the latest change.
+Targets are clamped to 40–68 °C. Manual duty is clamped to 20–100% unless the request explicitly supplies `"force":true`, which permits the full hardware range. Odd percentages round up to the next 2% step. **Settings → Xbox → Cooling** exposes Kodi's cooling settings. MCP uses Kodi's in-process settings setters and batches callbacks so each request applies one hardware policy. Sensor loss during curve control hands the fan back to firmware. Changes appear in the Kodi log, and the profile stores the latest change.
 
 The worker enforces a monotonic deadline independently of the client. Kodi saves the previous settings before applying a manual override and restores them when the override expires, MCP stops, or Kodi exits. It also recovers those settings on startup after an interrupted session. Firmware takes over when Kodi exits because the software curve runs inside Kodi.
 
@@ -209,7 +209,7 @@ In Play, tap the magnifying glass and type a game title, console, publisher, dev
 
 ### Remote MCP directly from the Xbox
 
-On an XSSH-enabled build, choose **Settings → Services → Remote access → Pair a phone**. Scan the QR code on your home Wi-Fi and follow the steps to register the Xbox with ngrok. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
+On an XSSH-enabled build, choose **Settings → Connections → Public access → Show setup code for ngrok**. Scan the QR code on your home Wi-Fi and follow the steps to register the Xbox with ngrok. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
 
 ### Try remote MCP through ngrok from a LAN computer
 
@@ -223,7 +223,7 @@ Enter the ngrok authtoken, the Xbox HTTP password, and a separate random agent b
 
 ### FTP and Games
 
-The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
+The XODK build provides an FTP server on TCP port 21. Under **Settings → Connections → FTP server**,
 enable the service to accept connections. The default username is `xbox` and the default password is `xbox`, both lowercase. You can change either in the same settings screen. Fresh profiles start with FTP disabled.
 Choose **Connection details** on the FTP settings screen to see the Xbox's LAN address, port and username. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
 sends credentials and file contents in clear text, so use it on a trusted LAN.

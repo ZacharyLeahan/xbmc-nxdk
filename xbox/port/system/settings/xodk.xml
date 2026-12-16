@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <settings version="1">
+  <section id="games">
+    <category id="gamesgeneral">
+      <group id="90">
+        <setting id="gamesgeneral.previews" type="boolean" label="39731" help="39732">
+          <level>0</level><default>true</default>
+          <control type="toggle" />
+        </setting>
+        <setting id="gamesgeneral.previewsound" type="boolean" label="39733" help="39734">
+          <level>0</level><default>true</default>
+          <dependencies><dependency type="enable" setting="gamesgeneral.previews">true</dependency></dependencies>
+          <control type="toggle" />
+        </setting>
+        <setting id="gamesgeneral.offersaves" type="boolean" label="39736" help="39737">
+          <level>0</level><default>true</default>
+          <control type="toggle" />
+        </setting>
+      </group>
+    </category>
+  </section>
   <section id="services">
     <category id="control">
       <group id="1">
-        <setting id="services.mcp" type="boolean" label="39641" parent="services.webserver">
+        <setting id="services.mcp" type="boolean" label="39711" help="39720">
           <level>1</level>
           <default>false</default>
           <dependencies>
@@ -11,7 +30,7 @@
           </dependencies>
           <control type="toggle" />
         </setting>
-        <setting id="services.mcpaddress" type="action" label="39642" parent="services.mcp">
+        <setting id="services.mcpaddress" type="action" label="39712" help="39720" parent="services.mcp">
           <level>1</level>
           <dependencies>
             <dependency type="enable" setting="services.webserver">true</dependency>
@@ -27,14 +46,14 @@
           <level>0</level>
           <control type="button" format="action" />
         </setting>
-        <setting id="services.tailscale" type="boolean" label="39658" help="39659">
+        <setting id="services.tailscale" type="boolean" label="39708" help="39659">
           <level>0</level><default>false</default>
           <dependencies><dependency type="enable" setting="services.webserver">true</dependency></dependencies>
           <control type="toggle" />
         </setting>
       </group>
       <group id="1">
-        <setting id="services.ngrokpair" type="action" label="39647" help="39648">
+        <setting id="services.ngrokpair" type="action" label="39709" help="39721">
           <requirement>HAS_XBOX_NGROK</requirement>
           <level>0</level>
           <control type="button" format="action" />
@@ -55,7 +74,7 @@
           <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
           <control type="edit" format="string"><hidden>true</hidden></control>
         </setting>
-        <setting id="services.ngrok" type="boolean" label="39645" help="39648">
+        <setting id="services.ngrok" type="boolean" label="39710" help="39721">
           <requirement>HAS_XBOX_NGROK</requirement>
           <level>0</level>
           <default>false</default>
@@ -77,7 +96,7 @@
           <constraints><allowempty>true</allowempty></constraints>
           <control type="edit" format="string"><hidden>true</hidden></control>
         </setting>
-        <setting id="services.ftp" type="boolean" label="24022" help="39328">
+        <setting id="services.ftp" type="boolean" label="39707" help="39722">
           <level>0</level>
           <default>false</default>
           <control type="toggle" />
@@ -90,6 +109,70 @@
     </category>
   </section>
   <section id="system">
+    <category id="dashboard" label="5">
+      <group id="1">
+        <setting id="dashboard.size" type="action" label="39797" help="39801">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.weather" type="action" label="39808" help="39809">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.games" type="action" label="39751">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.guide" type="action" label="39763">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.video" type="action" label="39764">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.music" type="action" label="39765">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.movies" type="action" label="39741">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.tv" type="action" label="39742">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.albums" type="action" label="39743">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.files" type="action" label="39744">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.storage" type="action" label="39760">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.network" type="action" label="39756">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.hardware" type="action" label="39762">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.display" type="action" label="39761">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="dashboard.profiles" type="action" label="39754">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+      </group>
+    </category>
     <category id="audio">
       <group id="1">
         <setting id="system.xboxaudio" type="action" label="39666" help="39667" before="audiooutput.audiodevice">
@@ -100,11 +183,11 @@
     </category>
     <category id="powermanagement">
       <group id="90">
-        <setting id="system.autotemperature" type="boolean" label="13301">
+        <setting id="system.autotemperature" type="boolean" label="39778" help="39790">
           <level>1</level><default>false</default>
           <control type="toggle" />
         </setting>
-        <setting id="system.targettemperature" type="integer" label="13299">
+        <setting id="system.targettemperature" type="integer" label="39802">
           <level>1</level><default>55</default>
           <constraints><minimum>40</minimum><step>1</step><maximum>68</maximum></constraints>
           <control type="spinner" format="integer" />
@@ -114,7 +197,7 @@
           <constraints><minimum>0</minimum><step>1</step><maximum>50</maximum><options>xboxfanduty</options></constraints>
           <control type="spinner" format="string" />
         </setting>
-        <setting id="system.fanspeedcontrol" type="boolean" label="13302">
+        <setting id="system.fanspeedcontrol" type="boolean" label="39779" help="39788">
           <level>1</level><default>false</default>
           <control type="toggle" />
         </setting>

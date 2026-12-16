@@ -530,3 +530,383 @@ msgstr ""
 msgctxt "#39685"
 msgid "{} / Dolby Digital {} / DTS {}"
 msgstr ""
+
+msgctxt "#39700"
+msgid "Connections"
+msgstr ""
+
+msgctxt "#39701"
+msgid "Web remote"
+msgstr ""
+
+msgctxt "#39702"
+msgid "Tailscale"
+msgstr ""
+
+msgctxt "#39703"
+msgid "Public access"
+msgstr ""
+
+msgctxt "#39704"
+msgid "Personal agents"
+msgstr ""
+
+msgctxt "#39705"
+msgid "Enable web remote"
+msgstr ""
+
+msgctxt "#39706"
+msgid "Open the address or scan the code in a phone browser on this network. Turning this off also disconnects Tailscale and public access."
+msgstr ""
+
+msgctxt "#39707"
+msgid "Enable FTP server"
+msgstr ""
+
+msgctxt "#39708"
+msgid "Enable Tailscale"
+msgstr ""
+
+msgctxt "#39709"
+msgid "Show setup code for ngrok"
+msgstr ""
+
+msgctxt "#39710"
+msgid "Enable public access via ngrok"
+msgstr ""
+
+msgctxt "#39711"
+msgid "Enable personal agents (MCP)"
+msgstr ""
+
+msgctxt "#39712"
+msgid "Show agent address"
+msgstr ""
+
+msgctxt "#39713"
+msgid "Scan to open the web remote"
+msgstr ""
+
+msgctxt "#39714"
+msgid "Scan to set up ngrok"
+msgstr ""
+
+msgctxt "#39715"
+msgid "Turn on Web remote first"
+msgstr ""
+
+msgctxt "#39716"
+msgid "Turn on Personal agents first"
+msgstr ""
+
+msgctxt "#39717"
+msgid "Listening"
+msgstr ""
+
+msgctxt "#39718"
+msgid "Not listening"
+msgstr ""
+
+msgctxt "#39719"
+msgid "Scan to approve Tailscale"
+msgstr ""
+
+msgctxt "#39720"
+msgid "Use this address in your agent. For a browser, choose Web remote or Tailscale."
+msgstr ""
+
+msgctxt "#39721"
+msgid "Public access lets a personal agent reach this Xbox through ngrok. Pair on your home network. Keep the agent key private."
+msgstr ""
+
+msgctxt "#39722"
+msgid "Use FTP to transfer files over your local network. Set a private password before enabling access."
+msgstr ""
+
+msgctxt "#39723"
+msgid "Games"
+msgstr ""
+
+msgctxt "#39724"
+msgid "Playback"
+msgstr ""
+
+msgctxt "#39725"
+msgid "Library"
+msgstr ""
+
+msgctxt "#39726"
+msgid "Appearance"
+msgstr ""
+
+msgctxt "#39727"
+msgid "Xbox"
+msgstr ""
+
+msgctxt "#39728"
+msgid "Information"
+msgstr ""
+
+msgctxt "#39729"
+msgid "Advanced"
+msgstr ""
+
+msgctxt "#39730"
+msgid "Previews"
+msgstr ""
+
+msgctxt "#39731"
+msgid "Play gameplay previews"
+msgstr ""
+
+msgctxt "#39732"
+msgid "Play a clip when you pause on a game in Wall or List."
+msgstr ""
+
+msgctxt "#39733"
+msgid "Play preview sound"
+msgstr ""
+
+msgctxt "#39734"
+msgid "Preview sound pauses while music is playing."
+msgstr ""
+
+msgctxt "#39735"
+msgid "Launching"
+msgstr ""
+
+msgctxt "#39736"
+msgid "Offer saved games"
+msgstr ""
+
+msgctxt "#39737"
+msgid "Ask about available saves before starting a game. Some emulators need you to load the slot in their menu."
+msgstr ""
+
+msgctxt "#39738"
+msgid "Controller shortcuts"
+msgstr ""
+
+msgctxt "#39739"
+msgid "Press Y for Wall, Filmstrip or List. Move the right stick left or right to resize the wall. Choose Launch with from the context menu when other emulators are available."
+msgstr ""
+
+msgctxt "#39740"
+msgid "Artwork"
+msgstr ""
+
+msgctxt "#39741"
+msgid "Find movie artwork"
+msgstr ""
+
+msgctxt "#39742"
+msgid "Find TV artwork"
+msgstr ""
+
+msgctxt "#39743"
+msgid "Find album artwork"
+msgstr ""
+
+msgctxt "#39744"
+msgid "File manager"
+msgstr ""
+
+msgctxt "#39745"
+msgid "Files"
+msgstr ""
+
+msgctxt "#39746"
+msgid "Sources"
+msgstr ""
+
+msgctxt "#39747"
+msgid "Network information"
+msgstr ""
+
+msgctxt "#39748"
+msgid "Cooling"
+msgstr ""
+
+msgctxt "#39749"
+msgid "Sound"
+msgstr ""
+
+msgctxt "#39750"
+msgid "Diagnostics"
+msgstr ""
+
+msgctxt "#39751"
+msgid "Open game library"
+msgstr ""
+
+msgctxt "#39754"
+msgid "Profiles"
+msgstr ""
+
+msgctxt "#39756"
+msgid "Show network details"
+msgstr ""
+
+msgctxt "#39760"
+msgid "View free space"
+msgstr ""
+
+msgctxt "#39761"
+msgid "View display and video output"
+msgstr ""
+
+msgctxt "#39762"
+msgid "View console hardware"
+msgstr ""
+
+msgctxt "#39763"
+msgid "Open controller guide"
+msgstr ""
+
+msgctxt "#39764"
+msgid "Scan for videos"
+msgstr ""
+
+msgctxt "#39765"
+msgid "Scan for music"
+msgstr ""
+
+msgctxt "#39766"
+msgid "Updates"
+msgstr ""
+
+msgctxt "#39767"
+msgid "Controllers"
+msgstr ""
+
+msgctxt "#39768"
+msgid "Port {}"
+msgstr ""
+
+msgctxt "#39769"
+msgid "No controller"
+msgstr ""
+
+msgctxt "#39770"
+msgid "Connected"
+msgstr ""
+
+msgctxt "#39771"
+msgid "Console automatic"
+msgstr ""
+
+msgctxt "#39772"
+msgid "Target temperature"
+msgstr ""
+
+msgctxt "#39773"
+msgid "Manual speed"
+msgstr ""
+
+msgctxt "#39774"
+msgid "Temporary override"
+msgstr ""
+
+msgctxt "#39775"
+msgid "CPU {}     Board {}     Fan {}"
+msgstr ""
+
+msgctxt "#39776"
+msgid "Fan control"
+msgstr ""
+
+msgctxt "#39777"
+msgid "Console"
+msgstr ""
+
+msgctxt "#39778"
+msgid "Enable automatic cooling"
+msgstr ""
+
+msgctxt "#39779"
+msgid "Set a fixed fan speed"
+msgstr ""
+
+msgctxt "#39780"
+msgid "Network"
+msgstr ""
+
+msgctxt "#39781"
+msgid "Video"
+msgstr ""
+
+msgctxt "#39788"
+msgid "Only turn on fixed speed if you understand the cooling requirements. Automatic cooling adjusts fan speed as the Xbox heats up."
+msgstr ""
+
+msgctxt "#39789"
+msgid "Use the Xbox system audio menu for games and emulators. Menu sounds below only affect Kodi."
+msgstr ""
+
+msgctxt "#39790"
+msgid "Choose a target temperature in degrees Celsius. The fan speeds up as needed."
+msgstr ""
+
+msgctxt "#39793"
+msgid "Local network"
+msgstr ""
+
+msgctxt "#39794"
+msgid "Fan controller unavailable"
+msgstr ""
+
+msgctxt "#39797"
+msgid "Game wall cover size"
+msgstr ""
+
+msgctxt "#39798"
+msgid "Small"
+msgstr ""
+
+msgctxt "#39799"
+msgid "Medium"
+msgstr ""
+
+msgctxt "#39800"
+msgid "Large"
+msgstr ""
+
+msgctxt "#39801"
+msgid "Set the cover size for Play. You can also move the right stick left or right on the wall."
+msgstr ""
+
+msgctxt "#39802"
+msgid "Target temperature (°C)"
+msgstr ""
+
+msgctxt "#39803"
+msgid "Play menu sounds"
+msgstr ""
+
+msgctxt "#39804"
+msgid "Menu sound volume"
+msgstr ""
+
+msgctxt "#39808"
+msgid "Configure weather"
+msgstr ""
+
+msgctxt "#39809"
+msgid "Use your current internet connection to choose a location for the Xbox weather forecast."
+msgstr ""
+
+msgctxt "#39810"
+msgid "Add a video folder under Library > Sources before scanning."
+msgstr ""
+
+msgctxt "#39811"
+msgid "Add a music folder under Library > Sources before scanning."
+msgstr ""
+
+msgctxt "#39812"
+msgid "A scan is already running."
+msgstr ""
+
+msgctxt "#39813"
+msgid "Scan requested. Check your library for new items."
+msgstr ""

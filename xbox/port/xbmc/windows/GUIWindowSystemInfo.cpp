@@ -20,6 +20,16 @@
 #include <xodk/console/settings.hpp>
 #include <xodk/graphics/video.h>
 #endif
+#ifdef KODI_XODK_APPLICATION
+#include "server.h"
+#include "../ftp/ftp_server.hpp"
+#include "Enrollment.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
+#ifdef KODI_XBOX_NGROK
+#include "NgrokSetup.h"
+#endif
+#endif
 #include "ServiceBroker.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIMessage.h"
@@ -42,7 +52,6 @@ constexpr int CONTROL_TEXT_END = 13; // 12 lines
 #define CONTROL_BT_NETWORK  96
 #define CONTROL_BT_VIDEO    97
 #define CONTROL_BT_HARDWARE 98
-#define CONTROL_BT_PVR      99
 #define CONTROL_BT_POLICY   100
 
 constexpr int CONTROL_BT_DONATE = 101;
@@ -177,7 +186,11 @@ bool CGUIWindowSystemInfo::OnMessage(CGUIMessage& message)
       m_gamesSpace = CXboxStorageProvider::GamesSpace();
       SET_CONTROL_LABEL(52, CSysInfo::GetAppName() + " " + CSysInfo::GetVersion());
       SET_CONTROL_LABEL(53, CSysInfo::GetBuildDate());
-      CONTROL_ENABLE_ON_CONDITION(CONTROL_BT_PVR, false);
+      const auto& page = message.GetStringParam(0);
+      if (page == "network") SET_CONTROL_FOCUS(CONTROL_BT_NETWORK, 0);
+      if (page == "storage") SET_CONTROL_FOCUS(CONTROL_BT_STORAGE, 0);
+      if (page == "video") SET_CONTROL_FOCUS(CONTROL_BT_VIDEO, 0);
+      if (page == "hardware") SET_CONTROL_FOCUS(CONTROL_BT_HARDWARE, 0);
       return true;
     }
     break;
@@ -200,7 +213,7 @@ bool CGUIWindowSystemInfo::OnMessage(CGUIMessage& message)
         ResetLabels();
         m_section = focusedControl;
       }
-      if (m_section >= CONTROL_BT_STORAGE && m_section <= CONTROL_BT_PVR)
+      if (m_section >= CONTROL_BT_STORAGE && m_section <= CONTROL_BT_HARDWARE)
       {
         SET_CONTROL_HIDDEN(CONTROL_TB_POLICY);
         SET_CONTROL_HIDDEN(CONTROL_GROUP_DONATE);
@@ -267,6 +280,19 @@ void CGUIWindowSystemInfo::FrameMove()
     if (now >= m_nextLinkRead)
     {
       m_nextLinkRead = now + std::chrono::seconds(2);
+#ifdef KODI_XODK_APPLICATION
+      const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+      const auto host = kodi::web::ListeningAuthority();
+      const auto address = kodi::ftp::GetListeningAddress();
+      const auto off = g_localizeStrings.Get(351);
+      m_remote = host.empty() ? g_localizeStrings.Get(39718) : "http://" + host + "/";
+      m_ftp = address.empty() ? g_localizeStrings.Get(39718) : address + ":21";
+      const auto mesh = kodi::tailscale::MeshStatus();
+      m_mesh = settings->GetBool("services.tailscale") ? mesh.status : off;
+#ifdef KODI_XBOX_NGROK
+      m_tunnel = settings->GetBool("services.ngrok") ? kodi::web::TunnelStatus() : off;
+#endif
+#endif
       const DWORD state = PhyGetLinkState(TRUE);
       m_link = g_localizeStrings.Get(39401);
       if (state & XNET_ETHERNET_LINK_ACTIVE)
@@ -288,7 +314,17 @@ void CGUIWindowSystemInfo::FrameMove()
     SetControlLabel(i++, "{}: {}", 13160, NETWORK_GATEWAY_ADDRESS);
     SetControlLabel(i++, "{}: {}", 13161, NETWORK_DNS1_ADDRESS);
     SetControlLabel(i++, "{}: {}", 20307, NETWORK_DNS2_ADDRESS);
+#ifdef KODI_XODK_APPLICATION
+    // The generic internet probe cannot report the console's incoming routes.
+    SET_CONTROL_LABEL(i++, g_localizeStrings.Get(39701) + "  " + m_remote);
+    SET_CONTROL_LABEL(i++, "FTP  " + m_ftp);
+    SET_CONTROL_LABEL(i++, "Tailscale  " + m_mesh);
+#ifdef KODI_XBOX_NGROK
+    SET_CONTROL_LABEL(i++, "ngrok  " + m_tunnel);
+#endif
+#else
     SetControlLabel(i++, "{} {}", 13295, SYSTEM_INTERNET_STATE);
+#endif
   }
 
   else if (m_section == CONTROL_BT_VIDEO)
@@ -404,26 +440,6 @@ void CGUIWindowSystemInfo::FrameMove()
       if (cpuFreq > 0)
         SetControlLabel(i++, "{} {}", 13284, SYSTEM_CPUFREQUENCY);
     }
-  }
-
-  else if (m_section == CONTROL_BT_PVR)
-  {
-    SET_CONTROL_LABEL(40, g_localizeStrings.Get(19166));
-    int i = CONTROL_TEXT_START;
-
-    SetControlLabel(i++, "{}: {}", 19120, PVR_BACKEND_NUMBER);
-    i++;  // empty line
-    SetControlLabel(i++, "{}: {}", 19012, PVR_BACKEND_NAME);
-    SetControlLabel(i++, "{}: {}", 19114, PVR_BACKEND_VERSION);
-    SetControlLabel(i++, "{}: {}", 19115, PVR_BACKEND_HOST);
-    SetControlLabel(i++, "{}: {}", 19116, PVR_BACKEND_DISKSPACE);
-    SetControlLabel(i++, "{}: {}", 19334, PVR_BACKEND_PROVIDERS);
-    SetControlLabel(i++, "{}: {}", 19042, PVR_BACKEND_CHANNEL_GROUPS);
-    SetControlLabel(i++, "{}: {}", 19019, PVR_BACKEND_CHANNELS);
-    SetControlLabel(i++, "{}: {}", 19163, PVR_BACKEND_RECORDINGS);
-    SetControlLabel(i++, "{}: {}", 19168,
-                    PVR_BACKEND_DELETED_RECORDINGS); // Deleted and recoverable recordings
-    SetControlLabel(i++, "{}: {}", 19025, PVR_BACKEND_TIMERS);
   }
 
   else if (m_section == CONTROL_BT_POLICY)
