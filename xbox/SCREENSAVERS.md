@@ -2,7 +2,7 @@
 
 Open **Settings → Interface → Screensaver → Screensaver mode**. Choose an effect and select **Preview**, or set **Wait time** and leave the dashboard idle. A controller button wakes a graphical effect and returns to the previous screen.
 
-**Gameplay previews** uses the muted Games preview decoder. From Home it opens the all-games wall. From a filtered Games wall it uses the games already displayed. Left and Right change clips, A uses the normal game launcher, Y shows the game on the wall, and B returns. The same browser remains accessible in the Games side menu.
+The **Gameplay previews** screensaver keeps clip audio muted even when Games wall thumbnails play sound. From Home it opens the all-games wall. From a filtered Games wall it uses the games already displayed. Left and Right change clips, A uses the normal game launcher, Y shows the game on the wall, and B returns. The same browser remains accessible in the Games side menu.
 
 ## Idle screensavers and music
 

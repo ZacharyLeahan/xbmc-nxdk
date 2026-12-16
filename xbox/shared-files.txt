@@ -1511,9 +1511,7 @@ addons/skin.estuary/xml/MyPVRGuide.xml
 addons/skin.estuary/xml/MyPVRRecordings.xml
 addons/skin.estuary/xml/MyPVRSearch.xml
 addons/skin.estuary/xml/MyPVRTimers.xml
-addons/skin.estuary/xml/MyPics.xml
 addons/skin.estuary/xml/MyPlaylist.xml
-addons/skin.estuary/xml/MyWeather.xml
 addons/skin.estuary/xml/PlayerControls.xml
 addons/skin.estuary/xml/Pointer.xml
 addons/skin.estuary/xml/Settings.xml
@@ -1535,7 +1533,6 @@ addons/skin.estuary/xml/View_51_Poster.xml
 addons/skin.estuary/xml/View_52_IconWall.xml
 addons/skin.estuary/xml/View_53_Shift.xml
 addons/skin.estuary/xml/View_54_InfoWall.xml
-addons/skin.estuary/xml/View_55_WideList.xml
 addons/webinterface.default/addon.xml
 addons/webinterface.default/favicon.png
 addons/webinterface.default/icon-128.png
@@ -1895,7 +1892,6 @@ xbmc/DbUrl.cpp
 xbmc/DbUrl.h
 xbmc/FileItemListModification.cpp
 xbmc/FileItemListModification.h
-xbmc/GUILargeTextureManager.h
 xbmc/GUIPassword.cpp
 xbmc/GUIPassword.h
 xbmc/GUIUserMessages.h
@@ -2009,7 +2005,6 @@ xbmc/addons/gui/GUIHelpers.cpp
 xbmc/addons/gui/GUIHelpers.h
 xbmc/addons/gui/GUIViewStateAddonBrowser.cpp
 xbmc/addons/gui/GUIViewStateAddonBrowser.h
-xbmc/addons/gui/GUIWindowAddonBrowser.cpp
 xbmc/addons/gui/GUIWindowAddonBrowser.h
 xbmc/addons/gui/skin/SkinTimer.cpp
 xbmc/addons/gui/skin/SkinTimer.h
@@ -2533,7 +2528,6 @@ xbmc/guilib/GUIBorderedImage.h
 xbmc/guilib/GUIButtonControl.h
 xbmc/guilib/GUIColorButtonControl.cpp
 xbmc/guilib/GUIColorButtonControl.h
-xbmc/guilib/GUIColorManager.cpp
 xbmc/guilib/GUIColorManager.h
 xbmc/guilib/GUIControl.h
 xbmc/guilib/GUIControlFactory.h
@@ -2650,7 +2644,6 @@ xbmc/guilib/guiinfo/SkinGUIInfo.h
 xbmc/guilib/guiinfo/SystemGUIInfo.h
 xbmc/guilib/guiinfo/VideoGUIInfo.h
 xbmc/guilib/guiinfo/VisualisationGUIInfo.h
-xbmc/guilib/guiinfo/WeatherGUIInfo.cpp
 xbmc/guilib/guiinfo/WeatherGUIInfo.h
 xbmc/guilib/iimage.h
 xbmc/guilib/listproviders/IListProvider.cpp
@@ -2716,7 +2709,6 @@ xbmc/interfaces/builtins/SkinBuiltins.cpp
 xbmc/interfaces/builtins/SkinBuiltins.h
 xbmc/interfaces/builtins/SystemBuiltins.cpp
 xbmc/interfaces/builtins/SystemBuiltins.h
-xbmc/interfaces/builtins/WeatherBuiltins.cpp
 xbmc/interfaces/builtins/WeatherBuiltins.h
 xbmc/interfaces/generic/ILanguageInvocationHandler.h
 xbmc/interfaces/generic/ILanguageInvoker.cpp
@@ -2829,10 +2821,7 @@ xbmc/network/Network.h
 xbmc/pictures/ExifParse.h
 xbmc/pictures/GUIDialogPictureInfo.cpp
 xbmc/pictures/GUIDialogPictureInfo.h
-xbmc/pictures/GUIViewStatePictures.cpp
 xbmc/pictures/GUIViewStatePictures.h
-xbmc/pictures/GUIWindowPictures.cpp
-xbmc/pictures/GUIWindowPictures.h
 xbmc/pictures/GUIWindowSlideShow.h
 xbmc/pictures/IptcParse.cpp
 xbmc/pictures/IptcParse.h
@@ -3172,7 +3161,6 @@ xbmc/view/ViewDatabase.h
 xbmc/view/ViewState.h
 xbmc/weather/GUIWindowWeather.cpp
 xbmc/weather/GUIWindowWeather.h
-xbmc/weather/WeatherJob.cpp
 xbmc/weather/WeatherJob.h
 xbmc/weather/WeatherManager.cpp
 xbmc/weather/WeatherManager.h

@@ -820,7 +820,13 @@ void CGUIFontTTFBase::RenderCharacter(float posX, float posY, const Character *c
   vertex += CPoint(m_originX, m_originY);
   CRect texture(ch->left, ch->top, ch->right, ch->bottom);
   if (!CServiceBroker::GetRenderSystem()->ScissorsCanEffectClipping())
+  {
     CServiceBroker::GetWinSystem()->GetGfxContext().ClipRect(vertex, texture);
+    // Long scrolling labels can contain hundreds of offscreen glyphs.
+    // Skip transforms and vertex submission for fully clipped quads.
+    if (vertex.IsEmpty())
+      return;
+  }
 
   // transform our positions - note, no scaling due to GUI calibration/resolution occurs
   float x[4], y[4], z[4];

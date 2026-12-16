@@ -245,12 +245,17 @@ void CNetworkServices::Stop(bool bWait)
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+  if (bWait) CLog::Log(LOGNOTICE, "Xbox services stopping cooling");
   kodi::cooling::Stop();
 #ifdef KODI_XBOX_NGROK
+  if (bWait) CLog::Log(LOGNOTICE, "Xbox services stopping tunnel");
   kodi::web::StopTunnel();
 #endif
+  if (bWait) CLog::Log(LOGNOTICE, "Xbox services stopping mesh");
   kodi::tailscale::StopMesh();
+  if (bWait) CLog::Log(LOGNOTICE, "Xbox services stopping HTTP");
   kodi::web::Stop(bWait);
+  if (bWait) CLog::Log(LOGNOTICE, "Xbox services stopping FTP");
   kodi::ftp::Stop(bWait);
   if (bWait && m_networkStartup.joinable())
     m_networkStartup.join();

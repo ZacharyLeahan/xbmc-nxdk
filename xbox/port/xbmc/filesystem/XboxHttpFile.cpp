@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxHttpFile.h"
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+#include "Jellyfin.h"
+#endif
 
 #include "URL.h"
 
@@ -24,6 +27,12 @@ bool CXboxHttpFile::Open(const CURL& url)
   m_host = url.GetHostName();
   m_port = url.GetPort() ? url.GetPort() : 80;
   m_target = "/" + url.GetFileName() + url.GetOptions();
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (m_host == "jellyfin.invalid" &&
+      (!url.GetOptions().empty() || !KODI::Xbox::Jellyfin::Resolve(
+           url.GetFileName(), m_host, m_port, m_target, m_auth)))
+    return false;
+#endif
   if (m_host.empty() || m_host.find_first_of(" \r\n") != std::string::npos ||
       m_target.find_first_of(" \r\n") != std::string::npos)
     return false;
@@ -70,6 +79,7 @@ int64_t CXboxHttpFile::GetLength()
 void CXboxHttpFile::Close()
 {
   Disconnect();
+  m_auth.clear();
   m_length = -1;
   m_position = 0;
 }
@@ -160,7 +170,7 @@ bool CXboxHttpFile::ConnectAndReadHeaders(int64_t start)
     return false;
   const std::string request =
       "GET " + m_target + " HTTP/1.1\r\nHost: " + m_host + ":" + std::to_string(m_port) +
-      "\r\nConnection: close\r\nAccept-Encoding: identity\r\nRange: bytes=" +
+      "\r\n" + m_auth + "Connection: close\r\nAccept-Encoding: identity\r\nRange: bytes=" +
       std::to_string(start) + "-\r\n\r\n";
   for (size_t sent = 0; sent < request.size();)
   {

@@ -136,7 +136,7 @@
 				<onup>$PARAM[list_id]</onup>
 				<ondown>$PARAM[list_id]</ondown>
 				<viewtype label="$PARAM[viewtype_label]">list</viewtype>
-				<visible>Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | Container.Content(games) | Window.IsActive(videoplaylist) | Window.IsActive(musicplaylist)</visible>
+				<visible>Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | Container.Content(games) | Window.IsActive(videoplaylist) | Window.IsActive(musicplaylist) | Window.IsActive(pictures)</visible>
 				<focusedlayout height="list_item_height">
 					<control type="image">
 						<left>0</left>
@@ -275,8 +275,35 @@
 					<animation effect="slide" end="0,-140" time="0" condition="String.IsEqual(ListItem.DbType,episode)">conditional</animation>
 				</control>
 				<control type="group">
+					<visible>Window.IsActive(AddonBrowser) + !String.IsEmpty(ListItem.Property(Xbox.Summary))</visible>
+					<left>35</left>
+					<control type="label">
+						<top>595</top>
+						<width>535</width>
+						<height>65</height>
+						<font>font36_title</font>
+						<textcolor>white</textcolor>
+						<label>$INFO[ListItem.Property(Xbox.Status)]</label>
+					</control>
+					<control type="textbox">
+						<top>675</top>
+						<width>535</width>
+						<height>245</height>
+						<font>font32</font>
+						<label>$INFO[ListItem.Property(Xbox.Summary)]</label>
+					</control>
+					<control type="label">
+						<top>925</top>
+						<width>535</width>
+						<height>55</height>
+						<font>font32</font>
+						<label>[B]A[/B]  Open     [B]White[/B]  Details</label>
+					</control>
+				</control>
+				<control type="group">
 					<visible>!Container.Content() | !String.isempty(ListItem.Plot)</visible>
 					<left>30</left>
+					<visible>!Window.IsActive(AddonBrowser) | String.IsEmpty(ListItem.Property(Xbox.Summary))</visible>
 					<control type="textbox" id="15500">
 						<top>600</top>
 						<width>540</width>

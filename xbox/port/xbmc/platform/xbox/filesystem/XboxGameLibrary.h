@@ -20,6 +20,7 @@ struct XboxInstallArt
   std::string small, full, fanart;
   bool thumbnail{};
 };
+bool HasNamedXboxSave(const std::string& launcher);
 uint32_t ReadXboxGameTitleId(const std::string& path);
 std::vector<XboxInstallFolder> ListXboxGameFolders();
 bool InspectXboxInstall(const std::string& folder, XboxInstallArt& art);
@@ -42,8 +43,10 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& details);
 enum class XboxGameScanResult { Completed, Canceled, Failed };
 XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
+bool ConfirmXboxGameLaunch(const CFileItem& item, const std::string& launcher);
 void ShowXboxGameSaves(const CFileItem& item);
 void BrowseXboxGameSaves();
+std::string XboxSaveLabel(const std::string& folder, bool title);
 std::string GetRomOverview(const std::string& platform, const std::string& title);
 std::string ReadGameOverview(const std::string& path, const std::string& synopsis,
                              const std::string& platform, const std::string& title);
@@ -67,5 +70,6 @@ struct XboxMediaChoice
   std::string game, path;
   bool cover;
 };
-std::map<std::string, std::string> ReadGameCoverChoices();
-bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices);
+std::map<std::string, std::string> ReadGameCoverChoices(
+    const std::vector<std::string>& games = {});
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices, bool missingOnly = false);

@@ -32,13 +32,24 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
     SetViewAsControl(561);
     return;
   }
+  // Older profiles may store either a raw ID or a packed type and ID.
+  auto loadProgramsView = [&] {
+    LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
+    if (items.GetContent() == "games" &&
+        (URIUtils::IsProtocol(items.GetPath(), "consoles") ||
+         URIUtils::IsProtocol(items.GetPath(), "xboxgames")))
+    {
+      const int id = GetViewAsControl() & 0xffff;
+      SetViewAsControl(id == 563 ? 563 : (id == 50 || id == 55 || id == 560 ? 50 : 562));
+    }
+  };
   if (items.GetPath() == "xboxgames://preview/")
   {
     // The directory has already selected the 25 most recently played titles.
     // Preserve its order even when the full library is sorted by title.
     AddSortMethod(SortByNone, 568, LABEL_MASKS("%K", "", "%L", ""));
-    SetViewAsControl(500);
-    LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
+    SetViewAsControl(562);
+    loadProgramsView();
     SetSortMethod(SortByNone);
     return;
   }
@@ -50,12 +61,12 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
     AddSortMethod(SortByProgramCount, 567, LABEL_MASKS("%K", "%C", "%L", ""));
   SetSortMethod(viewState->m_sortDescription);
   if (URIUtils::IsProtocol(items.GetPath(), "xboxgames") || URIUtils::IsProtocol(items.GetPath(), "consoles"))
-    SetViewAsControl(items.GetContent() == "games" ? 500 : 50);
+    SetViewAsControl(items.GetContent() == "games" ? 562 : 50);
   else
     SetViewAsControl(viewState->m_viewMode);
   SetSortOrder(viewState->m_sortDescription.sortOrder);
 
-  LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
+  loadProgramsView();
 }
 
 void CGUIViewStateWindowPrograms::SaveViewState()

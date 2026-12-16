@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "NXDKPlayer.h"
+#ifdef KODI_XODK_APPLICATION
+#include "OpenSubtitles.h"
+#endif
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
@@ -56,7 +59,7 @@ bool ReadTrack(const std::string& path, CXboxSubRip& track)
 }
 }
 
-void CNXDKPlayer::OpenSubtitles(const std::string& movie)
+void CNXDKPlayer::OpenSubtitles(const std::string& movie, const std::string& source)
 {
   const auto folder = URIUtils::GetDirectory(movie);
   auto prefix = URIUtils::GetFileName(movie);
@@ -82,6 +85,14 @@ void CNXDKPlayer::OpenSubtitles(const std::string& movie)
     const bool bPlain = StringUtils::EqualsNoCase(b, plain);
     return aPlain != bPlain ? aPlain : StringUtils::CompareNoCase(a, b) < 0;
   });
+#ifdef KODI_XODK_APPLICATION
+  // Keep existing sidecar priority and the player's normal visibility setting.
+  // Use the same original URI as the OSD, before local path translation.
+  for (auto& cached : KODI::Xbox::Subtitles::Cached(source))
+    paths.push_back(std::move(cached));
+#else
+  (void)source;
+#endif
   const int count = paths.size();
   {
     std::lock_guard<std::mutex> lock(m_subtitleLock);
@@ -140,6 +151,10 @@ void CNXDKPlayer::GetSubtitleStreamInfo(int index, SubtitleStreamInfo& info) con
     info.valid = true;
     const auto details = CUtil::GetExternalStreamDetailsFromFilename(m_subtitleMovie, m_subtitlePaths[index]);
     info.name = details.name;
+#ifdef KODI_XODK_APPLICATION
+    if (StringUtils::EndsWithNoCase(URIUtils::GetDirectory(m_subtitlePaths[index]), "\\SubtitleCache\\"))
+      info.name = KODI::Xbox::Subtitles::TrackName(m_subtitlePaths[index]);
+#endif
     info.language = details.language;
     info.flags = static_cast<StreamFlags>(details.flag);
     info.codecName = "SubRip";

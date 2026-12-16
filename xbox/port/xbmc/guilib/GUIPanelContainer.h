@@ -14,6 +14,7 @@
 */
 
 #include "GUIBaseContainer.h"
+#include <algorithm>
 
 /*!
  \ingroup controls
@@ -25,6 +26,17 @@ public:
   CGUIPanelContainer(int parentID, int controlID, float posX, float posY, float width, float height, ORIENTATION orientation, const CScroller& scroller, int preloadItems);
   ~CGUIPanelContainer(void) override;
   CGUIPanelContainer* Clone() const override { return new CGUIPanelContainer(*this); }
+
+  // Predict the first tile after CalculateLayout / SelectItem change grid dimensions.
+  int FirstItemAfterResize(int columns, int rows) const
+  {
+    if (columns <= 0 || rows <= 0 || m_items.empty())
+      return 0;
+    const int last = std::max(0, (static_cast<int>(m_items.size()) + columns - 1) / columns - rows);
+    const int row = GetSelectedItem() / columns;
+    const int offset = columns == 14 && m_itemsPerRow != columns ? m_compactOffset : GetOffset();
+    return columns * std::clamp(std::clamp(offset, 0, last), row - rows + 1, row);
+  }
 
   void Process(unsigned int currentTime, CDirtyRegionList &dirtyregions) override;
   void Render() override;
@@ -61,4 +73,5 @@ protected:
   unsigned int m_triggerTime{}, m_triggerStep{};
   int m_triggerDirection{};
   int m_itemsPerRow;
+  int m_compactOffset{};
 };

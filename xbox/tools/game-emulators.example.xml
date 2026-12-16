@@ -1,0 +1,7 @@
+<emulators>
+  <emulator platform="Game Boy Advance" name="XBoyAdvance v26" path="F:\Emulators\XBoyAdvance26\default.xbe" extensions=".gba" preferred="true" />
+  <emulator platform="Nintendo (NES)" name="MednafenX-NES v16" path="F:\Emulators\MednafenNES16\default.xbe" extensions=".nes|.zip" preferred="true" />
+  <emulator platform="Sega Genesis" name="NeoGensPlusGX v2" path="F:\Emulators\NeoGensPlusGX2\default.xbe" extensions=".md|.gen|.bin" preferred="true" />
+  <emulator platform="Super Nintendo" name="Snes9xbox v6b08" path="F:\Apps\Xbmc-Emustation\emustation\emulators\snes\default.xbe" extensions=".sfc|.smc" preferred="true" />
+  <emulator platform="PlayStation" name="PCSXBox v25" path="F:\Apps\Xbmc-Emustation\emustation\emulators\psx\default.xbe" extensions=".cue" preferred="true" />
+</emulators>

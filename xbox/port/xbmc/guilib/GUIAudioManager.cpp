@@ -36,6 +36,9 @@
 #include <mutex>
 #ifdef KODI_XODK_APPLICATION
 #include <SDL3/SDL.h>
+#include "Appearance.h"
+#include "MenuSounds.h"
+#include "KodiSounds.h"
 #include "utils/ComponentContainer.h"
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationVolumeHandling.h"
@@ -163,36 +166,42 @@ void CGUIAudioManager::FreeUnused()
 }
 
 #ifdef KODI_XODK_APPLICATION
-void CGUIAudioManager::PlaySkinSound(const std::string& name)
+bool CGUIAudioManager::PlaySkinSound(const std::string& name)
 {
   if (!m_bEnabled || name.empty())
-    return;
+    return false;
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   const int mode = settings->GetInt(CSettings::SETTING_AUDIOOUTPUT_GUISOUNDMODE);
   static bool first = true;
   if (first) { CLog::Log(LOGNOTICE, "First menu sound {} mode {}", name, mode); first = false; }
   if (mode == 0 /* Off */ || (mode == 1 /* Only when playback is idle */ &&
       CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->IsPlaying()))
-    return;
+    return false;
   const auto volume = CServiceBroker::GetAppComponents().GetComponent<CApplicationVolumeHandling>();
   const float gain = volume->GetVolumeRatio() * settings->GetInt(CSettings::SETTING_AUDIOOUTPUT_GUISOUNDVOLUME) / 100.0f;
   if (volume->IsMuted() || gain <= 0.0f)
-    return;
+    return false;
 
   const SDL_AudioSpec output{SDL_AUDIO_S16, 2, 48000};
   if (!m_menuStream)
   {
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
-      return;
+      return false;
     m_menuStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &output, nullptr, nullptr);
     if (!m_menuStream)
     {
       CLog::Log(LOGERROR, "Menu audio device: {}", SDL_GetError());
       SDL_QuitSubSystem(SDL_INIT_AUDIO);
-      return;
+      return false;
     }
   }
   auto found = m_menuSamples.find(name);
+  if (found == m_menuSamples.end() && !m_menuVoice.empty())
+  {
+    auto pcm = KODI::Xbox::MenuSounds::Render(m_menuVoice, name);
+    if (!pcm.empty())
+      found = m_menuSamples.emplace(name, std::move(pcm)).first;
+  }
   if (found == m_menuSamples.end())
   {
     std::vector<uint8_t> wav;
@@ -200,28 +209,63 @@ void CGUIAudioManager::PlaySkinSound(const std::string& name)
     if (file.LoadFile(URIUtils::AddFileToFolder(m_strMediaDir, name), wav) <= 0)
     {
       CLog::Log(LOGERROR, "Missing menu sound {}", name);
-      return;
+      return false;
     }
     SDL_AudioSpec format{};
     Uint8* samples = nullptr;
     Uint32 length = 0;
     if (!SDL_LoadWAV_IO(SDL_IOFromConstMem(wav.data(), wav.size()), true, &format, &samples, &length))
-      return;
+      return false;
     Uint8* pcm = nullptr;
     int bytes = 0;
     const bool converted = SDL_ConvertAudioSamples(&format, samples, length, &output, &pcm, &bytes);
     SDL_free(samples);
     if (!converted)
-      return;
+      return false;
     found = m_menuSamples.emplace(name, std::vector<uint8_t>(pcm, pcm + bytes)).first;
     SDL_free(pcm);
     CLog::Log(LOGNOTICE, "Loaded menu sample {} ({} bytes)", name, bytes);
   }
   SDL_SetAudioStreamGain(m_menuStream, gain);
   SDL_ClearAudioStream(m_menuStream);
-  SDL_PutAudioStreamData(m_menuStream, found->second.data(), found->second.size());
-  SDL_FlushAudioStream(m_menuStream);
-  SDL_ResumeAudioStreamDevice(m_menuStream);
+  return SDL_PutAudioStreamData(m_menuStream, found->second.data(), found->second.size()) &&
+         SDL_FlushAudioStream(m_menuStream) && SDL_ResumeAudioStreamDevice(m_menuStream);
+}
+
+bool CGUIAudioManager::PreviewResource(const std::string& directory)
+{
+  std::unique_lock<CCriticalSection> lock(m_cs);
+  if (g_audioContext.IsPassthroughActive() || m_strMediaDir.empty())
+    return false;
+  m_previewDirectory = directory;
+  const bool ok = Load();
+  m_previewDirectory.clear();
+  if (!ok)
+    return false;
+  const auto cue = m_actionSoundMap.find(ACTION_MOVE_DOWN);
+  return cue != m_actionSoundMap.end() && PlaySkinSound(cue->second);
+}
+
+bool CGUIAudioManager::PreviewMenuSounds(const std::string& voice)
+{
+  std::unique_lock<CCriticalSection> lock(m_cs);
+  if (m_strMediaDir.empty() || m_actionSoundMap.empty() || g_audioContext.IsPassthroughActive())
+    return false;
+  m_previewDirectory = "special://xbmc/addons/resource.uisounds.kodi/resources";
+  const bool ok = Load();
+  m_previewDirectory.clear();
+  if (!ok)
+  {
+    Load();
+    return false;
+  }
+  m_menuVoice = voice;
+  m_menuSamples.clear();
+  if (PlaySkinSound("click.wav"))
+    return true;
+  m_menuSamples.clear();
+  Load();
+  return false;
 }
 #endif
 
@@ -380,11 +424,24 @@ bool CGUIAudioManager::Load()
   std::unique_lock<CCriticalSection> lock(m_cs);
 #ifdef KODI_XODK_APPLICATION
   m_menuSamples.clear();
+  m_menuVoice = KODI::Xbox::Appearance::SoundVoice();
 #endif
   m_actionSoundMap.clear();
   m_windowSoundMap.clear();
 
   m_strMediaDir = GetSoundSkinPath();
+#ifdef KODI_XODK_APPLICATION
+  if (!m_strMediaDir.empty())
+  {
+    const auto dir = m_previewDirectory.empty() ? KODI::Xbox::KodiSounds::SelectedDirectory()
+                                                : m_previewDirectory;
+    if (!dir.empty())
+    {
+      m_menuVoice.clear();
+      m_strMediaDir = dir;
+    }
+  }
+#endif
   if (m_strMediaDir.empty())
     return true;
 

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GamePreview.h"
+#include "guilib/JpegIO.h"
+#include "GamePreviewAudio.h"
+#include "application/ApplicationComponents.h"
+#include "application/ApplicationPlayer.h"
+#include "application/ApplicationVolumeHandling.h"
+#include <SDL3/SDL.h>
 #include "platform/xbox/XboxMemoryBudget.h"
 
 #include "FileItem.h"
@@ -93,12 +99,29 @@ int64_t Seek(void* opaque, int64_t offset, int origin)
   return file.Seek(offset, origin & ~AVSEEK_FORCE);
 }
 
+// A trailer may start with several seconds of black. Sample the interior
+// so letterboxing and a few pixels of compression noise cannot pass a fade.
+bool HasPicture(const std::vector<uint8_t>& bgra)
+{
+  unsigned lit = 0;
+  for (unsigned y = height / 8; y < height * 7 / 8; y += 8)
+    for (unsigned x = width / 8; x < width * 7 / 8; x += 8)
+    {
+      const auto* p = &bgra[4 * (width * y + x)];
+      if (p[0] + p[1] * 2 + p[2] > 4 * 48 && ++lit >= 24)
+        return true;
+    }
+  return false;
+}
+
 struct Decoder
 {
   XFILE::CFile file;
   AVIOContext* io{};
   AVFormatContext* format{};
   AVCodecContext* codec{};
+  AVCodecContext* audio{};
+  AVFrame* samples{};
   AVPacket* packet{};
   AVFrame* frame{};
   SwsContext* scaler{};
@@ -107,6 +130,8 @@ struct Decoder
     sws_freeContext(scaler);
     av_frame_free(&frame);
     av_packet_free(&packet);
+    av_frame_free(&samples);
+    avcodec_free_context(&audio);
     avcodec_free_context(&codec);
     avformat_close_input(&format);
     if (io) av_freep(&io->buffer);
@@ -120,6 +145,14 @@ std::vector<std::string> CGamePreview::CandidatePaths(const CFileItem& item)
   return Candidates(item);
 }
 
+bool CGamePreview::Thumbnail(const std::string& path, const std::string& target)
+{
+  auto frame = std::make_shared<Frames>();
+  Decode({path}, frame, false, true);
+  return frame->serial && CJpegIO::CreateThumbnailFromSurface(
+      frame->pixels.data(), width, height, XB_FMT_A8R8G8B8, width * 4, target);
+}
+
 bool CGamePreview::CanDecode(const std::string& path)
 {
   auto frames = std::make_shared<Frames>();
@@ -130,16 +163,75 @@ bool CGamePreview::CanDecode(const std::string& path)
 CGamePreview::CGamePreview() = default;
 CGamePreview::~CGamePreview() { Clear(); }
 
+// The window owns the SDL device. Only decoded PCM crosses the worker boundary.
+void CGamePreview::StopAudio()
+{
+  if (!m_audio) return;
+  SDL_ClearAudioStream(m_audio);
+  SDL_DestroyAudioStream(m_audio);
+  m_audio = nullptr;
+  SDL_QuitSubSystem(SDL_INIT_AUDIO);
+}
+
+void CGamePreview::PumpAudio()
+{
+  if (!m_frames->withAudio || !m_serial) return;
+  auto& components = CServiceBroker::GetAppComponents();
+  const auto player = components.GetComponent<CApplicationPlayer>();
+  const auto volume = components.GetComponent<CApplicationVolumeHandling>();
+  const float gain = !volume || volume->IsMuted() || (player && player->IsPlaying())
+                         ? 0.0f : volume->GetVolumeRatio();
+  if (gain <= 0.0f)
+  {
+    StopAudio();
+    std::lock_guard<std::mutex> lock(m_frames->mutex);
+    m_frames->samples.clear();
+    return;
+  }
+  if (m_audio) SDL_SetAudioStreamGain(m_audio, gain);
+  int rate;
+  {
+    std::lock_guard<std::mutex> lock(m_frames->mutex);
+    if (m_frames->samples.empty()) return;
+    rate = m_frames->sampleRate;
+    m_samples.swap(m_frames->samples);
+  }
+  if (!m_audio && SDL_InitSubSystem(SDL_INIT_AUDIO))
+  {
+    const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, rate};
+    m_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    if (!m_audio)
+      SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    else
+    {
+      SDL_SetAudioStreamGain(m_audio, gain);
+      CLog::Log(LOGNOTICE, "Games preview audio opened at {} Hz", rate);
+    }
+  }
+  // Discard stale sound if the output stalled. Never let it follow the next tile.
+  if (m_audio && SDL_GetAudioStreamQueued(m_audio) > rate * 2)
+    SDL_ClearAudioStream(m_audio);
+  if (!m_audio || !SDL_PutAudioStreamData(m_audio, m_samples.data(), m_samples.size() * sizeof(float)) ||
+      !SDL_ResumeAudioStreamDevice(m_audio))
+  {
+    CLog::Log(LOGWARNING, "Games preview audio unavailable: {}", SDL_GetError());
+    m_frames->withAudio = false;
+    StopAudio();
+  }
+  m_samples.clear();
+}
+
 void CGamePreview::Clear()
 {
   if (m_frames) m_frames->cancel = true;
+  StopAudio();
   m_frames.reset();
   m_texture.reset();
   m_path.clear();
   m_serial = 0;
 }
 
-void CGamePreview::Focus(const CFileItem* item, bool immediate)
+void CGamePreview::Focus(const CFileItem* item, bool immediate, bool smallTile, bool fullWall)
 {
   if (!item || item->GetPath() != m_path)
   {
@@ -149,7 +241,18 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
     m_since = Clock::now();
   }
   if (m_frames && m_frames->ended)
+  {
+    StopAudio();
     m_texture.reset();
+  }
+  else if (m_frames)
+  {
+    // The XODK flip can busy-wait until vblank. Leave the low-priority
+    // decoder part of the frame before we enter that wait.
+    if (fullWall)
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    PumpAudio();
+  }
   if (!m_frames && (immediate || Clock::now() - m_since >= std::chrono::milliseconds(1200)))
   {
     if (m_worker.valid() && m_worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -165,6 +268,14 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
       m_frames->ended = true;
       return;
     }
+    // At 720p a 14-column cell is only 91 pixels wide. Avoid keeping two
+    // 256 x 192 conversion buffers and a padded 256 x 256 texture for it.
+    if (!immediate && smallTile && KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024)
+    {
+      m_frames->width = 128;
+      m_frames->height = 96;
+    }
+    m_frames->withAudio = !immediate;
     // Keep the active preview independent of the library thumbnail job queue.
     std::vector<std::string> versions{m_path};
     const auto& others = item->GetProperty("game.other");
@@ -172,8 +283,12 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
       versions.push_back(others[i]["path"].asString());
     m_worker = std::async(
         std::launch::async,
-        [paths = Candidates(*item), versions = std::move(versions), frames = m_frames]() mutable
+        [paths = Candidates(*item), versions = std::move(versions), frames = m_frames, fullWall]() mutable
         {
+          // Keep preview decoding in the gaps between UI frames on the
+          // single-core Xbox. This worker is dedicated to one preview.
+          if (fullWall && !SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW))
+            CLog::Log(LOGWARNING, "Games preview priority unchanged: {}", SDL_GetError());
           const auto choices = ReadPreviewChoices(versions);
           for (auto it = versions.rbegin(); it != versions.rend(); ++it)
           {
@@ -201,7 +316,7 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
   }
 }
 
-void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe)
+void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe, bool firstOnly)
 {
   for (const auto& path : paths)
   {
@@ -238,13 +353,47 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     d.codec->thread_count = 1;
     d.codec->max_pixels = 1920 * 1080;
     if (avcodec_open2(d.codec, decoder, nullptr) < 0) continue;
-    if (!probe) CLog::Log(LOGNOTICE, "Games preview opened {}", path);
+    if (!probe && !firstOnly) CLog::Log(LOGNOTICE, "Games preview opened {}", path);
     d.frame = av_frame_alloc();
     if (!d.frame) return;
+    // XMV exposes audio streams only after the first packet. Scan/repair probes
+    // and the full-screen gameplay screensaver must never open audio.
+    const AVCodec* soundCodec{};
+    int sound = frames->withAudio
+                    ? av_find_best_stream(d.format, AVMEDIA_TYPE_AUDIO, -1, video, &soundCodec, 0)
+                    : -1;
+    if (sound >= 0)
+    {
+      const auto* params = d.format->streams[sound]->codecpar;
+      d.audio = avcodec_alloc_context3(soundCodec);
+      d.samples = av_frame_alloc();
+      if (!d.audio || !d.samples || avcodec_parameters_to_context(d.audio, params) < 0 ||
+          avcodec_open2(d.audio, soundCodec, nullptr) < 0)
+        sound = -1;
+    }
+    auto decodeAudio = [&](const AVPacket* packet) {
+      if (avcodec_send_packet(d.audio, packet) < 0) return;
+      while (!frames->cancel && avcodec_receive_frame(d.audio, d.samples) == 0)
+      {
+        const auto& f = *d.samples;
+        std::lock_guard<std::mutex> lock(frames->mutex);
+        if (!PreviewAudio::Append(frames->samples, frames->sampleRate, f))
+        {
+          sound = -1;
+          break;
+        }
+      }
+    };
     const double fps = av_q2d(av_guess_frame_rate(d.format, stream, nullptr));
     const double step = std::isfinite(fps) && fps >= 1 && fps <= 120 ? 1.0 / fps : 1.0 / 30;
+    // Only seek in indexed MP4 stills. Keep XMV's first packet and leave
+    // the decoder probe and the wall's timed playback path unchanged.
+    const auto stillDeadline = Clock::now() + std::chrono::milliseconds(650);
+    bool attemptedSeek = false;
     double last = -step, first = NAN, lastShown = -1;
     Clock::time_point start;
+    const unsigned width = frames->width;
+    const unsigned height = frames->height;
     std::vector<uint8_t> pixels(probe ? 0 : width * height * 4);
     bool eof = false;
     while (!frames->cancel)
@@ -257,11 +406,13 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
         if (status < 0)
         {
           eof = true;
+          if (sound >= 0 && frames->withAudio) decodeAudio(nullptr);
           avcodec_send_packet(d.codec, nullptr);
         }
         else
         {
           if (d.packet->stream_index == video) status = avcodec_send_packet(d.codec, d.packet);
+          else if (d.packet->stream_index == sound && frames->withAudio) decodeAudio(d.packet);
           av_packet_unref(d.packet);
           if (status < 0) break;
         }
@@ -279,13 +430,20 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
         if (relative >= last && relative < t + 2) t = relative;
       }
       last = t;
-      if (t - lastShown < 1.0 / 16) continue;
+      if (firstOnly && frames->serial && Clock::now() >= stillDeadline)
+        return;
+      if (t - lastShown < (firstOnly ? 0.15 : 1.0 / 16)) continue;
       if (lastShown < 0) start = Clock::now();
       const auto due = start + std::chrono::milliseconds(static_cast<int64_t>(t * 1000));
-      while (!frames->cancel && Clock::now() < due)
+      while (!firstOnly && !frames->cancel && Clock::now() < due)
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
       if (frames->cancel) return;
-      if (lastShown >= 0 && Clock::now() - due > std::chrono::milliseconds(150)) continue;
+      if (!firstOnly && lastShown >= 0 && Clock::now() - due > std::chrono::milliseconds(150))
+      {
+        // Recover after a missed deadline instead of dropping every remaining frame.
+        start += Clock::now() - due;
+        continue;
+      }
       auto* f = d.frame;
       d.scaler = sws_getCachedContext(d.scaler, f->width, f->height, static_cast<AVPixelFormat>(f->format),
                                       width, height, AV_PIX_FMT_BGRA, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
@@ -293,22 +451,59 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
       uint8_t* dest[] = {pixels.data(), nullptr, nullptr, nullptr};
       int pitch[] = {width * 4, 0, 0, 0};
       if (sws_scale(d.scaler, f->data, f->linesize, 0, f->height, dest, pitch) != static_cast<int>(height)) return;
+      if (firstOnly && !HasPicture(pixels))
+      {
+        if (!frames->serial)
+        {
+          frames->pixels = pixels;
+          ++frames->serial;
+        }
+        if (!attemptedSeek && URIUtils::HasExtension(path, ".mp4") &&
+            d.format->duration > 4 * AV_TIME_BASE)
+        {
+          attemptedSeek = true;
+          const auto offset = std::min<int64_t>(5 * AV_TIME_BASE, d.format->duration / 3);
+          const auto key = av_rescale_q(offset, AVRational{1, AV_TIME_BASE}, stream->time_base);
+          // Seek forward first. A long GOP can otherwise land back on
+          // the opening fade and consume the entire still budget.
+          if (av_seek_frame(d.format, video, key, 0) == 0 ||
+              av_seek_frame(d.format, video, key, AVSEEK_FLAG_BACKWARD) == 0)
+          {
+            avcodec_flush_buffers(d.codec);
+            eof = false;
+            first = NAN;
+            last = -step;
+            lastShown = -1;
+            continue;
+          }
+        }
+        if (t >= 2)
+          return;
+        lastShown = t;
+        continue;
+      }
       const auto sar = av_guess_sample_aspect_ratio(d.format, stream, f);
       std::lock_guard<std::mutex> lock(frames->mutex);
       frames->aspect = float(f->width) / f->height * (sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1);
       frames->pixels.swap(pixels);
-      if (pixels.empty()) pixels.resize(width * height * 4);
       ++frames->serial;
+      if (firstOnly) return;
+      if (pixels.empty()) pixels.resize(width * height * 4);
       if (frames->serial == 1) CLog::Log(LOGNOTICE, "Games preview decoded {}", path);
       lastShown = t;
     }
     if (lastShown >= 0) return;
+    std::lock_guard<std::mutex> lock(frames->mutex);
+    frames->samples.clear();
+    frames->sampleRate = 0;
   }
 }
 
 bool CGamePreview::Draw(const std::string& path, const CRect& bounds)
 {
   if (!m_frames || path != m_path) return false;
+  const unsigned width = m_frames->width;
+  const unsigned height = m_frames->height;
   {
     std::lock_guard<std::mutex> lock(m_frames->mutex);
     if (m_frames->ended) return false;

@@ -11351,15 +11351,17 @@ std::string CGUIInfoManager::GetMultiInfoItemLabel(const CFileItem *item, int co
       }
       case LISTITEM_ART:
 #ifdef KODI_XODK_APPLICATION
-        if (info.GetData3() == "compactgamewall")
+        if (info.GetData3() == "densegamewall" || info.GetData3() == "compactgamewall" ||
+            info.GetData3() == "largegamewall" ||
+            info.GetData3() == "largeregulargamewall" || info.GetData3() == "gamewall")
         {
           auto path = item->GetArt("wall");
           if (path.empty())
             path = item->GetArt("icon");
           if (StringUtils::StartsWith(path, "image://gamewall@"))
             path = CURL(path).GetHostName();
-          if (URIUtils::IsDOSPath(path))
-            return CTextureUtils::GetWrappedImageURL(path, "compactgamewall");
+          if (URIUtils::IsDOSPath(path) && URIUtils::HasExtension(path, ".png|.jpg|.jpeg|.tbn"))
+            return CTextureUtils::GetWrappedImageURL(path, info.GetData3());
           return path;
         }
 #endif

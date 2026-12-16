@@ -13,6 +13,8 @@
 #ifdef KODI_XODK_APPLICATION
 #include "messaging/ApplicationMessenger.h"
 #include "peripherals/Peripherals.h"
+#include "guilib/GUIWindowManager.h"
+#include "programs/GUIWindowPrograms.h"
 #endif
 #include "URL.h"
 #include "commons/ilog.h"
@@ -35,10 +37,20 @@
 
 namespace
 {
-enum class GamePoster { None, Small, Full, Wall, CompactWall };
+enum class GamePoster { None, Small, Full, Wall, CompactWall, DenseWall, LargeWall, LargeRegularWall };
+
+bool IsWall(GamePoster poster)
+{
+  return poster == GamePoster::Wall || poster == GamePoster::CompactWall ||
+         poster == GamePoster::DenseWall || poster == GamePoster::LargeWall ||
+         poster == GamePoster::LargeRegularWall;
+}
 
 GamePoster XboxPosterType(const std::string& path)
 {
+  if (StringUtils::StartsWith(path, "image://largegamewall@")) return GamePoster::LargeWall;
+  if (StringUtils::StartsWith(path, "image://largeregulargamewall@")) return GamePoster::LargeRegularWall;
+  if (StringUtils::StartsWith(path, "image://densegamewall@")) return GamePoster::DenseWall;
   if (StringUtils::StartsWith(path, "image://compactgamewall@")) return GamePoster::CompactWall;
   if (StringUtils::StartsWith(path, "image://gamewall@")) return GamePoster::Wall;
   if (!URIUtils::IsDOSPath(path)) return GamePoster::None;
@@ -89,7 +101,7 @@ bool CImageLoader::DoWork()
   const bool smallGamePoster = poster == GamePoster::Small;
   const bool fullGamePoster = poster == GamePoster::Full;
   const bool nativeIcon = URIUtils::IsDOSPath(texturePath) && URIUtils::HasExtension(texturePath, ".xbe|.xbx");
-  const bool wall = poster == GamePoster::Wall || poster == GamePoster::CompactWall;
+  const bool wall = IsWall(poster);
   if (wall)
     loadPath = CURL(texturePath).GetHostName();
   else if (m_use_cache && !smallGamePoster && !fullGamePoster && !nativeIcon)
@@ -105,9 +117,41 @@ bool CImageLoader::DoWork()
     unsigned int height = CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight();
     if (wall)
     {
-      // Small shows 45 tiles. Limit its decode independently of the full cover
-      // and use a distinct texture key so switching back restores detail.
-      width = height = poster == GamePoster::CompactWall ? 64 : 128;
+      // Estuary's fitted artwork rectangles in output pixels. libjpeg stops
+      // at the first scale that fills either axis. Keep each tier under a
+      // distinct cache key so a resize never stretches a previous decode.
+      unsigned int w = 218, h = 166; // Medium and Recently played
+      // Mixed walls can contain standalone N64 PNGs as well. At 475 x 335
+      // a 124px request keeps 238 x 168 pixels, which pads to 256 x 256.
+      // A 96px request keeps 119 x 84, enough for the small 720p tile.
+      const bool smallN64 = poster == GamePoster::CompactWall &&
+          StringUtils::EndsWithNoCase(URIUtils::GetDirectory(loadPath), "\\Media\\Cbagys3DArt\\");
+      if (poster == GamePoster::CompactWall && !smallN64)
+      {
+        w = 124;
+        h = 106;
+      }
+      else if (poster == GamePoster::DenseWall || smallN64)
+      {
+        // A 283 x 207 SNES JPEG decodes to 107 x 78 at 3/8, covering
+        // the 14-column cell without crossing the 128-pixel texture edge.
+        w = 96;
+        h = 76;
+      }
+      else if (poster == GamePoster::LargeWall)
+      {
+        // The native 200 x 283 posters are close to the 720p tile size.
+        // Keep all their detail instead of scaling twice for the large grid.
+        w = 200;
+        h = 283;
+      }
+      else if (poster == GamePoster::LargeRegularWall)
+      {
+        w = 292;
+        h = 283;
+      }
+      width = std::max(1u, (w * width + 1279) / 1280);
+      height = std::max(1u, (h * height + 719) / 720);
     }
     else if (fullGamePoster)
     {
@@ -124,8 +168,11 @@ bool CImageLoader::DoWork()
         // to a supported scale, and the Xbox renderer pads to powers of two.
         // Leave room for the Home widget to come back while the wall's
         // textures and the selected game's decoder are being released.
-        width = 48;
-        height = 64;
+        // For 64 x 91 Xbox posters libjpeg rounds 48 x 64 up to 48 x 69,
+        // costing a 64 x 128 texture. Five eighths fits one 64 x 64 texture.
+        const bool compact = poster == GamePoster::CompactWall || poster == GamePoster::DenseWall;
+        width = compact ? 40 : 48;
+        height = compact ? 56 : 64;
       }
     }
     m_texture = CTexture::LoadFromFile(loadPath, width, height);
@@ -235,6 +282,50 @@ void CGUILargeTextureManager::CleanupUnusedImages(bool immediately)
   }
 }
 
+bool CGUILargeTextureManager::PrefetchWallCover(const std::string& path)
+{
+  if (!IsWall(XboxPosterType(path)))
+    return false;
+  std::unique_lock<CCriticalSection> lock(m_listSection);
+  for (auto* image : m_allocated)
+  {
+    if (image->GetPath() == path)
+    {
+      image->AddRef();
+      return true;
+    }
+  }
+  // Reuse an already rendered larger version of the same local poster.
+  // Texture arrays hold shared references to the GPU textures. Never promote
+  // a Small texture into a larger slot, or publish a second queued request.
+  const bool compact = XboxPosterType(path) == GamePoster::CompactWall;
+  if (compact || XboxPosterType(path) == GamePoster::Wall)
+  {
+    const std::string suffix = path.substr(path.find('@'));
+    const auto medium = "image://gamewall" + suffix;
+    const auto large = "image://largegamewall" + suffix;
+    for (auto* image : m_allocated)
+    {
+      if (((!compact || image->GetPath() != medium) && image->GetPath() != large) ||
+          image->GetTexture().size() != 1)
+        continue;
+      if (std::any_of(m_queued.begin(), m_queued.end(),
+                      [&](const auto& job) { return job.second->GetPath() == path; }))
+        break;
+      auto* alias = new CLargeTexture(path);
+      alias->ShareTexture(*image);
+      m_allocated.push_back(alias);
+      return true;
+    }
+  }
+  // Bound speculative work behind real requests. QueueImage coalesces
+  // duplicate paths and the normal visible path can promote a pending job.
+  if (m_queued.size() >= (XboxPosterType(path) == GamePoster::LargeWall ? 6u : 14u))
+    return false;
+  QueueImage(path, false);
+  return true;
+}
+
 // if available, increment reference count, and return the image.
 // else, add to the queue list if appropriate.
 bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &texture, bool firstRequest, const bool useCache)
@@ -258,7 +349,13 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
   {
 #ifdef KODI_XODK_APPLICATION
     const bool gui = CServiceBroker::GetAppMessenger()->IsProcessThread();
-    if (gui && CServiceBroker::GetPeripherals().IsTriggerDown())
+    // The ordinary synchronous path can hold the UI for a whole size
+    // change. Keep excess requests cancellable between frames.
+    auto* programs = gui && IsWall(XboxPosterType(path))
+                         ? CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS)
+                         : nullptr;
+    if ((programs && programs->DeferResizingCover()) ||
+        (gui && CServiceBroker::GetPeripherals().IsTriggerDown()))
     {
       if (firstRequest)
         QueueImage(path, false);
@@ -339,7 +436,7 @@ void CGUILargeTextureManager::ReleaseImage(const std::string &path, bool immedia
     if (image->GetPath() == path)
     {
       const auto poster = XboxPosterType(path);
-      immediately |= poster == GamePoster::Wall || poster == GamePoster::CompactWall;
+      immediately |= IsWall(poster);
       if (image->DecrRef(immediately) && immediately)
         m_allocated.erase(it);
       return;

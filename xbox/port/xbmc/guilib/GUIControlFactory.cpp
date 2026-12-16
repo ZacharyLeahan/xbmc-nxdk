@@ -39,6 +39,7 @@ public:
   void UpdateInfo(const CGUIListItem* item) override
   {
     CGUIImage::UpdateInfo(item);
+    m_hasSave = item && item->GetProperty("game.savebadge").asBoolean();
     m_game = item && item->IsFileItem() ? static_cast<const CFileItem*>(item)->GetPath() : "";
   }
   void Process(unsigned int now, CDirtyRegionList& regions) override
@@ -52,10 +53,15 @@ public:
   void Render() override
   {
     auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
-    if (!window || !window->DrawGamePreview(m_game, CRect(m_posX, m_posY, m_posX+m_width, m_posY+m_height)))
+    const CRect bounds(m_posX, m_posY, m_posX+m_width, m_posY+m_height);
+    const bool preview = window && window->DrawGamePreview(m_game, bounds);
+    if (!preview)
       CGUIImage::Render();
+    if (window && m_hasSave)
+      window->DrawSaveBadge(preview ? bounds : m_texture->GetRenderRect());
   }
 private:
+  bool m_hasSave{};
   std::string m_game;
   unsigned m_lastFrame{};
 };
@@ -93,6 +99,19 @@ private:
 
 using namespace KODI;
 using namespace KODI::GUILIB;
+
+namespace
+{
+// Normal Kodi labels disable scrolling after a few loops, even when
+// subsequent selections replace the text. Keep opt-in tickers running.
+class CContinuousLabel final : public CGUILabelControl
+{
+public:
+  using CGUILabelControl::CGUILabelControl;
+  CContinuousLabel* Clone() const override { return new CContinuousLabel(*this); }
+  void EnableContinuousScroll() { m_label.SetScrollLoopCount(~0u); }
+};
+} // namespace
 
 typedef struct
 {
@@ -1318,8 +1337,18 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       }
       else
       {
-        control = new CGUILabelControl(parentID, id, posX, posY, width, height, labelInfo,
-                                       wrapMultiLine, bHasPath);
+        bool continuous = false;
+        XMLUtils::GetBoolean(pControlNode, "scrollcontinuous", continuous);
+        if (continuous && scrollValue == CGUIControl::ALWAYS)
+        {
+          auto* ticker = new CContinuousLabel(parentID, id, posX, posY, width, height, labelInfo,
+                                              wrapMultiLine, bHasPath);
+          ticker->EnableContinuousScroll();
+          control = ticker;
+        }
+        else
+          control = new CGUILabelControl(parentID, id, posX, posY, width, height, labelInfo,
+                                         wrapMultiLine, bHasPath);
         static_cast<CGUILabelControl*>(control)->SetInfo(content);
         static_cast<CGUILabelControl*>(control)->SetWidthControl(
             minWidth, (scrollValue == CGUIControl::ALWAYS));

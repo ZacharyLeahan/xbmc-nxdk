@@ -6,6 +6,36 @@ Original Xbox builds start in this directory. See the [Games artwork guide](GAME
 
 The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. The [SDK revisions table](../README.md#xbox-sdk-revisions) lists the release and commit used for each build. See the [Kodi4Xbox NXDK roadmap comparison](KODI4XBOX-PARITY.md), [Redux feature progress](REDUX-PARITY.md), [XBMC4Gamers feature progress](XBMC4GAMERS-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
 
+## Xbox add-ons
+
+In the XODK application, open **Home → gear → Add-ons → Xbox add-ons**.
+Press **A** to open an item, **White** to see its source or requirements and
+**B** to go back. Built-in tools update with the dashboard. Hiding one
+affects the current profile. Bring it back through **Manage shortcuts**.
+
+| To do this | Choose | What to expect |
+| --- | --- | --- |
+| Install a game | Get games | Check the source, memory requirement, size and release notes. Install a verified download or a [matching local ZIP](ADDON-PARITY.md#verified-offline-game-packages). |
+| Fill gaps on the wall | Find game artwork and previews | Review matches from [local packs](ADDON-PARITY.md#local-xbox-artwork-installer-interoperability). Existing choices stay in place. |
+| Change a Kodi button | Controller shortcuts | Pick a screen and a button, review the change and save. Back stays available. Game controls are unchanged. |
+| Listen with MilkDrop | Internet radio | Choose a station or [supply a playlist](ADDON-PARITY.md#internet-radio). Use a direct HTTPS MP3 stream. |
+| Watch your server library | Jellyfin | Use [Quick Connect](ADDON-PARITY.md#jellyfin) over HTTP on a trusted private network. The Xbox must be able to decode the original file. |
+| Install a disc backup | Install Xbox disc image | Select an owned XISO or the first of its numbered parts. Check free space and confirm a new folder. |
+| Protect progress | Save backups | Verify the backup before restoring. **Backups belong to the profile. Restore changes the shared Xbox save for everyone.** |
+| Add subtitles | OpenSubtitles | During a video open Subtitle settings → Download subtitle. [Online search needs a private API key](ADDON-PARITY.md#opensubtitles). Cached tracks work offline. |
+| Check the forecast | Weather | Choose a city and confirm the result. Switch between up to three saved forecasts offline. |
+| Change the look or sound | Themes and visualizations | Try an Estuary palette, a menu sound pack or a classic MilkDrop preset. Let the palette preview expire to undo it. |
+
+**Installed** brings together managed games and resource packs. Open a game to
+check its launcher, disable it or move it to a recoverable backup. This keeps
+its disk space in use. **Available game updates** lists managed games only.
+A previous verified version can be selected again from disk. The catalog
+does not take over unrelated games or update the dashboard.
+
+See the [ten workflow results](ADDON-PARITY.md#acceptance-matrix) for exact
+hardware evidence and limitations. These tools use native code and resources.
+A Python add-on from another dashboard will still need a compatible interpreter.
+
 ## Build the Xbox application
 
 Both Xbox build scripts use Python and Pillow (9.2 or newer) to render the Kodi Omega boot splash with the platform name and the packaged version. Install Pillow in the Python environment used by the build (`python3 -m pip install "Pillow>=9.2"`).
@@ -204,9 +234,13 @@ From Home, choose **Play → All games** for the mixed library, or choose a plat
 
 **Snowboard Kids 2 (USA)** shows **Xbox port available** on its existing Nintendo 64 entry when Play recognizes a local, big-endian USA `.z64`. Press **A** to play with the emulator or **X** to **Set up port**. Setup reuses the indexed ROM. Choose your locally built `game.xbe` or use **How to build it** for the guide. You can also put the build in `E:\KodiPorts\SK2\game.xbe` to skip the picker. Confirm the launcher download and select **Start game**. Press Start in the launcher for the race mod selector. After that, **A** launches the version you last played and **X** opens **Change version**. [Private build instructions](https://github.com/ZacharyLeahan/snowboardkids2-recomp-nxdk/blob/xbox-launcher-v0.1.0/xbox/README.md#rom-free-launcher-and-local-gameplay-build) · [Original Xbox test results](tools/native-ports/RESULTS.md)
 
-Open **Play → Get games**, beside **All games**, to browse the catalog. Games available to install or update appear first. Installed catalog games stay in the list with an **Installed** badge on both the Xbox and phone. Choose **Super Mario War** or **Neverball** and select **Install and play**. Neverball requires a 128 MB Xbox. Both games include their own data. Kodi verifies the package and opens the game. Installed games appear in All games and, after launch, Recently played.
+Open **Play → Get games**, beside **All games**, to browse the catalog. Games available to install or update appear first. Installed catalog games stay in the list with an **Installed** badge on both the Xbox and phone. Choose **AssaultCube**, **Brick & Mortal**, **Super Mario War** or **Neverball** and select **Install and play**. Neverball requires a 128 MB Xbox. These games include their own data. Kodi verifies the package and opens the game. Installed games appear in All games and, after launch, Recently played.
 
 Choose **Check for game updates** in the wall’s Options menu. Kodi checks the [release catalog](xodk/application/nativeports/releases.json) and can show just the games with updates. An installed standalone game with an **Update available** badge has two actions: **A** plays the installed version and **X** opens the update. **Release notes** in the download dialog shows the GitHub notes for that exact tag. Browsing and reading those notes use the bundled or last checked catalog.
+
+[AssaultCube Prototype 4](https://github.com/ZacharyLeahan/assaultcube-nxdk/releases/tag/xbox-prototype-4) is an early XODK port. Press **Start** for an offline bot match on ac_desert. Private LAN play works with stock Windows clients. A manual copy can still be played. To install the verified build alongside it, highlight AssaultCube in Get games and choose **White → Install catalog version**. For offline installation, put the published ZIP in the active profile as `GamePackages/assaultcube.zip` and choose **Xbox add-ons → Get games → AssaultCube → Verify and install local ZIP**.
+
+For a published AssaultCube tag, including a prerelease, run `python xbox/tools/native-ports/prepare_assaultcube.py TAG PATH_TO/AssaultCube-Xbox.zip` with GitHub CLI installed. Review the catalog and bundled cover together before committing. [Test results and artwork credits](tools/native-ports/RESULTS.md#assaultcube-prototype-4)
 
 To map a new Neverball release, download its complete Xbox ZIP and run `python xbox/tools/native-ports/prepare_neverball.py TAG PATH_TO_ZIP` in the Omega checkout with the GitHub CLI installed. This checks the published asset digest, verifies the package layout, and copies the tagged release notes into the catalog. Review and publish the changed `releases.json` to make the update available to Xboxes on their next check.
 

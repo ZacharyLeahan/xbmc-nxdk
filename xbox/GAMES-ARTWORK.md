@@ -2,6 +2,24 @@
 
 The Games browser groups installations by title and original platform. Local posters, emulator media packs and profile artwork can supply a cover. The wall requests a smaller decode than the detail view so several rows fit in memory. Omega recognizes JPEG and PNG by their signatures, including PNG images with a JPG or TBN extension.
 
+## Scan every installed game
+
+Choose **Settings → Add-ons → Xbox add-ons → Find game artwork and previews**.
+Choose **All installed games** for everything outside the current page as well,
+or select one platform to finish sooner. Counts exclude downloadable games.
+For an offline profile pack put matching files in the profile's
+`GameMedia/xbox/boxart` and `GameMedia/xbox/videos` directories. For example,
+use `Omega Test Disc.jpg` and `Omega Test Disc.mp4`. Substitute the platform
+directory such as `nes` or `snes` for other systems. No game files need to move.
+The review list shows a decoded first frame for compatible clips when scratch
+space is available. It prepares at most 32 stills per page and discards the
+temporary files when you leave the list.
+ The scan reads one indexed game at a time. **Preview exact
+matches** shows thumbnails before assignment. Choose **Apply exact matches** to
+save the whole batch or select a single candidate for review. A missing file
+behind an existing profile choice needs manual repair from its game tile. The
+whole-library action preserves that choice.
+
 ## Audit thumbnails and gameplay previews with a controller
 
 Open **Play → All games**, press Left from the first column, and choose **Audit game media** below **Update library**. Open a console or apply a filter first to scan just that view. You can cancel during the scan.
@@ -21,6 +39,7 @@ Run the tools from a PC with Python 3. Image preparation and verification also r
 - Run `python xbox/tools/index-emulators.py HOST emulators.tsv` to index recognized installations and artwork. Inspect the output before copying it into the active profile. Back up a customized catalog before regenerating it.
 - Run `python xbox/tools/index-cartridge-art.py HOST cartridge-art.tsv` to match installed media for the separate NES, SNES and Nintendo 64 libraries. The UTF-8 file accepts one installation path and one artwork path per line, separated by a tab. Both use Xbox drive paths. You can also add entries for native installations missing a poster. Copy the file into the profile and restart Omega.
 - The seventh field of an `emulators.tsv` entry holds its gameplay clip. For standalone cartridges and native games, add a UTF-8 `game-previews.tsv` to the active profile. Each line contains the full Xbox launch path, a tab, and the full Xbox video path. An entry overrides the preview for that installation. Restart Omega to read the file. A grouped game can play a clip from another installed version. When no candidate plays, the wall keeps the cover visible.
+- After 1.2 seconds on a game, its thumbnail plays the clip with sound if a supported mono or stereo track is available. Preview audio follows Kodi volume and mute, yields to active playback and stops when you change selection or leave the wall. Full-screen **Browse gameplay** and the idle screensaver stay silent.
 - For CoinOPS NES collections, `prepare-nes-wall.py` accepts a CSV with columns `ROM` and `selected artwork`. Supply the ROM filename and absolute FTP path to its image. Upload the output folders `nes-wall` and `nes-covers` to the profile.
 - Run `python xbox/tools/audit-emulator-art.py HOST /F/Kodi-Omega-Parity/portable_data/userdata report.csv`, adjusting the profile path for your installation. This read-only check downloads each distinct image once and reports its actual format and dimensions alongside every catalog entry. It returns a failure status for missing or unreadable artwork. Native games and the separate cartridge libraries have independent indexes.
 
@@ -49,3 +68,69 @@ For Sega 32X, the indexer recognizes a tested CoinOPS Sega core by its SHA-256 f
 For Master System cartridges, the indexer also recognizes the tested CoinOPS `SMScore.xbe` build. On a physical Xbox, launching a cartridge through the front end produced an initialization error. Launching the same archive from the Games wall through this core reached gameplay. The indexer keeps the existing route for other core builds and paths too long for the core.
 
 For homebrew or prototypes without published covers, a title screen from the exact build makes a useful alternative. Game covers, screenshots and personal catalogs stay in the user profile. See the [platform logo credits](GAME-LOGO-CREDITS.md) for the marks shipped with the skin.
+
+### Get homebrew title images
+
+In Xbox add-ons → Find game artwork and previews, scan Xbox games. If a
+matching title still needs a thumbnail, **Get homebrew title images** offers a
+small starter pack without a manual index. Confirm to cache both title screens
+from the game authors' public GitHub repositories. This fixed list avoids
+building a web query from your library. Existing verified files are reused.
+Check Preview exact matches before applying. Local choices keep priority.
+
+* [Brick & Mortal](https://github.com/kooscode/brick_and_mortal/blob/23379cb944a44d1849f4c04f256160a46cf9b73c/docs/images/title.jpg)
+  by kooscode, repository marked Unlicense.
+* [Neverball](https://github.com/ZacharyLeahan/neverball-nxdk/blob/c8f2b062aa811c02cf081f3ffa4cd9019fbf72e3/doc/images/readme/neverball-title.jpg)
+  by the Neverball contributors, Xbox port by Zach Leahan.
+  [Project licensing and exceptions](https://github.com/ZacharyLeahan/neverball-nxdk/blob/c8f2b062aa811c02cf081f3ffa4cd9019fbf72e3/LICENSE.md)
+  describe GPL-2.0-or-later with separate notices for assets.
+
+Only URLs, sizes and digests ship here. The original title screens use a
+landscape layout. The Xbox still accepts your own packs.
+
+### Fetch missing assets from a verified pack
+
+The **Download missing media from a pack** command appears after an installed
+game scan with eligible gaps. Supply a UTF-8 JSON Lines file on a local drive
+or put it in the active profile as `game-media.jsonl` for automatic selection.
+Only load indexes from authors you trust. A SHA-256 confirms the file matches
+the index. It does not establish authorship or grant rights to the media.
+
+For pack authors, run Python 3.11+ on a local copy of your published directory.
+Use the exact platform from the audit CSV. Each filename without its extension
+is the full title including region. Use lower-case extensions in `boxart/` and `videos/`.
+
+```text
+python xbox/tools/build_game_media_pack.py media/xbox Xbox https://raw.githubusercontent.com/OWNER/REPO/COMMIT_SHA/media/xbox game-media.jsonl
+```
+
+The command hashes local files and writes a new index. It never publishes them.
+Each line contains platform, title, kind (cover or preview), bytes, sha256 and
+a static HTTPS url on raw.githubusercontent.com or a GitHub release download.
+Covers support jpg, jpeg and png up to 2 MiB. Clips support mp4, xmv and avi
+up to 64 MiB and must decode on the Xbox. Keep each line below 2047 bytes.
+
+Kodi asks before fetching up to 64 matches. The provider can see which files
+are requested. Existing local candidates and saved choices take precedence.
+Kodi checks file size, SHA-256 and decoding before offering candidates. Back
+cancels without changing assignments. Already verified files remain in the
+profile GameMedia cache for reuse. Preview and apply, then repeat for larger packs.
+
+## Use an installed Xbox Artwork Installer offline
+
+From Xbox add-ons open Find game artwork and previews and scan Xbox games.
+When Xbox titles are missing artwork or video and Kodi finds Rocky5's installer,
+choose the local installer and select covers, previews or both. Review the
+total before copying. Nothing is written to the games or the installer.
+Review ambiguous matches individually. Back leaves any verified copies in
+this profile's GameMedia cache but does not assign them. Repeat after applying
+a batch to see further matches.
+
+Kodi checks the installer location saved in `E:\UDATA\09999993\location.bin`
+or the Apps\Xbox Artwork Installer directory on F, E or G. It matches the
+launcher title ID or its Override_TitleID.bin against Artwork Info.txt.
+Unique IDs can go through bulk review. Shared FFFF IDs and multiple entries
+require manual review. The importer takes only poster.jpg or poster.png from
+_resources.zip and preview.mp4 from _video.zip. It ignores other contents
+and checks the size, ZIP integrity, SHA-256 readback and media decoding.
+It does not obtain the installer or distribute its media.

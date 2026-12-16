@@ -12,14 +12,15 @@
 
 class CFileItem;
 class CTexture;
+struct SDL_AudioStream;
 
-// A muted preview has no application player, bookmarks, or playlist state.
+// A preview has no application player, bookmarks, or playlist state.
 class CGamePreview
 {
 public:
   CGamePreview();
   ~CGamePreview();
-  void Focus(const CFileItem* item, bool immediate = false);
+  void Focus(const CFileItem* item, bool immediate = false, bool smallTile = false, bool fullWall = false);
   bool Finished() const { return m_frames && m_frames->ended; }
   bool Played() const { return m_frames && m_frames->serial != 0; }
   bool Draw(const std::string& path, const CRect& bounds);
@@ -29,18 +30,28 @@ public:
   }
   void Clear();
   static std::vector<std::string> CandidatePaths(const CFileItem& item);
+  static bool Thumbnail(const std::string& path, const std::string& target);
   static bool CanDecode(const std::string& path);
 
 private:
   struct Frames
   {
     std::atomic<bool> cancel{false}, ended{false};
+    std::atomic<bool> withAudio{false};
     std::mutex mutex;
+    std::vector<float> samples;
+    int sampleRate{};
+    // Set before the worker starts. The renderer uses the same pitch as the scaler.
+    unsigned width{256}, height{192};
     std::vector<uint8_t> pixels;
     float aspect{1};
     std::atomic<unsigned> serial{0};
   };
-  static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe = false);
+  static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe = false, bool firstOnly = false);
+  void StopAudio();
+  void PumpAudio();
+  SDL_AudioStream* m_audio{};
+  std::vector<float> m_samples;
   std::string m_path;
   std::chrono::steady_clock::time_point m_since;
   std::shared_ptr<Frames> m_frames;

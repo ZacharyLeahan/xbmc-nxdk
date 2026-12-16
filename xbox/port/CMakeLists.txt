@@ -808,7 +808,30 @@ if(KODI_XODK)
   configure_file("${NATIVE_PORT_DIR}/BundledCatalog.h.in" "${CMAKE_CURRENT_BINARY_DIR}/BundledCatalog.h" @ONLY)
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
   set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
-  target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp")
+  set(XBOX_ADDONS_DIR "${XBOX_WEB_DIR}/../addons")
+  target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/AtomicFile.cpp" "${XBOX_ADDONS_DIR}/ControllerMap.cpp")
+  set_property(SOURCE xbmc/guilib/GUIColorManager.cpp xbmc/guilib/GUIAudioManager.cpp
+                      xbmc/application/ApplicationSkinHandling.cpp
+                      xbmc/music/windows/GUIWindowVisualisation.cpp
+                      xbmc/weather/WeatherJob.cpp xbmc/interfaces/builtins/WeatherBuiltins.cpp
+               APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
+  set(XBOX_SERVICE_SOURCES "${XBOX_ADDONS_DIR}/StorageBudget.cpp"
+                           "${XBOX_ADDONS_DIR}/Appearance.cpp"
+                           "${XBOX_ADDONS_DIR}/KodiSounds.cpp"
+                           "${XBOX_ADDONS_DIR}/XboxWeather.cpp"
+                           "${XBOX_ADDONS_DIR}/OpenSubtitles.cpp" "${XBOX_ADDONS_DIR}/SubtitleTransport.cpp"
+                           "${XBOX_ADDONS_DIR}/SaveBackups.cpp"
+                           "${XBOX_ADDONS_DIR}/XisoInstaller.cpp" "${XBOX_ADDONS_DIR}/StagedTree.cpp"
+                           "${XBOX_ADDONS_DIR}/AddonUI.cpp" "${XBOX_ADDONS_DIR}/InternetRadio.cpp")
+  target_sources(xbmc PRIVATE ${XBOX_SERVICE_SOURCES})
+  set_property(SOURCE ${XBOX_SERVICE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
+  set_property(SOURCE xbmc/video/dialogs/GUIDialogSubtitleSettings.cpp
+                      xbmc/cores/NXDKPlayer.cpp xbmc/cores/NXDKPlayerSubtitles.cpp
+                      xbmc/cores/XboxMusic.cpp
+                      xbmc/application/Application.cpp xbmc/input/keymaps/ButtonTranslator.cpp
+                      xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
+               APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
+  target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp" "${XBOX_ADDONS_DIR}/XboxAddons.cpp")
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
   # Build only the WebP decoder used by the movie poster importer.
   FetchContent_Declare(xbox_webp
@@ -865,6 +888,12 @@ set(KODI_XBOX_FFMPEG_PREFIX "" CACHE PATH "Unpacked Xbox FFmpeg library prefix")
 if(KODI_XODK AND KODI_XBOX_FFMPEG_PREFIX)
   target_sources(xbmc PRIVATE xbmc/cores/XboxMP4.cpp)
   target_sources(xbmc PRIVATE xbmc/programs/GamePreview.cpp xbmc/programs/GamePreviewRepair.cpp)
+  target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/Jellyfin.cpp")
+  set_property(SOURCE "${XBOX_ADDONS_DIR}/Jellyfin.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
+  set_property(SOURCE xbmc/filesystem/XboxHttpFile.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
+  target_sources(xbmc PRIVATE "${XBOX_ADDONS_DIR}/MediaPack.cpp" "${XBOX_ADDONS_DIR}/InstallerMedia.cpp")
+  set_property(SOURCE "${XBOX_ADDONS_DIR}/MediaPack.cpp" "${XBOX_ADDONS_DIR}/InstallerMedia.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
+  set_property(SOURCE xbmc/programs/GamePreviewRepair.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
   target_compile_definitions(xbmc PRIVATE KODI_XBOX_FFMPEG)
   target_include_directories(xbmc PRIVATE "${KODI_XBOX_FFMPEG_PREFIX}/include")
   foreach(archive avformat avcodec swscale avutil)

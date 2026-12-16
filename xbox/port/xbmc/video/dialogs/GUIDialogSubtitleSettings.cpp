@@ -7,6 +7,9 @@
  */
 
 #include "GUIDialogSubtitleSettings.h"
+#ifdef KODI_XODK_APPLICATION
+#include "OpenSubtitles.h"
+#endif
 
 #include "FileItem.h"
 #include "GUIDialogSubtitles.h"
@@ -198,12 +201,17 @@ void CGUIDialogSubtitleSettings::OnSettingAction(const std::shared_ptr<const CSe
   }
   else if (settingId == SETTING_SUBTITLE_SEARCH)
   {
+#ifdef KODI_XODK_APPLICATION
+    if (KODI::Xbox::Subtitles::Browse())
+      Close();
+#else
     auto dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSubtitles>(WINDOW_DIALOG_SUBTITLES);
     if (dialog)
     {
       dialog->Open();
       m_subtitleStreamSetting->UpdateDynamicOptions();
     }
+#endif
   }
   else if (settingId == SETTING_MAKE_DEFAULT)
     Save();

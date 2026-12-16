@@ -11,6 +11,10 @@
 #include "cores/XboxMusic.h"
 #ifdef KODI_XODK_APPLICATION
 #include "XboxProjectM.h"
+#include "Appearance.h"
+#include "AddonUI.h"
+#include "filesystem/File.h"
+#include <stdexcept>
 #include "filesystem/SpecialProtocol.h"
 #include "windowing/GraphicContext.h"
 #include "windowing/WinSystem.h"
@@ -51,6 +55,25 @@ bool CGUIWindowVisualisation::OnAction(const CAction &action)
   {
     switch (action.GetID())
     {
+      case ACTION_CONTEXT_MENU:
+      case ACTION_VIS_PRESET_SHOW:
+      {
+        auto rows = m_projectM->Presets();
+        const auto selected = m_projectM->Selected();
+        const bool locked = m_projectM->Locked();
+        rows.emplace_back(locked ? "Resume automatic rotation" : "Lock the current preset");
+        const int choice = Xbox::AddonUI::Choose("MilkDrop  ·  Choose a preset to keep playing",
+                                                rows, static_cast<int>(selected));
+        // Playback may have stopped while the modal selection was open.
+        if (m_projectM && choice >= 0)
+        {
+          if (static_cast<size_t>(choice) == rows.size() - 1)
+            m_projectM->ToggleLock();
+          else
+            m_projectM->Select(static_cast<unsigned>(choice));
+        }
+        return true;
+      }
       case ACTION_VIS_PRESET_NEXT: m_projectM->ChangePreset(1); return true;
       case ACTION_VIS_PRESET_PREV: m_projectM->ChangePreset(-1); return true;
       case ACTION_VIS_PRESET_LOCK: m_projectM->ToggleLock(); return true;
@@ -240,9 +263,13 @@ void CGUIWindowVisualisation::FrameMove()
       CSettings::SETTING_MUSICPLAYER_VISUALISATION);
   bool levels = selected == "visualization.xbox.levels";
 #ifdef KODI_XODK_APPLICATION
-  const bool classic = selected == "visualization.xbox.projectm";
+  const bool classic = selected == "visualization.xbox.projectm" ||
+                       KODI::Xbox::Appearance::PreviewingPreset();
+  if (classic)
+    levels = false;
   if (classic != m_classicSelected)
   {
+    SetProperty("XboxMilkDrop", classic ? "true" : "");
     m_classicSelected = classic;
     m_startClassic = classic;
     CXboxMusic::EnableWaveform(classic);
@@ -272,6 +299,8 @@ CGUIWindowVisualisation::~CGUIWindowVisualisation() = default;
 void CGUIWindowVisualisation::OnDeinitWindow(int nextWindow)
 {
   CXboxMusic::EnableWaveform(false);
+  KODI::Xbox::Appearance::EndPresetPreview();
+  SetProperty("XboxMilkDrop", "");
   m_classicSelected = m_startClassic = false;
   m_projectM.reset();
   CGUIWindow::OnDeinitWindow(nextWindow);
@@ -289,7 +318,16 @@ void CGUIWindowVisualisation::Render()
       {
         m_startClassic = false;
         const auto path = CSpecialProtocol::TranslatePath("special://xbmc/addons/visualization.xbox.projectm/presets");
-        m_projectM = std::make_unique<XboxProjectM>(context.GetWidth(), context.GetHeight(), path);
+        // Classic projectM silently falls back to a blank preset on missing files.
+        for (const auto* name : {"Circles", "Orbits", "Stereo lines"})
+          if (!XFILE::CFile::Exists(path + "\\" + name + ".milk"))
+            throw std::runtime_error("Incomplete classic preset installation");
+        std::string presetPath, presetName;
+        KODI::Xbox::Appearance::Preset(presetPath, presetName);
+        m_projectM = std::make_unique<XboxProjectM>(context.GetWidth(), context.GetHeight(), path,
+                                                    presetPath, presetName);
+        if (KODI::Xbox::Appearance::PreviewingPreset())
+          m_projectM->ToggleLock();
       }
       short pcm[2][512];
       CXboxMusic::GetWaveform(pcm);
@@ -298,6 +336,7 @@ void CGUIWindowVisualisation::Render()
     catch (const std::exception& error)
     {
       CLog::Log(LOGERROR, "Classic music visualisation failed: {}", error.what());
+      SetProperty("XboxMilkDrop", "");
       m_projectM.reset();
       CXboxMusic::EnableWaveform(false);
     }

@@ -137,18 +137,26 @@ std::optional<std::string> ReadSaveName(const std::string& folder, const char* m
   contents.resize(std::find(contents.begin(), contents.end(), u'\0') - contents.begin());
   std::string utf8;
   CCharsetConverter::utf16LEtoUTF8(contents, utf8);
-  for (auto line : StringUtils::Split(utf8, "\n"))
+  const bool title = StringUtils::EqualsNoCase(metadata, "TitleMeta.xbx");
+  std::string fallback;
+  for (const auto& line : StringUtils::Split(utf8, "\n"))
   {
-    StringUtils::Trim(line);
-    if (StringUtils::StartsWithNoCase(line, "Name="))
-    {
-      auto name = line.substr(5);
-      StringUtils::Trim(name);
-      if (!name.empty())
-        return name;
-    }
+    const auto split = line.find('=');
+    if (split == std::string::npos)
+      continue;
+    auto field = line.substr(0, split);
+    auto value = line.substr(split + 1);
+    StringUtils::Trim(field);
+    StringUtils::Trim(value);
+    if (value.empty())
+      continue;
+    if (title && StringUtils::EqualsNoCase(field, "TitleName"))
+      return value;
+    // Homebrew sometimes uses the slot format for the title as well.
+    if (fallback.empty() && StringUtils::EqualsNoCase(field, "Name"))
+      fallback = value;
   }
-  return std::string{};
+  return fallback;
 }
 
 // Redux checks these names in the same order when scanning an executable.
@@ -504,14 +512,16 @@ std::string GetRomOverview(const std::string& platform, const std::string& title
                       "SELECT body FROM names JOIN descriptions USING(id) WHERE name=?", key);
 }
 
-std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+static std::map<std::string, std::string> ReadMediaChoices(
+    const std::vector<std::string>& games, bool covers)
 {
   std::map<std::string, std::string> choices;
   auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
   if (!db) return choices;
   if (!games.empty())
   {
-    auto query = Prepare(db.get(), "SELECT clip FROM choices WHERE game=?");
+    auto query = Prepare(db.get(), covers ? "SELECT cover FROM covers WHERE game=?"
+                                         : "SELECT clip FROM choices WHERE game=?");
     if (!query) return choices;
     for (const auto& game : games)
     {
@@ -523,11 +533,17 @@ std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::str
   }
   else
   {
-    auto query = Prepare(db.get(), "SELECT game, clip FROM choices");
+    auto query = Prepare(db.get(), covers ? "SELECT game, cover FROM covers"
+                                         : "SELECT game, clip FROM choices");
     while (query && sqlite3_step(query.get()) == SQLITE_ROW)
       choices.emplace(Text(query.get(), 0), Text(query.get(), 1));
   }
   return choices;
+}
+
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+{
+  return ReadMediaChoices(games, false);
 }
 
 bool SavePreviewChoice(const std::string& game, const std::string& clip)
@@ -535,20 +551,13 @@ bool SavePreviewChoice(const std::string& game, const std::string& clip)
   return SaveGameMediaChoices({{game, clip, false}});
 }
 
-std::map<std::string, std::string> ReadGameCoverChoices()
+std::map<std::string, std::string> ReadGameCoverChoices(
+    const std::vector<std::string>& games)
 {
-  std::map<std::string, std::string> covers;
-  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
-  if (db)
-  {
-    auto query = Prepare(db.get(), "SELECT game, cover FROM covers");
-    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
-      covers.emplace(Text(query.get(), 0), Text(query.get(), 1));
-  }
-  return covers;
+  return ReadMediaChoices(games, true);
 }
 
-bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices, bool missingOnly)
 {
   auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
   if (!db ||
@@ -558,8 +567,10 @@ bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
                    "CREATE TABLE IF NOT EXISTS covers(game TEXT PRIMARY KEY, cover TEXT NOT NULL);",
                    nullptr, nullptr, nullptr) != SQLITE_OK)
     return false;
-  auto clips = Prepare(db.get(), "INSERT OR REPLACE INTO choices VALUES (?,?)");
-  auto covers = Prepare(db.get(), "INSERT OR REPLACE INTO covers VALUES (?,?)");
+  auto clips = Prepare(db.get(), missingOnly ? "INSERT INTO choices VALUES (?,?)"
+                                               : "INSERT OR REPLACE INTO choices VALUES (?,?)");
+  auto covers = Prepare(db.get(), missingOnly ? "INSERT INTO covers VALUES (?,?)"
+                                               : "INSERT OR REPLACE INTO covers VALUES (?,?)");
   if (!clips || !covers)
     return false;
   for (const auto& choice : choices)
@@ -678,10 +689,9 @@ int SelectSaveItem(CFileItemList& items, const std::string& heading, int selecte
   return list->IsConfirmed() && index >= 0 && index < items.Size() ? index : -1;
 }
 
-bool ShowSaveSlots(const std::string& title, const std::string& folder)
+void ReadSaveSlots(const std::string& folder, CFileItemList& saves, bool launching)
 {
-  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), title);
-  CFileItemList slots, saves;
+  CFileItemList slots;
   if (XFILE::CDirectory::GetDirectory(folder, slots, "", XFILE::DIR_FLAG_BYPASS_CACHE))
   {
     for (const auto& slot : slots)
@@ -689,7 +699,7 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
       if (!slot->m_bIsFolder || slot->IsParentFolder())
         continue;
       const auto name = ReadSaveName(slot->GetPath(), "SaveMeta.xbx");
-      if (!name)
+      if (!name || (launching && name->empty()))
         continue;
       if (!name->empty())
         slot->SetLabel(*name);
@@ -705,10 +715,23 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
           break;
         }
       }
-      slot->SetLabel2(slot->m_dateTime.GetAsLocalizedDateTime(false, false));
+      if (slot->m_dateTime.IsValid())
+        slot->SetLabel2(slot->m_dateTime.GetAsLocalizedDateTime(false, false));
+      if (launching)
+      {
+        slot->m_bIsFolder = false;
+        slot->SetArt("poster", slot->GetArt("thumb"));
+      }
       saves.Add(slot);
     }
   }
+}
+
+bool ShowSaveSlots(const std::string& title, const std::string& folder)
+{
+  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), title);
+  CFileItemList saves;
+  ReadSaveSlots(folder, saves, false);
   if (saves.IsEmpty())
   {
     KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39326);
@@ -731,6 +754,68 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
 }
 
 } // namespace
+
+bool HasNamedXboxSave(const std::string& launcher)
+{
+  const auto id = ReadXboxGameTitleId(launcher);
+  if (!id)
+    return false;
+  const auto folder = StringUtils::Format("E:\\UDATA\\{:08x}\\", id);
+  CFileItemList slots;
+  if (!XFILE::CDirectory::GetDirectory(folder, slots, "", XFILE::DIR_FLAG_BYPASS_CACHE))
+    return false;
+  for (const auto& slot : slots)
+    if (slot->m_bIsFolder && !slot->IsParentFolder() &&
+        !ReadSaveName(slot->GetPath(), "SaveMeta.xbx").value_or("").empty())
+      return true;
+  return false;
+}
+
+std::string XboxSaveLabel(const std::string& folder, bool title)
+{
+  return ReadSaveName(folder, title ? "TitleMeta.xbx" : "SaveMeta.xbx").value_or("");
+}
+
+// Controller-only. Use the chosen XBE's certificate, even on a grouped
+// tile. Native titles manage their own profiles and checkpoints.
+bool ConfirmXboxGameLaunch(const CFileItem& item, const std::string& launcher)
+{
+  const auto id = ReadXboxGameTitleId(launcher);
+  if (!id)
+    return true;
+
+  CFileItemList saves;
+  ReadSaveSlots(StringUtils::Format("E:\\UDATA\\{:08x}\\", id), saves, true);
+  if (saves.IsEmpty())
+    return true;
+
+  saves.Sort(SortByDate, SortOrderDescending);
+  CFileItemList options;
+  auto play = std::make_shared<CFileItem>("Play");
+  play->SetLabel2("Load saves in the game.");
+  play->SetArt("poster", item.HasArt("poster") ? item.GetArt("poster") : item.GetArt("thumb"));
+  options.Add(play);
+  for (const auto& save : saves)
+    options.Add(save);
+
+  int selected = 0;
+  for (;;)
+  {
+    selected = SelectSaveItem(options, item.GetLabel(), selected);
+    if (selected <= 0)
+      return selected == 0;
+
+    // Inspecting a save must never launch the title or open file management.
+    const auto& save = options[selected];
+    CFileItemList detail;
+    auto start = std::make_shared<CFileItem>("Play");
+    start->SetLabel2("Load this save in the game.");
+    start->SetArt("poster", save->GetArt("poster"));
+    detail.Add(start);
+    if (SelectSaveItem(detail, save->GetLabel(), 0) == 0)
+      return true;
+  }
+}
 
 void ShowXboxGameSaves(const CFileItem& item)
 {

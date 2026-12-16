@@ -2,7 +2,9 @@
 
 The build targets XODK v0.1.14 at `eda0ea11`. The deployed dashboard and earlier Kodi hardware measurements use v0.1.11. The latest release checked on December 13, 2026 was v0.1.14. [SDK pins](https://github.com/ZacharyLeahan/xbmc-nxdk#xbox-sdk-revisions) · [XODK releases](https://github.com/kooscode/xodk/releases)
 
-A clean v0.1.14 application build linked the stock SDK runtime, passed the kernel-import check and produced an XBE. In 128 MiB xemu the new executable initialized Estuary Home and served FTP. This build reused the existing FFmpeg and SSH archives. Physical playback and authenticated remote access on this revision remain to be tested.
+A clean v0.1.14 application build linked the stock SDK runtime, passed the kernel-import check and produced an XBE. In 128 MiB xemu the new executable initialized Estuary Home and served FTP. This build reused the existing FFmpeg and SSH archives. On December 14–15, the add-on test builds on this revision played [live radio with HDMI audio](ADDON-PARITY.md#physical-radio-and-resource-checks) and [a local Jellyfin fixture](ADDON-PARITY.md#jellyfin-and-subtitle-hardware-regressions) on a physical 128 MiB Xbox. The two remote services reported ready locally. End-to-end remote routing still needs separate verification.
+
+Some xemu boots failed to initialize randomness for HTTPS. Subsequent boots with the same binary succeeded. Keep certificate checks enabled. Reproduce with a minimal application and compare physical cold starts before classifying this as another SDK candidate. [Build evidence](ADDON-PARITY.md#builds-and-regression-results)
 
 ## Count on December 13, 2026
 

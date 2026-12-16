@@ -7,6 +7,9 @@
  */
 
 #include "ApplicationSkinHandling.h"
+#ifdef KODI_XODK_APPLICATION
+#include "Appearance.h"
+#endif
 
 #include "FileItem.h"
 #include "GUIInfoManager.h"
@@ -384,7 +387,11 @@ void CApplicationSkinHandling::ReloadSkin(bool confirm)
 
   const std::shared_ptr<CSettings> settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   std::string newSkin = settings->GetString(CSettings::SETTING_LOOKANDFEEL_SKIN);
-  if (LoadSkin(newSkin))
+  const bool loaded = LoadSkin(newSkin);
+#ifdef KODI_XODK_APPLICATION
+  KODI::Xbox::Appearance::FinishPreview(loaded);
+#endif
+  if (loaded)
   {
     /* The Reset() or SetString() below will cause recursion, so the m_confirmSkinChange boolean is set so as to not prompt the
        user as to whether they want to keep the current skin. */

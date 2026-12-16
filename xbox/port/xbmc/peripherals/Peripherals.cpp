@@ -7,6 +7,10 @@
  */
 
 #include "Peripherals.h"
+#include "ServiceBroker.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
+#include "guilib/WindowIDs.h"
 #include "utils/TimeUtils.h"
 
 #include "input/keyboard/Key.h"
@@ -56,6 +60,38 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     buttonCode = m_joystick.TranslateButton();
   }
 
+  // Use the same repeat and focus handling as a physical D-pad. Leave
+  // playback, dialogs and the right stick on their normal keymaps.
+  const auto originalButton = buttonCode;
+  if (buttonCode && CServiceBroker::GetGUI())
+  {
+    auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+    if (wm.GetActiveWindow() == WINDOW_PROGRAMS && !wm.HasModalDialog(false))
+    {
+      switch (buttonCode)
+      {
+        case KEY_BUTTON_LEFT_THUMB_STICK_LEFT: buttonCode = KEY_BUTTON_DPAD_LEFT; break;
+        case KEY_BUTTON_LEFT_THUMB_STICK_RIGHT: buttonCode = KEY_BUTTON_DPAD_RIGHT; break;
+        case KEY_BUTTON_LEFT_THUMB_STICK_UP: buttonCode = KEY_BUTTON_DPAD_UP; break;
+        case KEY_BUTTON_LEFT_THUMB_STICK_DOWN: buttonCode = KEY_BUTTON_DPAD_DOWN; break;
+      }
+    }
+  }
+
+  const auto direction = buttonCode != originalButton ? buttonCode : 0;
+  if (direction)
+  {
+    const auto now = CTimeUtils::GetFrameTime();
+    const bool repeat = m_navigationStick == direction;
+    if (repeat && now - m_navigationTime < m_navigationDelay)
+      buttonCode = 0;
+    else
+    {
+      m_navigationTime = now;
+      m_navigationDelay = repeat ? 100 : 500;
+    }
+  }
+  m_navigationStick = direction;
   const auto horizontal = (buttonCode == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT ||
                            buttonCode == KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT) ? buttonCode : 0;
   m_newHorizontalStick = horizontal && horizontal != m_horizontalStick;

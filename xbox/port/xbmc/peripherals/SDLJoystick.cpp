@@ -612,6 +612,24 @@ uint32_t CJoystick::TranslateButton()
     SDL_Joystick* joystick;
     int button;
     MapButton(m_ButtonIdx, joystick, button);
+#ifdef XODK
+    // XODK reports Xbox gamepad buttons in SDL3 order, including an unused
+    // Guide slot. White and Black are the left and right shoulders.
+    switch (button)
+    {
+      case SDL_GAMEPAD_BUTTON_SOUTH: return KEY_BUTTON_A;
+      case SDL_GAMEPAD_BUTTON_EAST: return KEY_BUTTON_B;
+      case SDL_GAMEPAD_BUTTON_WEST: return KEY_BUTTON_X;
+      case SDL_GAMEPAD_BUTTON_NORTH: return KEY_BUTTON_Y;
+      case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return KEY_BUTTON_WHITE;
+      case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return KEY_BUTTON_BLACK;
+      case SDL_GAMEPAD_BUTTON_BACK: return KEY_BUTTON_BACK;
+      case SDL_GAMEPAD_BUTTON_START: return KEY_BUTTON_START;
+      case SDL_GAMEPAD_BUTTON_LEFT_STICK: return KEY_BUTTON_LEFT_THUMB_BUTTON;
+      case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return KEY_BUTTON_RIGHT_THUMB_BUTTON;
+      default: return 0;
+    }
+#else
     if (button == 0)
       return KEY_BUTTON_A;
     if (button == 1)
@@ -632,6 +650,7 @@ uint32_t CJoystick::TranslateButton()
       return KEY_BUTTON_LEFT_THUMB_BUTTON;
     if (button == 9)
       return KEY_BUTTON_RIGHT_THUMB_BUTTON;
+#endif
   }
   if (m_AxisIdx != -1)
   {

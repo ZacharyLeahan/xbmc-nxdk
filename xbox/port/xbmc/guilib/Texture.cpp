@@ -7,6 +7,7 @@
  */
 
 #include "Texture.h"
+#include "XboxPhotoPreview.h"
 
 #include "ServiceBroker.h"
 #include "URL.h"
@@ -305,6 +306,39 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
       return false;
     try
     {
+      // Large camera JPEGs can exceed a contiguous Xbox allocation before
+      // libjpeg even sees them. Use their camera-authored HD preview when present.
+      if (size > 4 * 1024 * 1024 && URIUtils::HasExtension(texturePath, ".jpg|.jpeg"))
+      {
+        buf.resize(256 * 1024);
+        if (file.Read(buf.data(), buf.size()) == static_cast<ssize_t>(buf.size()))
+        {
+          const auto preview = KODI::Xbox::FindPhotoPreview(buf.data(), buf.size(), size);
+          if (preview.size && file.Seek(preview.offset) == preview.offset)
+          {
+            buf.resize(preview.size);
+            if (file.Read(buf.data(), buf.size()) == preview.size && buf[0] == 0xff && buf[1] == 0xd8)
+            {
+              // The slideshow requests the renderer maximum on both axes.
+              // Filmstrip and cache jobs keep several decoded pictures alive.
+              // Keep the Sony preview at 1/4 scale for those, 1/2 for slides,
+              // avoiding a padded 2048-wide allocation during transitions.
+              const unsigned limit = CServiceBroker::GetRenderSystem()->GetMaxTextureSize();
+              const bool slide = !requirePixels && maxWidth == limit && maxHeight == limit;
+              const unsigned edge = slide ? 800 : 400;
+              if (LoadFromFileInMem(buf.data(), preview.size, "image/jpeg",
+                                    std::min(width, edge), std::min(height, 720u)))
+              {
+                if (preview.orientation)
+                  m_orientation = preview.orientation - 1;
+                return true;
+              }
+            }
+          }
+        }
+        if (file.Seek(0) != 0)
+          return false;
+      }
       buf.resize(static_cast<size_t>(size));
     }
     catch (const std::bad_alloc&)
@@ -344,6 +378,28 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
   }
 
   IImage* pImage;
+
+  // Surreal64 CE writes a bottom-up, uncompressed 256-square BGR thumbnail.
+  constexpr unsigned side = 256;
+  if (buf.size() == 54 + side * side * 3 && buf[0] == 'B' && buf[1] == 'M' &&
+      std::memcmp(buf.data() + 10, "\x36\0\0\0\x28\0\0\0\0\x01\0\0\0\x01\0\0"
+                                   "\x01\0\x18\0\0\0\0\0", 24) == 0)
+  {
+    Allocate(side, side, XB_FMT_A8R8G8B8);
+    if (!m_pixels)
+      return false;
+    for (unsigned y = 0; y < side; ++y)
+    {
+      const auto* src = buf.data() + 54 + (side - y - 1) * side * 3;
+      auto* dst = m_pixels + y * GetPitch();
+      for (unsigned x = 0; x < side; ++x, src += 3, dst += 4)
+      {
+        std::memcpy(dst, src, 3);
+        dst[3] = 255;
+      }
+    }
+    return true;
+  }
 
   // Installed dashboard artwork can contain PNG data under a JPEG or TBN name.
   if (buf.size() >= 8 && std::memcmp(buf.data(), "\x89PNG\r\n\x1a\n", 8) == 0)

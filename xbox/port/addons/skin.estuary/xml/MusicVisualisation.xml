@@ -142,6 +142,15 @@
 					<width>1450</width>
 					<height>40</height>
 					<aligny>center</aligny>
+					<label>Y  Presets    ·    A  Pause    ·    B  Stop    ·    Back  Browse</label>
+					<shadowcolor>black</shadowcolor>
+					<visible>String.IsEqual(Window(Visualisation).Property(XboxMilkDrop),true) + !Integer.IsGreater(Playlist.Length(music),1)</visible>
+				</control>
+				<control type="label">
+					<top>210</top>
+					<width>1450</width>
+					<height>40</height>
+					<aligny>center</aligny>
 					<label>$VAR[OSDNextLabelVar]</label>
 					<shadowcolor>black</shadowcolor>
 					<scroll>true</scroll>
