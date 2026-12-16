@@ -23,3 +23,25 @@ For each tile the audit checks two crops inside the preview, away from selection
 Run `python check_game_pages.py http://XBOX:8080/jsonrpc` against a populated library. It measures remote page requests, checks every launch ID, exercises both play-history orders and repeats the dashboard-to-Home route six times.
 
 Also exercise the first two cover pages with the controller. Focus the last game on page one and let its preview start. Select **More games**, let the second page settle, then select **Previous games** and wait for its covers before returning Home. Confirm the highlighted folder before pressing A. Repeat six times and sample available RAM after each page and after returning Home. This catches artwork and decoder peaks that the last-game route can miss.
+
+## Music and preview audio on hardware
+
+Start from a full dashboard boot with menu sounds enabled. On the Games wall,
+select an audible mono preview with a known silent preview one row above it.
+Confirm both clips first. Our NES Small wall used Journey to Silius with
+Gun.Smoke above. Library order and grid dimensions vary.
+
+On Windows, use two album and song ID pairs from Xbox.HomeMusic with audible
+stereo intros. Use the HDMI capture input, keep monitor volume low and leave
+the controller idle while the test runs. Replace the placeholders below.
+
+```text
+python check_preview_audio.py http://XBOX:8080/jsonrpc ALBUM1:SONG1 ALBUM2:SONG2 --input "Digital Audio Interface (Cam Link 4K)" --cycles 4
+```
+
+Each cycle starts and stops music twice, moving up then down. The probe checks
+for music and measures the final second on each tile. It rejects missing mono
+audio, left/right mismatch and noise on the silent tile. A pass cannot rule
+out short glitches or distortion common to both channels. Check kodi.log for
+preview opens and unexpected repeated loads of cursor.wav after playback stops.
+A RunXBE handoff with silent HDMI output is an invalid baseline.

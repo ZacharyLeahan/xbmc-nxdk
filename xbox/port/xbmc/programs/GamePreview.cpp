@@ -2,6 +2,8 @@
 #include "GamePreview.h"
 #include "guilib/JpegIO.h"
 #include "GamePreviewAudio.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationVolumeHandling.h"
@@ -275,7 +277,8 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate, bool smallTile, 
       m_frames->width = 128;
       m_frames->height = 96;
     }
-    m_frames->withAudio = !immediate;
+    m_frames->withAudio = !immediate &&
+        CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool("gamesgeneral.previewsound");
     // Keep the active preview independent of the library thumbnail job queue.
     std::vector<std::string> versions{m_path};
     const auto& others = item->GetProperty("game.other");

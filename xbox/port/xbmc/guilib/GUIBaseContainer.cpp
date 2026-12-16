@@ -21,6 +21,7 @@
 #include "ServiceBroker.h"
 #if defined(KODI_XODK_APPLICATION)
 #include "peripherals/Peripherals.h"
+#include "pictures/GUIWindowPictures.h"
 #endif
 #include "guilib/GUIListItem.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
@@ -134,6 +135,21 @@ CGUIBaseContainer::~CGUIBaseContainer(void)
 void CGUIBaseContainer::DoProcess(unsigned int currentTime, CDirtyRegionList &dirtyregions)
 {
   CGUIControl::DoProcess(currentTime, dirtyregions);
+#ifdef KODI_XODK_APPLICATION
+  if (m_parentID == WINDOW_HOME && GetID() == 9000)
+  {
+    if (auto* pictures = CServiceBroker::GetGUI()->GetWindowManager()
+                             .GetWindow<CGUIWindowPictures>(WINDOW_PICTURES))
+    {
+      const auto photos = [](const auto& item) {
+        return item && item->GetProperty("id").asString() == "pictures";
+      };
+      const bool nearby = HasFocus() && (photos(GetListItem(0)) || photos(GetListItem(1)) ||
+                                         photos(GetListItem(-1)));
+      pictures->PrimeTimeline(nearby, std::any_of(m_items.begin(), m_items.end(), photos));
+    }
+  }
+#endif
 
   if (m_pageChangeTimer.IsRunning() && m_pageChangeTimer.GetElapsedMilliseconds() > 200)
     m_pageChangeTimer.Stop();

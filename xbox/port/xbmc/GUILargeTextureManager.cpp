@@ -230,7 +230,23 @@ bool CGUILargeTextureManager::CLargeTexture::DecrRef(bool deleteImmediately)
     if (deleteImmediately)
       delete this;
     else
-      m_timeToDelete = CTimeUtils::GetFrameTime() + TIME_TO_DELETE;
+    {
+      // A photo wall tile has a separate key from the full preview. Give
+      // it time to survive a short Filmstrip/List round trip on expanded RAM.
+      unsigned int lifetime = TIME_TO_DELETE;
+#ifdef KODI_XODK_APPLICATION
+      if (m_texture.size() && StringUtils::StartsWith(m_path, "image://") &&
+          m_path.find("width=192&height=192") != std::string::npos)
+      {
+        KODI::MEMORY::MemoryStatus memory{};
+        KODI::MEMORY::GetMemoryStatus(&memory);
+        if (KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024 &&
+            memory.availPhys >= 9 * 1024 * 1024)
+          lifetime = 8000;
+      }
+#endif
+      m_timeToDelete = CTimeUtils::GetFrameTime() + lifetime;
+    }
     return true;
   }
   return false;
@@ -320,7 +336,9 @@ bool CGUILargeTextureManager::PrefetchWallCover(const std::string& path)
   }
   // Bound speculative work behind real requests. QueueImage coalesces
   // duplicate paths and the normal visible path can promote a pending job.
-  if (m_queued.size() >= (XboxPosterType(path) == GamePoster::LargeWall ? 6u : 14u))
+  // A full-size poster can cost 512 KiB. Keep outstanding allocations
+  // within the headroom reserved by the caller.
+  if (m_queued.size() >= (XboxPosterType(path) == GamePoster::LargeWall ? 5u : 14u))
     return false;
   QueueImage(path, false);
   return true;
@@ -475,8 +493,13 @@ void CGUILargeTextureManager::QueueImage(const std::string &path, bool useCache)
 
   // queue the item
   CLargeTexture *image = new CLargeTexture(path);
+  // Let the visible grid run ahead of speculative alternate-size decodes.
+  // Keep remote URLs and non-library artwork at the normal priority.
+  const bool localTile = useCache && (URIUtils::IsDOSPath(path) ||
+      (StringUtils::StartsWith(path, "image://") && URIUtils::IsDOSPath(CURL(path).GetHostName())));
+  const auto priority = localTile ? CJob::PRIORITY_HIGH : CJob::PRIORITY_NORMAL;
   unsigned int jobID = CServiceBroker::GetJobManager()->AddJob(new CImageLoader(path, useCache),
-                                                               this, CJob::PRIORITY_NORMAL);
+                                                               this, priority);
   m_queued.emplace_back(jobID, image);
 }
 

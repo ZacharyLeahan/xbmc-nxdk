@@ -1715,7 +1715,21 @@ void CGUIWindowManager::CloseWindowSync(CGUIWindow *window, int nextWindowID /*=
     m_inhibitTouchGestureEvents = true;
   }
 
-  window->Close(false, nextWindowID);
+  bool skipFade = false;
+#ifdef KODI_XODK_APPLICATION
+  // Hand the first frame straight to Photos instead of spending 300 ms
+  // rendering an empty Home background after the selection.
+  if (window->GetID() == WINDOW_HOME)
+  {
+    skipFade = nextWindowID == WINDOW_PICTURES;
+    if (!skipFade)
+    {
+      if (auto* pictures = GetWindow<CGUIWindowPictures>(WINDOW_PICTURES))
+        pictures->PrimeTimeline(false);
+    }
+  }
+#endif
+  window->Close(skipFade, nextWindowID);
 
   bool renderLoopProcessed = true;
   while (window->IsAnimating(ANIM_TYPE_WINDOW_CLOSE) && renderLoopProcessed)

@@ -123,11 +123,14 @@ static bool CanChooseEmulator(const CFileItem& item)
 // requests. A cancelled or already cached cover cannot hold the spinner open.
 bool CGUIWindowPrograms::DeferResizingCover()
 {
-  if (!m_resizingWall)
+  // A cold row used to decode all fourteen files before polling again.
+  // Bound promotions on scroll as well as on a full layout change.
+  if (!m_resizingWall && (m_viewControl.GetCurrentControl() != 562 ||
+                          GetFocusedControlID() != 562))
     return false;
   // The low-priority queue alone can starve under a running preview.
   // Promote a small batch on each frame without blocking on the full grid.
-  if (++m_resizeLoads <= 6 && !CServiceBroker::GetPeripherals().IsTriggerDown())
+  if (++m_resizeLoads <= 5 && !CServiceBroker::GetPeripherals().IsTriggerDown())
     return false;
   m_waitingForCover = true;
   return true;
@@ -148,7 +151,9 @@ void CGUIWindowPrograms::WarmWallSizes()
 {
   // Only the standard fullscreen wall uses 14 x 6. Never reserve a second
   // grid on retail RAM or when the player needs the memory.
-  if (m_viewControl.GetCurrentControl() != 562 || GetFocusedControlID() != 562 ||
+  const int view = m_viewControl.GetCurrentControl();
+  const bool returning = view == 50 || view == 563;
+  if ((!returning && view != 562) || GetFocusedControlID() != view ||
       m_vecItems->GetContent() != "games" ||
       m_vecItems->GetLabel() == "Super Nintendo" || m_vecItems->GetLabel() == "Nintendo 64" ||
       CServiceBroker::GetPeripherals().IsTriggerDown())
@@ -156,11 +161,19 @@ void CGUIWindowPrograms::WarmWallSizes()
     ReleaseWallSizes();
     return;
   }
-  auto* wall = dynamic_cast<CGUIPanelContainer*>(GetControl(562));
+  auto* wall = dynamic_cast<CGUIBaseContainer*>(GetControl(view));
   if (!wall)
     return;
+  // A list has no grid offset. Predict the rows around its selection,
+  // bounded to a single page at the active density.
+  auto* panel = dynamic_cast<CGUIPanelContainer*>(wall);
+  const auto origin = [&](int width, int height) {
+    if (!returning && panel)
+      return panel->FirstItemAfterResize(width, height);
+    return std::max(0, m_viewControl.GetSelectedItem() / width - height + 1) * width;
+  };
   constexpr int columns = 14, rows = 6;
-  const int start = wall->FirstItemAfterResize(columns, rows);
+  const int start = origin(columns, rows);
   auto first = wall->GetListItem(start, INFOFLAG_LISTITEM_ABSOLUTE);
   if (!first)
   {
@@ -180,7 +193,7 @@ void CGUIWindowPrograms::WarmWallSizes()
   // its own references before acquiring those of the new layout.
   auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
   constexpr int visible = columns * rows;
-  constexpr int span = visible + 3 * columns;
+  constexpr int span = visible + columns;
   auto identity = wall->GetListItem(0, INFOFLAG_LISTITEM_ABSOLUTE);
   if (identity != m_wallFirst.lock())
   {
@@ -203,17 +216,17 @@ void CGUIWindowPrograms::WarmWallSizes()
     range.start = origin;
     range.next = 0;
   };
-  slide(m_smallRange, start, start - columns, start + visible + 2 * columns);
+  slide(m_smallRange, start, start, start + span);
   constexpr int mediumCount = 9 * 4, largeCount = 7 * 3;
-  const int medium = wall->FirstItemAfterResize(9, 4);
+  const int medium = origin(9, 4);
   slide(m_mediumRange, medium, medium, medium + mediumCount);
   auto& skin = CSkinSettings::GetInstance();
   static const int setting = skin.TranslateString("XboxGameCoverSize");
   const auto& size = skin.GetString(setting);
-  // Large is one nudge away from Medium. Do not pin another full-size
-  // page on Small. A pending resize must acquire visible references first.
-  const int large = wall->FirstItemAfterResize(7, 3);
-  if (size == "small" || memory.availPhys < 10 * MiB)
+  // Keep the next Large viewport through a quick Small/Medium round trip.
+  // Give back the extra page first under memory pressure.
+  const int large = origin(7, 3);
+  if (memory.availPhys < 7 * MiB)
     slide(m_largeRange, -1, 0, 0);
   else
     slide(m_largeRange, large, large, large + largeCount);
@@ -240,7 +253,17 @@ void CGUIWindowPrograms::WarmWallSizes()
         return true;
       path = CTextureUtils::GetWrappedImageURL(path, key);
     }
-    if (!textures.PrefetchWallCover(path))
+    if (&range == &m_largeRange && !returning)
+    {
+      // Preview playback can starve the low-priority loader. Spend at most
+      // one idle frame's decode on the next Large viewport.
+      if (m_resizeLoads || std::chrono::steady_clock::now() - m_selectionChanged <
+                               std::chrono::milliseconds(100))
+        return false;
+      CTextureArray texture;
+      textures.GetImage(path, texture, true, false);
+    }
+    else if (!textures.PrefetchWallCover(path))
       return false;
     covers.emplace(index, std::move(path));
     return true;
@@ -251,26 +274,46 @@ void CGUIWindowPrograms::WarmWallSizes()
       if (!request(range, range.start + range.next, key))
         return;
   };
-  // A resident Medium or Large poster can satisfy a smaller request.
-  // On Small, keep one incoming row ahead of alternate-size reads.
-  if (size != "small")
-    prepare(m_mediumRange, mediumCount, nullptr);
-  prepare(m_smallRange, visible + columns, "compactgamewall");
-  if (size == "small" && memory.availPhys >= 11 * MiB)
-    prepare(m_mediumRange, mediumCount, nullptr);
-  if (size != "small" && size != "large" && memory.availPhys >= 15 * MiB && m_largeRange.start >= 0)
-    prepare(m_largeRange, largeCount, "largegamewall");
-  // Then the preceding row and a second row in the forward direction.
-  auto& next = m_smallRange.next;
-  if (next < visible + columns)
-    return;
-  for (; next < span; ++next)
+  if (returning)
   {
-    const int index = next < visible + 2 * columns ? start + next - visible - 2 * columns
-                                                  : start + next - columns;
-    if (!request(m_smallRange, index, "compactgamewall"))
-      break;
+    // Only prepare the active size. The picker already pins any covers
+    // that were visible before Y. Do not queue background work on retail.
+    if (memory.availPhys >= 13 * MiB)
+    {
+      if (size == "large")
+        prepare(m_largeRange, largeCount, "largegamewall");
+      else if (size == "small")
+        prepare(m_smallRange, visible, "compactgamewall");
+      else
+        prepare(m_mediumRange, mediumCount, nullptr);
+    }
+    return;
   }
+  // A resident Medium or Large poster can satisfy a smaller request.
+  if (size == "small")
+    prepare(m_smallRange, visible, "compactgamewall");
+  if (size != "small" || memory.availPhys >= 11 * MiB)
+    prepare(m_mediumRange, mediumCount, nullptr);
+  // Prioritize the next resize over speculative rows. Keep the full-size
+  // page pinned until the visible layout has acquired its references.
+  if (size != "large" && memory.availPhys >= 10 * MiB && m_largeRange.start >= 0 &&
+      m_mediumRange.next == mediumCount)
+    prepare(m_largeRange, largeCount, "largegamewall");
+  if (size == "medium" || size.empty())
+  {
+    // The current Medium page can overlap the *end* of the predicted
+    // Small grid. Claim those shared textures first, before an unrelated
+    // cold tile at the start of the grid can exhaust the request queue.
+    if (m_smallRange.next < visible)
+    {
+      const int end = std::min(medium + mediumCount, start + visible);
+      for (int i = std::max(start, medium); i < end; ++i)
+        if (!request(m_smallRange, i, "compactgamewall"))
+          break;
+    }
+    prepare(m_smallRange, visible, "compactgamewall");
+  }
+  prepare(m_smallRange, memory.availPhys >= 14 * MiB ? span : visible, "compactgamewall");
 }
 
 void CGUIWindowPrograms::DoProcess(unsigned int currentTime, CDirtyRegionList& dirtyRegions)
@@ -296,12 +339,19 @@ void CGUIWindowPrograms::ChangeCoverSize(int direction)
   if (index == next)
     return;
   constexpr const char* sizes[] = {"small", "medium", "large"};
+  KODI::MEMORY::MemoryStatus ram{};
+  KODI::MEMORY::GetMemoryStatus(&ram);
+  CLog::Log(LOGNOTICE, "Wall transition {} to {} at {}: {} KiB free, prepared {}/{}/{} from {}/{}/{}",
+            index, next, m_viewControl.GetSelectedItem(), ram.availPhys / 1024,
+            m_smallRange.covers.size(), m_mediumRange.covers.size(), m_largeRange.covers.size(),
+            m_smallRange.start, m_mediumRange.start, m_largeRange.start);
   m_badgeFirst.reset();
   m_selectionChanged = std::chrono::steady_clock::now();
   m_resizingWall = true;
   SetProperty("WallResizing", "true");
+  // SkinInfo::SetString schedules its own save. Don't serialize the
+  // unrelated global settings synchronously on every stick nudge.
   skin.SetString(setting, sizes[next]);
-  CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
 }
 
 bool CGUIWindowPrograms::OnAction(const CAction& action)
@@ -366,7 +416,12 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
     if (!action.GetHoldTime())
     {
       if (view == 562)
+      {
+        // Drop speculative sizes before checking the budget for the actual
+        // viewport. The panel still owns its displayed covers at this point.
+        ReleaseWallSizes();
         HoldVisibleWallCovers();
+      }
       CGUIMessage change(GUI_MSG_CHANGE_VIEW_MODE, GetID(), 0, view == 562 ? 563 : view == 563 ? 50 : 562);
       OnMessage(change);
       if (view == 50)
@@ -677,7 +732,7 @@ void CGUIWindowPrograms::FrameMove()
   }
   const int focused = m_viewControl.GetSelectedItem();
   const int control = m_viewControl.GetCurrentControl();
-  const bool previewFocused = !m_resizingWall && (control == 562 || control == 50) && GetFocusedControlID() == control &&
+  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50) && GetFocusedControlID() == control &&
                       !CServiceBroker::GetPeripherals().IsTriggerDown() &&
                       IsGameCollection(m_vecItems->GetPath()) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
                       !wm.HasModalDialog(false) && focused >= 0 && focused < m_vecItems->Size();
@@ -1541,6 +1596,8 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_WINDOW_INIT:
     {
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+      m_autoPreview = settings->GetBool("gamesgeneral.previews");
       // One shared Estuary glyph, never a texture lookup per tile or frame.
       m_saveBookmark = CTexture::LoadFromFile(
           "special://xbmc/addons/skin.estuary/media/osd/fullscreen/buttons/bookmarks.png");
@@ -2043,9 +2100,16 @@ void CGUIWindowPrograms::DoRender()
 #endif
   // Wall textures are deleted when their last user releases them. Let the new
   // wall acquire its references before releasing the picker's references.
-  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath) &&
-      m_viewControl.GetCurrentControl() != 50)
-    ReleasePickerCovers();
+  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath))
+  {
+    // Filmstrip sits between Wall and List. Keep the same bounded set
+    // through both views unless the preview needs the memory.
+    const int view = m_viewControl.GetCurrentControl();
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    if ((view != 50 && view != 563) || memory.availPhys < 10 * 1024 * 1024)
+      ReleasePickerCovers();
+  }
 }
 
 void CGUIWindowPrograms::HoldVisibleWallCovers()
@@ -2062,7 +2126,7 @@ void CGUIWindowPrograms::HoldVisibleWallCovers()
 
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
-  if (memory.availPhys < 16 * 1024 * 1024)
+  if (memory.availPhys < 12 * 1024 * 1024)
     return;
 
   auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
@@ -2364,7 +2428,8 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
   if (m_badges) m_badges->stop = true;
   int resumeSlot = -1;
   const auto platform = pItem->GetProperty("game.platform").asString();
-  const bool offerSave = fromWall && !webVersion;
+  const bool offerSave = fromWall && !webVersion &&
+      CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool("gamesgeneral.offersaves");
   // A system preference can hide saves from the original core. Only
   // offer that core for the same file and without an explicit game choice.
   const auto primaryCore = emulator;

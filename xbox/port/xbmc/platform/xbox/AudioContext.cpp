@@ -120,6 +120,15 @@ void CAudioContext::SetupSpeakerConfig(int iChannels, bool& bAudioOnAllSpeakers,
   m_bAC3EncoderActive = false;
   bAudioOnAllSpeakers = false;
 
+#if defined(KODI_XODK_APPLICATION) && !defined(HAS_AUDIO)
+  // XODK mixes menu sounds, previews and playback on SDL's shared stereo
+  // output. PlaybackCleanup re-enables GUI sounds after each stop. Without
+  // DirectSound there is no speaker configuration change to apply, so keep
+  // the live stream instead of releasing the last reference to the APU.
+  if (m_iDevice == DIRECTSOUND_DEVICE)
+    return;
+#endif
+
 #ifdef HAS_AUDIO
   DWORD spconfig = DSSPEAKER_USE_DEFAULT;
   if (CSettings::GetInstance().GetInt("audiooutput.mode") == AUDIO_DIGITAL)

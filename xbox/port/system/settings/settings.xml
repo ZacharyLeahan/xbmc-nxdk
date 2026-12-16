@@ -31,6 +31,7 @@
           </constraints>
           <control type="list" format="string">
             <multiselect>true</multiselect>
+            <hidevalue>true</hidevalue>
           </control>
         </setting>
         <setting id="videoplayer.seekdelay" type="integer" label="13557" help="37043">
@@ -270,6 +271,7 @@
           </constraints>
           <control type="list" format="string">
             <multiselect>true</multiselect>
+            <hidevalue>true</hidevalue>
           </control>
         </setting>
         <setting id="musicplayer.seekdelay" type="integer" label="13557" help="37043">
@@ -2149,7 +2151,7 @@
     <category id="control" label="14223" help="36327">
       <group id="1" label="33101">
         <requirement>HAS_WEB_SERVER</requirement>
-        <setting id="services.webserver" type="boolean" label="263" help="36328">
+        <setting id="services.webserver" type="boolean" label="39705" help="39706">
           <level>1</level>
           <default>false</default>
           <control type="toggle" />
@@ -3214,7 +3216,7 @@
         </setting>
       </group>
       <group id="2" label="15108">
-        <setting id="audiooutput.guisoundmode" type="integer" label="34120" help="36373">
+        <setting id="audiooutput.guisoundmode" type="integer" label="39803" help="36373">
           <level>0</level>
           <default>1</default> <!-- AE_SOUND_IDLE -->
           <constraints>
@@ -3226,7 +3228,7 @@
           </constraints>
           <control type="list" format="string" />
         </setting>
-        <setting id="audiooutput.guisoundvolume" type="integer" label="13376" help="39176">
+        <setting id="audiooutput.guisoundvolume" type="integer" label="39804" help="39176">
           <level>1</level>
           <default>100</default>
           <control type="slider" format="percentage" range="0,100" />
@@ -4087,7 +4089,7 @@
           <control type="list" format="string" />
         </setting>
         <setting id="locale.temperatureunit" type="string" label="14105" help="36140">
-          <level>2</level>
+          <level>1</level>
           <default>regional</default>
           <constraints>
             <options>temperatureunits</options>

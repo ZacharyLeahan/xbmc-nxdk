@@ -100,43 +100,14 @@
 				<onleft>5</onleft>
 				<onright>5</onright>
 				<onup>3</onup>
-				<ondown>20</ondown>
+				<ondown>3</ondown>
 			</control>
-			<control type="label">
-                <visible>!String.IsEmpty(Window.Property(TailscaleStatus))</visible>
-                <top>850</top><width>470</width><height>60</height>
-                <align>center</align><font>font20</font>
-                <label>$INFO[Window.Property(TailscaleStatus)]</label>
-            </control>
-            <control type="group">
-                <visible>!String.IsEmpty(Window.Property(ChorusQR))</visible>
+			<control type="group">
+				<visible>!String.IsEmpty(Window.Property(ChorusQR))</visible>
 				<control type="image">
-					<left>55</left>
-					<top>478</top>
-					<width>360</width>
-					<height>360</height>
+					<left>87</left><top>658</top><width>296</width><height>296</height>
 					<aspectratio>keep</aspectratio>
 					<texture background="false">$INFO[Window.Property(ChorusQR)]</texture>
-				</control>
-				<control type="label">
-					<visible>!String.IsEqual(Window.Property(RemoteSetupQR),true)</visible>
-					<top>838</top>
-					<width>470</width>
-					<height>60</height>
-					<align>center</align>
-					<aligny>center</aligny>
-					<font>font25</font>
-					<label>$LOCALIZE[39640]</label>
-				</control>
-				<control type="label">
-					<visible>String.IsEqual(Window.Property(RemoteSetupQR),true) + String.IsEmpty(Window.Property(TailscaleStatus))</visible>
-					<top>838</top>
-					<width>470</width>
-					<height>60</height>
-					<align>center</align>
-					<aligny>center</aligny>
-					<font>font25</font>
-					<label>$LOCALIZE[39652]</label>
 				</control>
 			</control>
 			<control type="button" id="10">
@@ -178,35 +149,16 @@
 		</include>
 		<include>BottomBar</include>
 		<control type="group">
-			<depth>DepthContentPanel</depth>
-			<include>OpenClose_Left</include>
-			<control type="radiobutton" id="20">
-				<width>470</width>
-				<left>0</left>
-				<bottom>70</bottom>
-				<height>90</height>
-				<aligny>center</aligny>
-				<onclick>SettingsLevelChange</onclick>
-				<textoffsetx>100</textoffsetx>
-				<textoffsety>0</textoffsety>
-				<texturefocus colordiffuse="button_focus">colors/white.png</texturefocus>
-				<texturenofocus />
-				<radioposx>40</radioposx>
-				<radioposy>0</radioposy>
-				<radiowidth>40</radiowidth>
-				<radioheight>40</radioheight>
-				<onleft>5</onleft>
-				<onright>5</onright>
-				<onup>3</onup>
-				<ondown>3</ondown>
-				<textureradioonfocus>icons/settings.png</textureradioonfocus>
-				<textureradioonnofocus>icons/settings.png</textureradioonnofocus>
-				<textureradioofffocus>icons/settings.png</textureradioofffocus>
-				<textureradiooffnofocus>icons/settings.png</textureradiooffnofocus>
-			</control>
-		</control>
-		<control type="group">
 			<include>OpenClose_Right</include>
+			<control type="label">
+				<left>515</left><top>720</top><right>60</right><height>74</height>
+				<font>font37</font><textcolor>white</textcolor>
+				<label>$INFO[Window.Property(ConnectionStatus)]</label>
+			</control>
+			<control type="textbox">
+				<left>515</left><top>802</top><right>60</right><height>110</height>
+				<font>font25</font><label>$INFO[Window.Property(ConnectionHint)]</label>
+			</control>
 			<control type="textbox" id="6">
 				<description>description area</description>
 				<left>510</left>

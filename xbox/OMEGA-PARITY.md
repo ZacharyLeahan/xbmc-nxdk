@@ -8,6 +8,16 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 **🟡 Partial · Games wall cover sizes.** A horizontal stick tilt changed size and kept the third game selected in a 17-game filter on the physical Xbox. Under the 64 MiB title limit, a later transition from an active preview to a different page froze the console. The follow-up passed the same transition and all 40 physical return-to-Home cycles. Limited startup still logged Home artwork allocation failures, including one candidate fallback to the unrestricted dashboard. A 64 MiB control boot with the original stable build and skin also logged a failed cover allocation. [Measurements and reproduction steps](tools/games-wall-timing/COVER-SIZES.md)
 
+## Controller settings
+
+➕ The XODK dashboard keeps Estuary's settings panels and Kodi's saved values, with [eight task-based tiles](../README.md#settings-on-the-original-xbox) and a separate Advanced entry. The Xbox build omits desktop window controls, PVR, touch mode and RetroPlayer options that do not control external emulators.
+
+On a physical 128 MiB Xbox at 720p with XODK 0.1.14, the test dashboard opened all eight tiles and Advanced. Checked controller focus and return paths, profile navigation, whole-console audio (cancelled), cooling readouts, four controller ports, file manager and storage, the weather picker, visualisation and screensaver selection, and the missing-source prompt. The NES wall stayed quiet with autoplay disabled. With preview sound disabled, 4x4 Evo 2 rendered without an audio stream. Restoring sound reopened a 48 kHz stream. Enabled preview, sound and save prompts were restored.
+
+Both browser QR codes decoded to the expected root URLs. LAN returned HTML. Tailscale and ngrok reported ready on the console. A Windows socket denial prevented independent Tailscale HTTP verification on this run. Recheck the remote browser from a second tailnet device. No new pairing, EEPROM writes, irreversible file operations or fan policy changes were part of this test.
+
+Run `python3 -B xbox/tools/test_settings.py` to check the hub, packaged labels, action bindings and switch dependencies offline.
+
 ## Movie artwork
 
 ✅ On a physical Xbox with an empty library and two movie files without artwork, **Watch → Find movie artwork** matched both by title and year. The wall displayed both downloaded posters. A second folder scan added no duplicates. After restarting Kodi, both 300 × 450 posters, titles, years, genres and plots were available. The XODK build uses Cinemeta for this workflow. [Setup and provider credits](README.md#movie-artwork)

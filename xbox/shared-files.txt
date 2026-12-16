@@ -1514,10 +1514,8 @@ addons/skin.estuary/xml/MyPVRTimers.xml
 addons/skin.estuary/xml/MyPlaylist.xml
 addons/skin.estuary/xml/PlayerControls.xml
 addons/skin.estuary/xml/Pointer.xml
-addons/skin.estuary/xml/Settings.xml
 addons/skin.estuary/xml/SettingsProfile.xml
 addons/skin.estuary/xml/SettingsScreenCalibration.xml
-addons/skin.estuary/xml/SettingsSystemInfo.xml
 addons/skin.estuary/xml/SlideShow.xml
 addons/skin.estuary/xml/SmartPlaylistEditor.xml
 addons/skin.estuary/xml/SmartPlaylistRule.xml

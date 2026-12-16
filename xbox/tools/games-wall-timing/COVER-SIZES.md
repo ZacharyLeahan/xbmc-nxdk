@@ -241,3 +241,59 @@ Repeat on a 128 MiB Xbox with the native Xbox platform selected. Press A, wait 1
 | Return to Large | 39 frames (0.65 s) | 30 frames (0.50 s) |
 
 On 2026-12-16 the selection stayed on Brute Force (99/987). Small showed 83 static covers plus the focused preview. The first rapid jump after entering the library still needed about 0.17 s of refill. Holding Down for 2.8 seconds then resizing 550 ms after release also exposed partially populated Medium frames. Cold entry, sustained holds and Large remain open. Counts exclude command-to-display delay and measure visible loading, not render FPS. Retail 64 MiB skips speculative warming and was not tested in this pass.
+
+## Browsing across four libraries on 128 MiB
+
+On December 16, 2026 we captured a physical 128 MiB Xbox running XODK 0.1.14 in a separate Estuary test installation. A virtual controller repeated the same button sequence in each pair. We decoded the saved HDMI captures at 1280 x 720 and checked their frame timestamps. The intervals below measure visible movement or tile refill after a layout appears. They exclude the time from input to the first visible change. The capture rate does not establish the dashboard frame rate.
+
+| Task | Before | After |
+| --- | ---: | ---: |
+| Play, first Small grid (84 tiles) | First frame | First frame |
+| Play, Small to Medium after scrolling | 400 ms | First frame |
+| Play, return to Large | 467 ms | 283 ms |
+| Play, List back to Large | 350 ms | First frame |
+| Watch, one Filmstrip move | 150 ms | 83 ms |
+| Listen, one Filmstrip move | 183 ms | 100 ms |
+| Photos, one Filmstrip move | 167 ms | 100 ms |
+| Photos, List back to Wall | 200 ms | 100 ms |
+| Photos, first grid fill | 400 ms | 500 ms |
+
+For Play, start on item 141 of 987 native Xbox games in Large. Nudge left twice, step down seven rows to item 239, then nudge right, left, right and right. Press Y, move one game to the right, then press Y twice. Count filled tiles against the settled page, allowing the focused cover to switch to autoplay. The Play measurements use a different page and shorter waits than the earlier Brute Force route.
+
+For the other sections, open All videos, Albums or the photo timeline. Step right, resize down and back up, then cycle through Filmstrip and List to Wall. For these captures, count until less than 3.5% of the central picture differs from the settled frame by 18 or more gray levels for four consecutive frames. The 100 ms scroll animation accounts for much of the Filmstrip change. Watch and Listen already resized with no sustained visible refill on these small libraries.
+
+These are individual paired observations. The first Small grid uses the final overlap-first change. The seven-row comparison uses the immediately preceding test build. In that earlier pass the first Small grid took 517 ms to fill. The overlap-first build filled all 84 on its first frame but reached a different row after the taps. Its later resizes are excluded from the seven-row comparison. One attempted repeat launched a game during setup. The console returned to its stable dashboard. No end-to-end latency or repeatability claim follows from the edited comparison.
+
+The game wall prepares nearby sizes and the next return from List or Filmstrip when memory permits. Photo tiles can survive a short view cycle under their own cache key. Full previews keep their original source and the decode sizes are unchanged. The photos test used 41 images. A first entry still needs to scan folders and load thumbnails. Timing on retail 64 MiB hardware, larger media libraries and sustained holds remains open.
+
+### Second pass on the same 128 MiB console
+
+Compared 7104982232 (browse5) with browse8. Each side used one executable across Play, Watch, Listen and Photos, in that order. Both services stayed enabled. The saved HDMI streams had no timestamp gaps over 16.7 ms. Timings below describe the visible UI in a single matched run per build.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Play, seven Down taps from game 1 in Small | Game 99 | Game 99 |
+| Play, final Medium to Large at game 99 | 517 ms visible refill | First frame, including preview slot |
+| Watch, third Y tap | Stayed in List | Returned to Wall |
+| Listen, Filmstrip move | 100 ms | 100 ms |
+| Photos, first timeline fill | 517 ms visible refill | First frame |
+| Photos, leaving Home to filled timeline | About 1.4 s | About 1.0 s |
+| Photos, resize to Small | 200 ms | 183 ms |
+| Photos, List to Wall | First frame | 83 ms |
+
+Start Play in Large, nudge left twice and use seven 165 ms Down presses. Resize right, left, right, right and cycle views with Y, moving right in Filmstrip. In the other three sections start in Medium, move right, nudge left twice (second at the limit), move right, nudge right twice, then Y, Right, Y, Down, Y. All twelve Y transitions completed in the second run. Review animated previews separately from static posters.
+
+The controller sampler keeps one missed navigation tap for up to 450 ms within the same browsing window. It cannot reconstruct a burst of several taps during a stall. On expanded memory the game wall spends spare frames preparing Large and the timeline overlaps tile requests with date loading. No decode dimensions changed. The 41-photo scan still delays entry. First-frame fill here does not mean instant response to the button. Retail 64 MiB operation and larger libraries still need separate tests.
+
+### Photos opening on the 128 MiB Xbox
+
+Compared 16f7d50387 with the photo16 test executable on the same 41-photo library. From Listen, move down to Photos, release for 900 ms, press A, move right twice, go Back, wait 2.4 s and reopen. Move right, switch to Filmstrip, move right, switch to List and then Wall. Camera capture was 720p60.
+
+Measure extra delay by subtracting the median of three Right-to-selection-change times from A-to-filled-grid time in each saved capture. This compensates for the common KVM and recording delay. It estimates the additional wait to open the page, not absolute button latency. For a filled grid, compare the downsampled content region to the settled image, allowing under 1.5% of pixels to differ by at least 18 luma levels.
+
+| Capture | First entry | Reopen |
+| --- | ---: | ---: |
+| Previous | 1083 ms | 867 ms |
+| Updated | 200 ms | 17 ms |
+
+The Xbox checks the unlocked roots and exclusions again at entry. On expanded RAM Home starts one bounded scan when the Photos menu entry is available. Fewer than 128 records qualify for background capture dates. Moving within one Home menu item of Photos requests up to 42 tiles, with a budget for new allocations. The loader still handles missing, stale or incomplete predictions. Home skips its close animation when opening Pictures. Tile keys remain 192 x 192 and the larger views use their prior sources. Verify retail RAM, larger collections and selecting Photos immediately without the hover interval separately.
