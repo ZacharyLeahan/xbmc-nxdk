@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
 #include "AddonUI.h"
+#include "Xbins.h"
 #include "Appearance.h"
 #include "KodiSounds.h"
 #include "AtomicFile.h"
@@ -50,6 +51,10 @@ struct Tool
 };
 
 constexpr Tool tools[] = {
+    {"xbins", "Xbins", "DefaultAddonGame.png",
+     "Audit apps and emulators, upgrade verified builds and restore backups.",
+     "Upgrade all replaces only supported launchers and saves a verified backup. Unrecognized and custom builds stay untouched.",
+     Xbins::Browse},
 #ifdef KODI_XBOX_FFMPEG
     {"artwork", "Find game artwork and previews", "DefaultPicture.png",
      "Check installed games for missing covers and video clips. Review matches before applying.",

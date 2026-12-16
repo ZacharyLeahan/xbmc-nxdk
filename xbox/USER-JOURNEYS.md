@@ -262,6 +262,9 @@ Start at the **Xbox add-ons list**. From Settings, open Add-ons → Move to Xbox
 
 | I want to… | Path | Presses | Check before calling it done | Personal agent phrase | Technical query | MCP tool |
 |---|---|---:|---|---|---|---|
+| Audit apps and emulators | Move to Xbins → A | 1 + moves | Known older, uncertain, missing and matching builds | Which apps and emulators can I upgrade? | Local catalog and installed launchers | `xbins.audit` → `xbins.status` |
+| Upgrade verified builds | Xbins → Upgrade all → A → Down → A | 2 + moves + Down | Verified replacements and backups | Apply the reviewed plan. | Confirm the fresh upgrade plan | `xbins.upgrade_all` → `xbins.status` → audit |
+| Restore backups | Xbins → Restore backups → A → Down → A | 2 + moves + Down | Previous launchers verified | Restore the listed backups. | Confirm the fresh rollback plan | `xbins.rollback` → `xbins.status` → audit |
 | Install a game | Move to Get games → A | 1 + moves | Installed badge and successful launch | What is in Get games? | `Xbox.HomeGames {"collection":"get"}` | — <br>Catalog only |
 | Fill missing game media | Move to Find game artwork and previews → A | 1 + moves | Matched cover or playable clip on the wall | Run a missing preview audit on the first page. | MCP `{"action":"assess"}` → `{"action":"start","activity":"game_previews","request_id":"$r","offset":0}` → `{"action":"status","job_id":"$j"}` | `setup.assess` → `setup.start` → `setup.status` <br>Clips only |
 | Remap a Kodi button | Move to Controller shortcuts → A | 1 + moves | Saved mapping works on the chosen screen and Back still works | How do I remap a button? | — | — <br>Guide |

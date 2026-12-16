@@ -8,6 +8,43 @@ stages Python metadata, but the target source list lacks a Python interpreter an
 invoker. All ten non-library entries in the audited Xodi feed require xbmc.python.
 Use native equivalents or compatible resources until a runtime is verified.
 
+## Xbins apps and emulators
+
+Open **Xbox add-ons → Xbins**. Check for updates rescans the Xbox against 36
+emulators and six apps in the bundled [Xbins Xbox mirror](https://skept.nl/s/ogxbox/xbins_xbox_mirror/Console%20Based%20Applications/apps)
+snapshot. It does not refresh the catalog online. Thanks to Xbins, the mirror
+maintainers and the original app and emulator authors.
+
+- **Updates** identifies a known older launcher. Only reviewed installations with
+  an exact SHA-256 and supported path qualify for **Upgrade all**.
+- **Possible updates** uses bundled release notes. These can be stale.
+- **Check version** means an unrecognized build. Neither group is auto-upgraded.
+- **Missing** means no match under Apps, Applications, Emulators or the standard
+  XBMC-Emustation emulator directory on F, G or E. Custom layouts can be missed.
+- **Matches Xbins** uses size and CRC32 and allows title header changes in known
+  folders. A current match takes priority over other copies of the same package.
+
+Select a package for a verified ZIP in the chosen drive's Xbins folder.
+Upgrade all handles XCAT 1.00 → 1.08 and DaedalusX 0.06 → 0.10. It checks
+space, verifies the ZIP and extracted launcher, keeps XbinsPrevious.bak beside
+default.xbe, and atomically replaces only default.xbe. Restore backups verifies
+both files before restoring. Keep the backup in place. Other files, including
+settings and saves, stay untouched. Batches run sequentially and stop on error.
+Completed items stay installed and can be restored separately from the failed item.
+
+For Muse, call the xbins tool with action audit and poll status with job_id.
+Show eligible folders and versions before requesting approval. After approval
+pass the returned upgrade_plan as plan with action upgrade_all and confirm true.
+Use rollback_plan with rollback for restoration. Poll until finished, report
+verified paths and errors, then audit again. A changed plan needs a new review.
+
+On 2026-12-16 a physical Xbox running xbins04 upgraded isolated copies of
+XCAT and DaedalusX via MCP, then restored both via controller. The reverse
+path also passed. Independent reads verified SHA-256 before and after rollback,
+test settings and the original XCAT installation. Missing confirmation, a busy
+operation and a mismatched plan were rejected. These tests cover launcher
+replacement and rollback. They do not establish in-app behavior or power-loss recovery.
+
 ## Controller shortcuts and library maintenance
 
 On the physical Xbox, default Start opened title search in Wall, Filmstrip and List. During playback the shortcut is designed to leave player controls available. Test an explicit custom Start binding, restore defaults and repeat during music playback. These checks are still open.
@@ -49,6 +86,7 @@ for details and **B** to go back. See [package controls](#finding-and-managing-x
 | Physical result and feature | Reference | Controller acceptance test | Evidence so far |
 | --- | --- | --- | --- |
 | **Partial** [Downloader](#version-and-storage-regression-checks) | XBMC4Gamers URLDownloader | Find a compatible app, inspect author, source, size and version, verify its download, install, update, roll back and launch. Reject a damaged payload. | xemu verified installation, game launch, disable, reversible removal, update, rollback and damaged-slot refusal. The physical Xbox installed, disabled, removed, restored and enabled Brick & Mortal. An isolated physical Super Mario War test passed update, rollback and damaged ZIP refusal. Game boot remains guest-only. |
+| **🟡 Partial** [Xbins](#xbins-apps-and-emulators) | Native Xbox tool | Check installed apps and emulators, upgrade eligible builds and restore backups. | Controller and MCP verified with XCAT and DaedalusX. See [implementation credits](../README.md#project-credits). |
 | **🟡 Partial** [Get games](tools/native-ports/RESULTS.md#assaultcube-prototype-4) | Native Xbox homebrew | Review the cover before installing a pinned prerelease or updating a manual copy. | AssaultCube Prototype 4 downloaded over HTTPS on hardware and appeared once in the library. Both systems verified the files and started a bot match on ac_desert. xemu used the verified local ZIP because TLS initialization failed. |
 | **Pass** [Game artwork](#local-xbox-artwork-installer-interoperability) | Artwork Installer and Redux XBMC4Gamers scraper | Scan only installed games, preview and fill missing art and previews. Keep user replacements. Reopen Games and verify. | Physical scan, preview, apply and wall playback passed for a profile pack. Physical offline import from Xbox Artwork Installer passed. xemu checked the online manifest, ambiguous IDs and video stills. |
 | **Pass** [Controller mapper](#controller-shortcuts) | Xodi script.keymap | Remap one shortcut, test after restart, then restore it. Keep Back and a recovery route usable throughout. | Home → Black → Add-ons passed save, restart, dispatch, cancel and restore on a physical 128 MiB Xbox. 64 MiB xemu tested editing and restart. |

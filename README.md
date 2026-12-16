@@ -114,13 +114,15 @@ To reach Kodi outside your home with an SSH-enabled build, open **Settings → C
 | --- | --- |
 | [Windows Kodi Omega](xbox/OMEGA-PARITY.md) | Estuary, movie filtering, playback, seeking and resume |
 | [ES-DE desktop](xbox/ES-DE-PARITY.md) | Game discovery, preview repair, media viewing and collections |
-| [Xbox add-ons](xbox/ADDON-PARITY.md) | Ten controller workflows, hardware results, xemu memory checks and remaining provider requirements |
+| [Xbox add-ons](xbox/ADDON-PARITY.md) | Controller workflows, Xbins audits and rollback, hardware results, xemu memory checks and remaining provider requirements |
 | [XBMC4Xbox Redux](xbox/REDUX-PARITY.md) | Games, save management, FTP and dashboard behavior |
 | [XBMC4Gamers](xbox/XBMC4GAMERS-PARITY.md) | Per-profile saves, artwork, synopsis metadata and game utilities |
 | [XBMC-Emustation](xbox/XBMC-EMUSTATION-PARITY.md) | Cross-console discovery, artwork, gameplay previews and direct launch |
 | [Kodi4Xbox NXDK port](xbox/KODI4XBOX-PARITY.md) | Milestones 0–7, all six upstream issues, SDK patch links and remaining hardware checks |
 
 ## Project credits
+
+**Xbins downloader.** [MadMerlyn’s Larnax](https://github.com/MadMerlyn/Larnax) inspired the on-console workflow. Larnax credits EqUiNoX and Team Resurgent for [Pandora](https://github.com/Team-Resurgent/Pandora) and [Pandora V2](https://github.com/Team-Resurgent/Pandora-V2). We wrote the [Omega integration](xbox/xodk/application/addons/Xbins.cpp) independently, using [XODK](https://github.com/kooscode/xodk) for HTTPS, SHA-256 and ZIP reading, [zlib](https://zlib.net/) for launcher fingerprints, and Omega’s existing staging and atomic file helpers for backups and updates. Thanks to [Xbins](https://xbins.org/), the [Skept Xbox mirror](https://skept.nl/s/ogxbox/xbins_xbox_mirror) and the original app and emulator authors for the catalog and downloads.
 
 Team Xodi, XBMC4Xbox Redux, Rocky5 and the authors of their add-ons shaped the Xbox tools. The [add-on reference table](xbox/ADDON-PARITY.md#references-and-credits) names each package, author, version, license and the parts implemented in Omega.
 
