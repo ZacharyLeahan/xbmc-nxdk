@@ -148,7 +148,9 @@ void CGUIWindowPrograms::WarmWallSizes()
 {
   // Only the standard fullscreen wall uses 14 x 6. Never reserve a second
   // grid on retail RAM or when the player needs the memory.
-  if (m_viewControl.GetCurrentControl() != 562 || GetFocusedControlID() != 562 ||
+  const int view = m_viewControl.GetCurrentControl();
+  const bool returning = view == 50 || view == 563;
+  if ((!returning && view != 562) || GetFocusedControlID() != view ||
       m_vecItems->GetContent() != "games" ||
       m_vecItems->GetLabel() == "Super Nintendo" || m_vecItems->GetLabel() == "Nintendo 64" ||
       CServiceBroker::GetPeripherals().IsTriggerDown())
@@ -156,11 +158,19 @@ void CGUIWindowPrograms::WarmWallSizes()
     ReleaseWallSizes();
     return;
   }
-  auto* wall = dynamic_cast<CGUIPanelContainer*>(GetControl(562));
+  auto* wall = dynamic_cast<CGUIBaseContainer*>(GetControl(view));
   if (!wall)
     return;
+  // A list has no grid offset. Predict the rows around its selection,
+  // bounded to a single page at the active density.
+  auto* panel = dynamic_cast<CGUIPanelContainer*>(wall);
+  const auto origin = [&](int width, int height) {
+    if (!returning && panel)
+      return panel->FirstItemAfterResize(width, height);
+    return std::max(0, m_viewControl.GetSelectedItem() / width - height + 1) * width;
+  };
   constexpr int columns = 14, rows = 6;
-  const int start = wall->FirstItemAfterResize(columns, rows);
+  const int start = origin(columns, rows);
   auto first = wall->GetListItem(start, INFOFLAG_LISTITEM_ABSOLUTE);
   if (!first)
   {
@@ -205,15 +215,15 @@ void CGUIWindowPrograms::WarmWallSizes()
   };
   slide(m_smallRange, start, start - columns, start + visible + 2 * columns);
   constexpr int mediumCount = 9 * 4, largeCount = 7 * 3;
-  const int medium = wall->FirstItemAfterResize(9, 4);
+  const int medium = origin(9, 4);
   slide(m_mediumRange, medium, medium, medium + mediumCount);
   auto& skin = CSkinSettings::GetInstance();
   static const int setting = skin.TranslateString("XboxGameCoverSize");
   const auto& size = skin.GetString(setting);
-  // Large is one nudge away from Medium. Do not pin another full-size
-  // page on Small. A pending resize must acquire visible references first.
-  const int large = wall->FirstItemAfterResize(7, 3);
-  if (size == "small" || memory.availPhys < 10 * MiB)
+  // Keep the next Large viewport through a quick Small/Medium round trip.
+  // Give back the extra page first under memory pressure.
+  const int large = origin(7, 3);
+  if (memory.availPhys < 9 * MiB)
     slide(m_largeRange, -1, 0, 0);
   else
     slide(m_largeRange, large, large, large + largeCount);
@@ -251,18 +261,49 @@ void CGUIWindowPrograms::WarmWallSizes()
       if (!request(range, range.start + range.next, key))
         return;
   };
+  if (returning)
+  {
+    // Only prepare the active size. The picker already pins any covers
+    // that were visible before Y. Do not queue background work on retail.
+    if (memory.availPhys >= 13 * MiB)
+    {
+      if (size == "large")
+        prepare(m_largeRange, largeCount, "largegamewall");
+      else if (size == "small")
+        prepare(m_smallRange, visible, "compactgamewall");
+      else
+        prepare(m_mediumRange, mediumCount, nullptr);
+    }
+    return;
+  }
   // A resident Medium or Large poster can satisfy a smaller request.
-  // On Small, keep one incoming row ahead of alternate-size reads.
-  if (size != "small")
+  if (size == "small")
+    prepare(m_smallRange, visible, "compactgamewall");
+  // During repeated row changes the stick lands on Medium first. Prepare
+  // that viewport before the second nudge, then fill Large while idle.
+  if (size != "small" || memory.availPhys >= 11 * MiB)
     prepare(m_mediumRange, mediumCount, nullptr);
-  prepare(m_smallRange, visible + columns, "compactgamewall");
-  if (size == "small" && memory.availPhys >= 11 * MiB)
-    prepare(m_mediumRange, mediumCount, nullptr);
-  if (size != "small" && size != "large" && memory.availPhys >= 15 * MiB && m_largeRange.start >= 0)
+  if (size == "medium" || size.empty())
+  {
+    // The current Medium page can overlap the *end* of the predicted
+    // Small grid. Claim those shared textures first, before an unrelated
+    // cold tile at the start of the grid can exhaust the request queue.
+    if (m_smallRange.next < visible)
+    {
+      const int end = std::min(medium + mediumCount, start + visible);
+      for (int i = std::max(start, medium); i < end; ++i)
+        if (!request(m_smallRange, i, "compactgamewall"))
+          break;
+    }
+    prepare(m_smallRange, visible, "compactgamewall");
+  }
+  if (size != "large" && memory.availPhys >= 13 * MiB && m_largeRange.start >= 0 &&
+      m_mediumRange.next == mediumCount)
     prepare(m_largeRange, largeCount, "largegamewall");
+  prepare(m_smallRange, visible + columns, "compactgamewall");
   // Then the preceding row and a second row in the forward direction.
   auto& next = m_smallRange.next;
-  if (next < visible + columns)
+  if (next < visible + columns || memory.availPhys < 14 * MiB)
     return;
   for (; next < span; ++next)
   {
@@ -366,7 +407,12 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
     if (!action.GetHoldTime())
     {
       if (view == 562)
+      {
+        // Drop speculative sizes before checking the budget for the actual
+        // viewport. The panel still owns its displayed covers at this point.
+        ReleaseWallSizes();
         HoldVisibleWallCovers();
+      }
       CGUIMessage change(GUI_MSG_CHANGE_VIEW_MODE, GetID(), 0, view == 562 ? 563 : view == 563 ? 50 : 562);
       OnMessage(change);
       if (view == 50)
@@ -2043,9 +2089,16 @@ void CGUIWindowPrograms::DoRender()
 #endif
   // Wall textures are deleted when their last user releases them. Let the new
   // wall acquire its references before releasing the picker's references.
-  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath) &&
-      m_viewControl.GetCurrentControl() != 50)
-    ReleasePickerCovers();
+  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath))
+  {
+    // Filmstrip sits between Wall and List. Keep the same bounded set
+    // through both views unless the preview needs the memory.
+    const int view = m_viewControl.GetCurrentControl();
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    if ((view != 50 && view != 563) || memory.availPhys < 10 * 1024 * 1024)
+      ReleasePickerCovers();
+  }
 }
 
 void CGUIWindowPrograms::HoldVisibleWallCovers()
@@ -2062,7 +2115,7 @@ void CGUIWindowPrograms::HoldVisibleWallCovers()
 
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
-  if (memory.availPhys < 16 * 1024 * 1024)
+  if (memory.availPhys < 12 * 1024 * 1024)
     return;
 
   auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();

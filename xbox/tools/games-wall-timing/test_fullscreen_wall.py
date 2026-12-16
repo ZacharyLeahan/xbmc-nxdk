@@ -9,6 +9,21 @@ SKIN = PORT / "addons/skin.estuary/xml"
 
 
 class FullscreenWall(unittest.TestCase):
+    def test_shared_browse_timing_and_artwork(self):
+        for name, panels in (("MyPrograms", (562, 563)), ("MyPics", (563, 53)),
+                             ("XboxMediaViews", (500, 53, 50)), ("Custom_1111_AllVideos", (510,))):
+            doc = ET.parse(SKIN / (name + ".xml"))
+            for panel in panels:
+                with self.subTest(name=name, panel=panel):
+                    timing = doc.findtext(f".//control[@id='{panel}']/scrolltime")
+                    self.assertEqual(timing, "100")
+        # The list preview must never inherit the smaller wall tile.
+        photos = ET.parse(SKIN / "MyPics.xml")
+        self.assertIn("$INFO[Container(50).ListItem.Icon]", [t.text for t in photos.iter("texture")])
+        games = ET.parse(SKIN / "XboxGamePlatform.xml")
+        self.assertIn("$INFO[ListItem.Art(largegamewall)]",
+                      [v.text for v in games.findall(".//variable[@name='XboxGameWallImage']/value")])
+
     def test_game_views_and_shortcuts(self):
         window = ET.parse(SKIN / "MyPrograms.xml")
         self.assertNotIn("560", window.findtext("views").split(","))

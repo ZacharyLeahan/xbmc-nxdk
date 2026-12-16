@@ -18,6 +18,7 @@
 #include "utils/Variant.h"
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
+#include "platform/xbox/XboxMemoryBudget.h"
 #endif
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
@@ -57,6 +58,22 @@ void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dir
   int cacheBefore, cacheAfter;
   GetCacheOffsets(cacheBefore, cacheAfter, m_itemsPerRow);
 
+#ifdef KODI_XODK_APPLICATION
+  // Process one incoming row after the visible tiles. Render still clips to
+  // the existing viewport. Do not preload the single-column info layout.
+  const bool media = (GetParentID() == WINDOW_HOME + 1111 && GetID() == 510) ||
+                     ((GetParentID() == WINDOW_MUSIC_NAV || GetParentID() == WINDOW_VIDEO_NAV) &&
+                      GetID() == 500);
+  if (media && HasFocus() && m_itemsPerRow > 1 && m_orientation == VERTICAL &&
+      static_cast<int>(m_items.size()) > (offset + m_itemsPerPage) * m_itemsPerRow)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    constexpr unsigned MiB = 1024 * 1024;
+    if (KODI::MEMORY::TitleMemoryBudget(memory) > 64 * MiB && memory.availPhys >= 18 * MiB)
+      cacheAfter = std::max(cacheAfter, 1);
+  }
+#endif
   // Free memory not used on screen
   if ((int)m_items.size() > m_itemsPerPage + cacheBefore + cacheAfter)
     FreeMemory(CorrectOffset(offset - cacheBefore, 0), CorrectOffset(offset + m_itemsPerPage + 1 + cacheAfter, 0));

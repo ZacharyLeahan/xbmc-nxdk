@@ -109,7 +109,7 @@
     <include name="XboxMediaViews">
         <control type="panel" id="500">
             <left>60</left><top>136</top><width>1800</width><height>840</height>
-            <viewtype label="Wall">icon</viewtype><preloaditems>0</preloaditems><scrolltime>160</scrolltime>
+            <viewtype label="Wall">icon</viewtype><preloaditems>0</preloaditems><scrolltime>100</scrolltime>
             <onleft>9000</onleft><onright>500</onright><onup>500</onup><ondown>500</ondown>
     <include content="XboxWallPair">
         <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),small) + [Window.IsActive(music) | Container.Content(episodes)]" />
@@ -136,7 +136,7 @@
         </control>
         <control type="fixedlist" id="53">
             <left>60</left><top>136</top><width>1800</width><height>840</height>
-            <viewtype label="Filmstrip">icon</viewtype><preloaditems>1</preloaditems><scrolltime>175</scrolltime>
+            <viewtype label="Filmstrip">icon</viewtype><preloaditems>1</preloaditems><scrolltime>100</scrolltime>
             <orientation>horizontal</orientation><movement>0</movement><focusposition>2</focusposition>
             <onleft>53</onleft><onright>53</onright><onup>9000</onup><ondown>9000</ondown>
             <itemlayout width="360" height="840">
@@ -166,7 +166,7 @@
         </control>
         <control type="fixedlist" id="50">
             <left>60</left><top>136</top><width>758</width><height>840</height>
-            <viewtype label="List">list</viewtype><scrolltime>150</scrolltime>
+            <viewtype label="List">list</viewtype><scrolltime>100</scrolltime>
             <orientation>vertical</orientation><movement>5</movement><focusposition>4</focusposition>
             <onleft>9000</onleft><onright>9000</onright><onup>50</onup><ondown>50</ondown>
             <itemlayout width="758" height="84">
