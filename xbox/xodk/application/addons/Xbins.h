@@ -14,6 +14,8 @@ struct Package
   uint32_t bytes, size, crc, payloadCrc;
   const char* oldVersion;
   uint32_t oldSize, oldCrc;
+  // Only reviewed, single-launcher upgrades may write an installed file.
+  const char *before{}, *after{}, *entry{};
 };
 
 // Best evidence wins when more than one copy is installed.

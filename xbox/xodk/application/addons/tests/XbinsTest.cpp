@@ -29,6 +29,15 @@ int main()
     assert(!SamePayload(p, p.size, p.payloadCrc ^ 1));
     assert(Alias(p, Normalize(p.asset), false));
     assert(!Alias(p, "", true));
+    if (p.before || p.after || p.entry)
+    {
+      assert(p.before && p.after && p.entry && p.oldSize);
+      assert(std::string_view(p.before).size() == 64 && std::string_view(p.after).size() == 64);
+      assert(std::string_view(p.before) != p.after);
+      assert(std::string_view(p.entry).ends_with(".xbe"));
+      assert(std::string_view(p.entry).find("..") == std::string_view::npos);
+      assert(Alias(p, Normalize(p.name), false));
+    }
     if (p.oldSize)
     {
       assert(fingerprints.emplace(p.oldSize, p.oldCrc).second);

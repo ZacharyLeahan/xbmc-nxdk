@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <nlohmann/json.hpp>
+namespace KODI::Xbox::Xbins { nlohmann::json Tool(const nlohmann::json&); }
 #include "cores/XboxMusic.h"
 #include "FileItem.h"
 #include "GUIInfoManager.h"
@@ -1163,13 +1165,15 @@ std::string DispatchMcp(const std::string& body, const std::string& ingress, Mcp
           {"properties",extra},{"additionalProperties",false},{"required",{"action"}}}}};
     };
     const Json stringField = {{"type","string"}};
+    auto xbins = workflow("xbins","Audit installed Xbox apps and emulators. Poll status with job_id until complete. Show eligible folders and versions first. Only after explicit user approval call upgrade_all with upgrade_plan or rollback with rollback_plan as plan and confirm=true. Never upgrade possible matches. Re-audit after changes.",
+      {"audit","upgrade_all","rollback","status"},{{"job_id",stringField},{"plan",stringField},{"confirm",{{"type","boolean"}}}});
     auto setup = workflow("setup","Assess gaps. To start, supply activity and unique request_id. Poll status with job_id. Scan availability only means sources exist. scan_ended means the queue is idle. Verify library results.",
       {"assess","start","status"},{{"activity",{{"type","string"},{"enum",{"album_art","movie_posters","game_previews","tv_art","scan_video","scan_music"}}}},
       {"request_id",stringField},{"job_id",stringField},{"offset",{{"type","integer"},{"minimum",0},{"description","Game audit page start. Up to 48 tiles per job."}}}});
     auto remote = workflow("remote_access","For a phone or browser use tailscale.browser_url. Use mcp_url only for agents. Inspect connectivity, begin provider pairing on TV or poll a handoff.",
       {"get_state","begin_setup","setup_status"},{{"provider",{{"type","string"},{"enum",{"tailscale","ngrok"}}}},
       {"setup_id",stringField}});
-    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot, fan, history, setup, remote})}};
+    reply["result"] = {{"tools", Json::array({games, tool, media, screenshot, fan, history, setup, remote, xbins})}};
   }
   else if (method == "tools/call")
   {
@@ -1197,6 +1201,7 @@ std::string DispatchMcp(const std::string& body, const std::string& ingress, Mcp
                args.at("minutes") >= 1 && args.at("minutes") <= 240)
         status = kodi::thermal::History(args.at("minutes").get<int>());
       else if (name == "dashboard") status = Dashboard(args);
+      else if (name == "xbins") status = KODI::Xbox::Xbins::Tool(args);
       else if (name == "setup") status = Setup(args);
       else if (name == "remote_access") status = RemoteAccess(args,ingress);
       else if (name == "media") status = Media(args);

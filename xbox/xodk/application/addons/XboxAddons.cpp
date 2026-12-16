@@ -51,9 +51,9 @@ struct Tool
 };
 
 constexpr Tool tools[] = {
-    {"xbins", "Xbins • Emulators", "DefaultAddonGame.png",
-     "See missing emulators and known updates. Download verified ZIPs from the Xbins mirror.",
-     "Compares standalone and Emustation launchers with a curated catalog. Check version means a build is unrecognized. Downloads leave existing installs untouched.",
+    {"xbins", "Xbins", "DefaultAddonGame.png",
+     "Audit apps and emulators, upgrade verified builds and restore backups.",
+     "Upgrade all replaces only supported launchers and saves a verified backup. Unrecognized and custom builds stay untouched.",
      Xbins::Browse},
 #ifdef KODI_XBOX_FFMPEG
     {"artwork", "Find game artwork and previews", "DefaultPicture.png",

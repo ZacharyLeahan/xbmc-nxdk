@@ -8,39 +8,42 @@ stages Python metadata, but the target source list lacks a Python interpreter an
 invoker. All ten non-library entries in the audited Xodi feed require xbmc.python.
 Use native equivalents or compatible resources until a runtime is verified.
 
-## Xbins emulator downloads
+## Xbins apps and emulators
 
-Open **Xbox add-ons → Xbins • Emulators**. This Xbox-only tool compares a curated
-snapshot of 36 ZIPs from the [Xbins Xbox mirror](https://skept.nl/s/ogxbox/xbins_xbox_mirror/Console%20Based%20Applications/apps/emulators).
-The list is local. It does not query live FTP, index every emulator or guarantee
-the latest release on other sites. Thanks to Xbins, the mirror maintainers and
-the emulator authors.
+Open **Xbox add-ons → Xbins**. Check for updates rescans the Xbox against 36
+emulators and six apps in the bundled [Xbins Xbox mirror](https://skept.nl/s/ogxbox/xbins_xbox_mirror/Console%20Based%20Applications/apps)
+snapshot. It does not refresh the catalog online. Thanks to Xbins, the mirror
+maintainers and the original app and emulator authors.
 
-- **Updates** requires a known older launcher. A matching current copy takes priority.
-- **Possible updates** uses an older major version reported in bundled release notes.
-  Check the folder before acting. Notes can survive a manual upgrade.
-- **Missing** means no match under Emulators or Apps/Xbmc-Emustation/emustation/emulators
-  on F, G or E. A custom path or renamed, patched executable can evade detection.
-- **Check version** means the folder looks familiar but the binary is unrecognized.
-- **Matches Xbins** compares default.xbe size and CRC32, allowing changes to the
-  first 4 KiB in a recognized folder. This does not validate support files.
+- **Updates** identifies a known older launcher. Only reviewed installations with
+  an exact SHA-256 and supported path qualify for **Upgrade all**.
+- **Possible updates** uses bundled release notes. These can be stale.
+- **Check version** means an unrecognized build. Neither group is auto-upgraded.
+- **Missing** means no match under Apps, Applications, Emulators or the standard
+  XBMC-Emustation emulator directory on F, G or E. Custom layouts can be missed.
+- **Matches Xbins** uses size and CRC32 and allows title header changes in known
+  folders. A current match takes priority over other copies of the same package.
 
-Choose a package and a drive. The downloader stages one ZIP on that drive, checks
-the pinned SHA-256 and length and publishes it under the drive's Xbins folder.
-It keeps a matching existing ZIP and refuses a conflicting file. Extraction,
-installation, save migration and changing launch routes are outside this first pass.
+Select a package for a verified ZIP in the chosen drive's Xbins folder.
+Upgrade all handles XCAT 1.00 → 1.08 and DaedalusX 0.06 → 0.10. It checks
+space, verifies the ZIP and extracted launcher, keeps XbinsPrevious.bak beside
+default.xbe, and atomically replaces only default.xbe. Restore backups verifies
+both files before restoring. Keep the backup in place. Other files, including
+settings and saves, stay untouched. Batches run sequentially and stop on error.
+Completed items stay installed and can be restored separately from the failed item.
 
-To refresh the snapshot, review each package on the mirror, pin its file ID,
-SHA-256 and exact byte count in XbinsCatalog.inc, and record the uncompressed
-default.xbe size, CRC32 and CRC32 after byte 4096. Retain an older fingerprint
-only for a release of the same emulator. Run xbox/tools/test_addons.py.
+For Muse, call the xbins tool with action audit and poll status with job_id.
+Show eligible folders and versions before requesting approval. After approval
+pass the returned upgrade_plan as plan with action upgrade_all and confirm true.
+Use rollback_plan with rollback for restoration. Poll until finished, report
+verified paths and errors, then audit again. A changed plan needs a new review.
 
-On 2026-12-16 the physical Xbox running xbins03 opened the scan from Get games
-with Up → Up → A. It showed 0 confirmed updates, 5 possible, 4 missing, 18
-unverified and 9 matches. DaedalusX 0.10 downloaded on xbins01 and reverified on
-xbins03. Stella 2 downloaded on xbins03. Independent FTP reads matched both ZIP
-sizes and SHA-256 values. Both remote services remained enabled and reconnected.
-The positive older-binary case was covered in host tests only.
+On 2026-12-16 a physical Xbox running xbins04 upgraded isolated copies of
+XCAT and DaedalusX via MCP, then restored both via controller. The reverse
+path also passed. Independent reads verified SHA-256 before and after rollback,
+test settings and the original XCAT installation. Missing confirmation, a busy
+operation and a mismatched plan were rejected. These tests cover launcher
+replacement and rollback. They do not establish in-app behavior or power-loss recovery.
 
 ## Controller shortcuts and library maintenance
 
