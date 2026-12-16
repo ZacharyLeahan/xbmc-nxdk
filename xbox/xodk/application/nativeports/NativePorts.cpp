@@ -425,7 +425,7 @@ std::optional<Release> RecordedVersion(const Release& r, const std::string& dige
   if (previous.launcherSha256.empty() && previous.tag.empty())
   {
     for (const auto& bundled : ParseCatalog(bundledCatalog).games)
-      if (bundled.titleId == r.titleId && bundled.zipSha256 == digest)
+      if (std::string_view(bundled.id) == r.id && bundled.zipSha256 == digest)
       {
         previous.tag = bundled.tag;
         previous.launcherSha256 = bundled.launcherSha256;
@@ -669,6 +669,7 @@ bool Install(const Release& r, const std::string& previous, bool offline = false
       if (!budget.Reserve(entry.size))
         throw std::runtime_error("There is too little free space to unpack the game.");
     bool executable = false, assets = false;
+    bool poster = false, thumbnail = false;
     for (const auto& entry : entries)
       if (entry.path == root + r.launcher && !entry.isFolder)
         executable = true;
@@ -678,14 +679,22 @@ bool Install(const Release& r, const std::string& previous, bool offline = false
       else if (r.singleGameIso && entry.path == root + "README.txt" && !entry.isFolder)
         continue;
       else if (r.dataFolder && StringUtils::StartsWith(entry.path, root + r.dataFolder + "/"))
+      {
         assets |= !entry.isFolder;
+        if (r.bundledPoster && !entry.isFolder && entry.size)
+        {
+          const auto art = root + r.dataFolder + "/artwork/";
+          poster |= entry.path == art + "poster.jpg";
+          thumbnail |= entry.path == art + "poster_small.jpg";
+        }
+      }
       else if (r.includesDocumentation && (StringUtils::StartsWith(entry.path, root + "licenses/") ||
                                 StringUtils::StartsWith(entry.path, root + "docs/") ||
                                 entry.path == root + "README.md" || entry.path == root + "INSTALL.txt"))
         continue;
       else if (!(entry.isFolder && entry.path == root))
         throw std::runtime_error("Unexpected file in the game package.");
-    if (!executable || !assets)
+    if (!executable || !assets || (r.bundledPoster && (!poster || !thumbnail)))
       throw std::runtime_error("Game package is incomplete.");
     const auto version = VersionFolder(r, r.zipSha256);
     if (repair.empty() && XFILE::CDirectory::Exists(version))
@@ -819,6 +828,27 @@ void RefreshStatus(CFileItem& tile)
   if (!r || (r->romSha1 && !tile.HasProperty("native.available")))
     return;
   auto playable = Playable(*r, tile);
+  if (r->packageRoot && r->description)
+    tile.SetProperty("native.description", r->description);
+  if (r->bundledPoster)
+  {
+    std::string small = r->bundledPoster;
+    std::string full = small;
+    if (!playable.empty())
+    {
+      const auto art = URIUtils::AddFileToFolder(URIUtils::GetDirectory(playable),
+                                                  r->dataFolder, "artwork");
+      const auto thumb = URIUtils::AddFileToFolder(art, "poster_small.jpg");
+      const auto poster = URIUtils::AddFileToFolder(art, "poster.jpg");
+      if (CFile::Exists(thumb))
+        small = thumb;
+      full = CFile::Exists(poster) ? poster : small;
+    }
+    tile.SetArt("icon", small);
+    tile.SetArt("thumb", small);
+    tile.SetArt("poster", full);
+    tile.SetArt("boxfront", full);
+  }
   std::string badge, availability;
   if (playable.empty())
   {

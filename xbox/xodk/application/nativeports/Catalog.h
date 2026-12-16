@@ -23,6 +23,7 @@ struct Release
   const char *versionLabel, *description, *buildHelp;
   unsigned minimumMiB;
   const char* dataFolder;
+  const char* bundledPoster;
   bool includesDocumentation;
   std::vector<std::string> userFiles, userDirectories;
   std::string archiveRoot, notes;
@@ -62,6 +63,19 @@ inline const Release catalogV1[] = {
      .packageRoot = "SuperMarioWar",
      .titleId = 0x534d5732,
      .dataFolder = "data"},
+    {.title = "AssaultCube",
+     .platform = "Xbox",
+     .repository = "ZacharyLeahan/assaultcube-nxdk",
+     .launcher = "default.xbe",
+     .installDir = R"(E:\KodiPorts\AssaultCube)",
+     .id = "assaultcube",
+     .packageRoot = "AssaultCube",
+     .titleId = 0xffff0002,
+     .description = "AssaultCube is a fast-paced, open-source first-person shooter ported to the "
+                    "original Xbox using XODK. Features offline bot gameplay and private LAN "
+                    "crossplay with stock Windows clients. Early prototype.",
+     .dataFolder = "_resources",
+     .bundledPoster = "special://xbmc/media/assaultcube.jpg"},
     {.title = "Neverball",
      .platform = "Xbox",
      .repository = "ZacharyLeahan/neverball-nxdk",

@@ -70,6 +70,14 @@ def verify(game, archive, release=None):
             allowed = {root, executable}
             trees = []
             data = root + ("Neverball/" if game == "neverball" else "data/")
+            if game == "assaultcube":
+                if root != "AssaultCube/":
+                    raise ValueError("Unexpected AssaultCube package root")
+                data = root + "_resources/"
+                for name in ("poster.jpg", "poster_small.jpg"):
+                    path = data + "artwork/" + name
+                    if path not in entries or not package.getinfo(path).file_size:
+                        raise ValueError(f"Missing AssaultCube artwork: {name}")
             if game == "neverball":
                 allowed.update({root + "INSTALL.txt", root + "README.md"})
                 trees.extend([root + "docs/", root + "licenses/"])
@@ -100,7 +108,7 @@ def verify(game, archive, release=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=("sk2", "smw", "neverball", "brick_and_mortal"))
+    parser.add_argument("game", choices=("sk2", "smw", "neverball", "brick_and_mortal", "assaultcube"))
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
     verify(args.game, args.archive)

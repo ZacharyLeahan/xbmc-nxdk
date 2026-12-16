@@ -48,7 +48,7 @@ def catalog():
     manifest = json.loads((APP / "nativeports/releases.json").read_text("utf-8"))
     assert manifest["schema"] == 1 and manifest["revision"] >= 3
     games = manifest["releases"]
-    assert {"sk2", "smw", "neverball", "brick_and_mortal"} <= games.keys()
+    assert {"sk2", "smw", "neverball", "brick_and_mortal", "assaultcube"} <= games.keys()
     for game, row in games.items():
         assert row["tag"] and row["notes"] and row["bytes"] > 0, game
         assert re.fullmatch(r"[\w.+-]+\.zip", row["asset"], re.ASCII), game

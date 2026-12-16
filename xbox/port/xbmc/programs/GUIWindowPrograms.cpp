@@ -342,8 +342,9 @@ void CGUIWindowPrograms::FrameMove()
     const auto synopsis = (*m_vecItems)[selection]->GetProperty("snes.synopsis").asString();
     const auto platform = (*m_vecItems)[selection]->GetProperty("game.platform").asString();
     const auto title = (*m_vecItems)[selection]->GetLabel();
-    CServiceBroker::GetJobManager()->Submit([path, synopsis, platform, title, result = m_gameOverview] {
-      result->text = ReadGameOverview(path, synopsis, platform, title);
+    const auto description = (*m_vecItems)[selection]->GetProperty("native.description").asString();
+    CServiceBroker::GetJobManager()->Submit([path, synopsis, platform, title, description, result = m_gameOverview] {
+      result->text = description.empty() ? ReadGameOverview(path, synopsis, platform, title) : description;
       result->ready.store(true, std::memory_order_release);
     });
   }
