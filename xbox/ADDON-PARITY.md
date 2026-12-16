@@ -8,6 +8,40 @@ stages Python metadata, but the target source list lacks a Python interpreter an
 invoker. All ten non-library entries in the audited Xodi feed require xbmc.python.
 Use native equivalents or compatible resources until a runtime is verified.
 
+## Xbins emulator downloads
+
+Open **Xbox add-ons → Xbins • Emulators**. This Xbox-only tool compares a curated
+snapshot of 36 ZIPs from the [Xbins Xbox mirror](https://skept.nl/s/ogxbox/xbins_xbox_mirror/Console%20Based%20Applications/apps/emulators).
+The list is local. It does not query live FTP, index every emulator or guarantee
+the latest release on other sites. Thanks to Xbins, the mirror maintainers and
+the emulator authors.
+
+- **Updates** requires a known older launcher. A matching current copy takes priority.
+- **Possible updates** uses an older major version reported in bundled release notes.
+  Check the folder before acting. Notes can survive a manual upgrade.
+- **Missing** means no match under Emulators or Apps/Xbmc-Emustation/emustation/emulators
+  on F, G or E. A custom path or renamed, patched executable can evade detection.
+- **Check version** means the folder looks familiar but the binary is unrecognized.
+- **Matches Xbins** compares default.xbe size and CRC32, allowing changes to the
+  first 4 KiB in a recognized folder. This does not validate support files.
+
+Choose a package and a drive. The downloader stages one ZIP on that drive, checks
+the pinned SHA-256 and length and publishes it under the drive's Xbins folder.
+It keeps a matching existing ZIP and refuses a conflicting file. Extraction,
+installation, save migration and changing launch routes are outside this first pass.
+
+To refresh the snapshot, review each package on the mirror, pin its file ID,
+SHA-256 and exact byte count in XbinsCatalog.inc, and record the uncompressed
+default.xbe size, CRC32 and CRC32 after byte 4096. Retain an older fingerprint
+only for a release of the same emulator. Run xbox/tools/test_addons.py.
+
+On 2026-12-16 the physical Xbox running xbins03 opened the scan from Get games
+with Up → Up → A. It showed 0 confirmed updates, 5 possible, 4 missing, 18
+unverified and 9 matches. DaedalusX 0.10 downloaded on xbins01 and reverified on
+xbins03. Stella 2 downloaded on xbins03. Independent FTP reads matched both ZIP
+sizes and SHA-256 values. Both remote services remained enabled and reconnected.
+The positive older-binary case was covered in host tests only.
+
 ## Controller shortcuts and library maintenance
 
 On the physical Xbox, default Start opened title search in Wall, Filmstrip and List. During playback the shortcut is designed to leave player controls available. Test an explicit custom Start binding, restore defaults and repeat during music playback. These checks are still open.

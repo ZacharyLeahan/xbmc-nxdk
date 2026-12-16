@@ -822,6 +822,7 @@ if(KODI_XODK)
                            "${XBOX_ADDONS_DIR}/OpenSubtitles.cpp" "${XBOX_ADDONS_DIR}/SubtitleTransport.cpp"
                            "${XBOX_ADDONS_DIR}/SaveBackups.cpp"
                            "${XBOX_ADDONS_DIR}/XisoInstaller.cpp" "${XBOX_ADDONS_DIR}/StagedTree.cpp"
+                           "${XBOX_ADDONS_DIR}/Xbins.cpp"
                            "${XBOX_ADDONS_DIR}/AddonUI.cpp" "${XBOX_ADDONS_DIR}/InternetRadio.cpp")
   target_sources(xbmc PRIVATE ${XBOX_SERVICE_SOURCES})
   set_property(SOURCE ${XBOX_SERVICE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)

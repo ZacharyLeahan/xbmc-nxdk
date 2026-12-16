@@ -262,6 +262,7 @@ Start at the **Xbox add-ons list**. From Settings, open Add-ons → Move to Xbox
 
 | I want to… | Path | Presses | Check before calling it done | Personal agent phrase | Technical query | MCP tool |
 |---|---|---:|---|---|---|---|
+| Check emulator downloads | Move to Xbins • Emulators → A | 1 + moves | Compare missing, known older and uncertain builds. Select a package and drive to save its ZIP. | Which emulators am I missing? | Local scan, then optional verified HTTPS download | — <br>Controller only |
 | Install a game | Move to Get games → A | 1 + moves | Installed badge and successful launch | What is in Get games? | `Xbox.HomeGames {"collection":"get"}` | — <br>Catalog only |
 | Fill missing game media | Move to Find game artwork and previews → A | 1 + moves | Matched cover or playable clip on the wall | Run a missing preview audit on the first page. | MCP `{"action":"assess"}` → `{"action":"start","activity":"game_previews","request_id":"$r","offset":0}` → `{"action":"status","job_id":"$j"}` | `setup.assess` → `setup.start` → `setup.status` <br>Clips only |
 | Remap a Kodi button | Move to Controller shortcuts → A | 1 + moves | Saved mapping works on the chosen screen and Back still works | How do I remap a button? | — | — <br>Guide |
