@@ -1,8 +1,10 @@
 ---
 name: xbox-find-content
-description: Search the Xbox for movies, music albums, and installed games. Play a selected album or game by ID when the user asks to play it.
+description: Find and play Xbox games, movies, albums or individual tracks. Check save slots and resume options.
 ---
 
-For an unspecified media type search all three catalogs. Call media.search for movies and media.search_albums for albums with the user's query. Use games.filter_values with field title and the query substring to discover matching titles, then games.search with a title filter. Arguments use an action field; the MCP tool names are media and games. Distinguish an unavailable library from an empty result. Label each result by type and keep its returned ID. For details or an explicitly requested playback use that ID. If “play that” could refer to several items, ask which. A search alone never starts playback or changes the TV.
+For a game title call games.search with query once. Combine with platform or year filters if needed. For movies use media.search and for albums use media.search_albums. If the type is unspecified search all three. The names before the dot are MCP tools and the rest are actions. Keep the returned IDs. Distinguish an unavailable library from zero results. A search alone never changes the TV. For an explicit request to show games use games.show_results with the same query and filters. Use games.focus only on an existing results wall.
 
-Before launching a game, tell the user that launching exits Kodi and interrupts its MCP connection until Kodi returns.
+Disambiguate titles, movie years and installed versions. For an explicit playback request use media.play_movie with movie_id or media.play_album with album_id. For one song, inspect media.album_details and pass its string track id as track_id with the same album_id to media.play_track. Never substitute the whole album. Check media.now_playing after a queued response. Use resume only for a paused player.
+
+Before launch, explain that opening a game exits Kodi and interrupts its MCP connection. Use games.details to resolve game_id and version_index. For saved progress, call games.save_states with the same ID and version. A native save loads inside the game. For an emulator slot marked direct, pass its number as save_slot to games.launch only when the user asks to resume it. For other slots explain the in-game handoff and ask before starting normally. Never retry a failed resume as a fresh launch. A queued launch is not evidence that a slot loaded.

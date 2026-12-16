@@ -7,13 +7,17 @@ Json RemoteProvider(const std::string& provider)
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   const bool enabled = settings->GetBool("services."+provider);
   bool ready = false;
-  std::string status, endpoint;
+  std::string status, endpoint, browser;
   if (provider == "tailscale")
   {
     auto mesh = kodi::tailscale::MeshStatus();
     ready = mesh.url.rfind("http://",0) == 0 && mesh.url == mesh.status;
     status = ready ? "connected" : !mesh.url.empty() ? "approval_required" : mesh.status;
-    if (ready) endpoint = mesh.url+"mcp";
+    if (ready)
+    {
+      browser = mesh.url;
+      endpoint = mesh.url + "mcp";
+    }
   }
   else
   {
@@ -26,7 +30,9 @@ Json RemoteProvider(const std::string& provider)
 #endif
   }
   return {{"enabled",enabled},{"ready_on_console",enabled && ready},{"status",status},
-          {"endpoint",endpoint.empty() ? Json(nullptr) : Json(endpoint)}};
+          {"endpoint",endpoint.empty() ? Json(nullptr) : Json(endpoint)},
+          {"mcp_url",enabled && ready ? Json(endpoint) : Json(nullptr)},
+          {"browser_url",enabled && !browser.empty() ? Json(browser) : Json(nullptr)}};
 }
 
 Json RemoteAccess(const Json& args, const std::string& ingress)
@@ -59,7 +65,7 @@ Json RemoteAccess(const Json& args, const std::string& ingress)
   info["instance_id"] = instance;
   info["stage"] = info["ready_on_console"].get<bool>() ? "verify_from_client" :
                   (action=="setup_status" && expired ? "expired" : "follow_tv_pairing");
-  info["next_step"] = provider=="ngrok" ? "Use Pair a phone on the TV and approve on home Wi-Fi" :
-                                          "Open Set up Tailscale under Remote access on the TV and approve on your phone";
+  info["next_step"] = provider=="ngrok" ? "Connections > Public access > Show setup code for ngrok. Approve on home Wi-Fi" :
+                                          "Connections > Tailscale > Set up Tailscale. Approve on your phone";
   return info;
 }

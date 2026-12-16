@@ -388,8 +388,14 @@
                     <aligny>center</aligny><font>font25</font><textcolor>FFFFFFFF</textcolor>
                     <scroll>false</scroll><label>$INFO[ListItem.Label]</label>
                 </control>
+                <control type="label">
+                    <right>530</right><width>202</width><height>60</height>
+                    <visible>!Player.HasMedia + !String.IsEqual(Container.FolderPath,consoles://platforms/get/)</visible>
+                    <aligny>center</aligny><font>font25</font>
+                    <label>[COLOR FFFFD867]Start[/COLOR] Search</label>
+                </control>
                 <control type="label" id="9562">
-                    <left>860</left><width>508</width><height>60</height>
+                    <left>860</left><width>316</width><height>60</height>
                     <aligny>center</aligny><font>font25</font><textcolor>FFB8CAD6</textcolor>
                     <scroll>true</scroll><scrollcontinuous>true</scrollcontinuous>
                     <scrollspeed>60</scrollspeed><scrollsuffix>     •     </scrollsuffix>

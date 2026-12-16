@@ -93,7 +93,7 @@ private:
   void ReleasePickerCovers();
   void DoRender() override;
   void HoldVisibleWallCovers();
-  void EditGameFilters();
+  void EditGameFilters(bool quickTitle = false);
   void FormatItemLabels(CFileItemList& items, const LABEL_MASKS& masks) override;
   bool GetFilteredItems(const std::string& filter, CFileItemList& items) override;
 #ifdef KODI_XODK_APPLICATION

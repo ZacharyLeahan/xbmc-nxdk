@@ -15,9 +15,18 @@ Json AlbumAction(const Json& args)
   const auto action = args.at("action").get<std::string>();
   if (action != "search_albums")
   {
-    const int id = args.at("album_id").get<int>();
-    if (id < 1 || !args.at("album_id").is_number_integer()) throw -32602;
+    const auto& value = args.at("album_id");
+    if (!value.is_number_integer() || value < 1 || value > INT_MAX) throw -32602;
+    const int id = value.get<int>();
     const std::vector<std::string> path{"albums",std::to_string(id)};
+    if (action == "play_track")
+    {
+      const auto song = args.at("track_id").get<std::string>();
+      if (song.empty() || song.find_first_not_of("0123456789") != std::string::npos) throw -32602;
+      // HomeAlbums checks membership across the entire album before posting.
+      HomeAlbums(db, path, 0, song);
+      return {{"state","queued"},{"album_id",id},{"track_id",song}};
+    }
     const int offset = args.value("offset",0);
     if (offset < 0 || offset > INT_MAX - 24) throw -32602;
     auto tracks = HomeAlbums(db, path, offset, "");
@@ -77,9 +86,35 @@ int Count(CDatabase& db, const char* sql)
   return std::stoi(value);
 }
 
+bool ScanBusy(bool music)
+{
+  return music ? CMusicLibraryQueue::GetInstance().IsScanningLibrary()
+               : CVideoLibraryQueue::GetInstance().IsScanningLibrary();
+}
+
+int SourceCount(bool music)
+{
+  const char* type = music ? "music" : "video";
+  if (!SourcesUnlocked(type)) return -1;
+  const auto* sources = CMediaSourceSettings::GetInstance().GetSources(type);
+  return sources ? static_cast<int>(sources->size()) : 0;
+}
+
+Json ScanActivity(bool music)
+{
+  const int count = SourceCount(music);
+  auto result = Activity(music ? "scan_music" : "scan_video", count, -1,
+                         "Refresh configured sources on explicit request");
+  if (result["state"] != "running" && count > 0)
+    result["state"] = ScanBusy(music) ? "running" : "available";
+  result["evidence"] = "Source count only. No evidence that a scan is needed.";
+  return result;
+}
+
 Json Assess()
 {
   CMusicDatabase music;
+  int shows = -1, gaps = -1;
   int albums = -1, covers = -1, movies = -1, posters = -1;
   if (SourcesUnlocked("music") && music.Open())
   {
@@ -89,6 +124,14 @@ Json Assess()
   CVideoDatabase video;
   if (SourcesUnlocked("video") && video.Open())
   {
+    shows = Count(video,"SELECT count(*) FROM tvshow");
+    gaps = shows > 0 ? Count(video,
+        "SELECT count(*) FROM tvshow t WHERE COALESCE(t.c01,'')='' OR "
+        "NOT EXISTS (SELECT 1 FROM art WHERE media_type='tvshow' AND media_id=t.idShow AND type='poster' AND url<>'') OR "
+        "EXISTS (SELECT 1 FROM seasons s WHERE s.idShow=t.idShow AND s.season>=0 AND NOT EXISTS "
+        "(SELECT 1 FROM art WHERE media_type='season' AND media_id=s.idSeason AND type='poster' AND url<>'')) OR "
+        "EXISTS (SELECT 1 FROM episode e WHERE e.idShow=t.idShow AND COALESCE(e.c01,'')='' AND "
+        "CAST(e.c12 AS INTEGER)>0 AND CAST(e.c13 AS INTEGER)>0)") : shows;
     movies = Count(video,"SELECT count(*) FROM movie");
     posters = Count(video,"SELECT count(*) FROM movie m WHERE NOT EXISTS (SELECT 1 FROM art WHERE media_type='movie' AND media_id=m.idMovie AND type='poster' AND url<>'')");
   }
@@ -103,7 +146,22 @@ Json Assess()
   movie["folder_workflow"] = "For an unindexed folder choose Watch > Find movie artwork on TV";
   auto album = Activity("album_art",albums,covers,"Show covers in Listen");
   album["evidence"] = "indexed album thumbnail assignments";
-  return {{"activities",Json::array({album,movie,preview})}};
+  auto tv = Activity("tv_art",shows,gaps,"Fill TV and season posters and missing synopses");
+  tv["evidence"] = "Shows missing a poster, season poster, series or numbered episode synopsis";
+  if (ScanBusy(false))
+  {
+    tv["state"]="running";
+    movie["state"]="running";
+  }
+  if (ScanBusy(true)) album["state"]="running";
+  return {{"activities",Json::array({album,movie,preview,tv,ScanActivity(false),ScanActivity(true)})}};
+}
+
+void RefreshScans()
+{
+  for (auto& j : jobs)
+    if (j.state == "running" && j.profile == ProfilePath() && !ScanBusy(j.activity == "scan_music"))
+      j.state = "scan_ended";
 }
 
 Json JobState(const SetupJob& j)
@@ -113,6 +171,7 @@ Json JobState(const SetupJob& j)
 
 Json Setup(const Json& args)
 {
+  RefreshScans();
   const auto action = args.at("action").get<std::string>();
   if (action == "assess") return Assess();
   if (action == "status")

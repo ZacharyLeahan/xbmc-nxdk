@@ -735,4 +735,9 @@ inline bool Automatic(Method method, int choice, int latest)
   return choice > 0 && choice <= 10 && choice == latest &&
          (method == Method::Latest || (method == Method::Automatic && choice == 1));
 }
+
+inline bool CanResumeSlot(Method method, int number, int latest)
+{
+  return number > 0 && (method == Method::Snes || Automatic(method, number, latest));
+}
 } // namespace KODI::GAME::XPORT

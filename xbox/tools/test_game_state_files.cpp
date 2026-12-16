@@ -374,6 +374,15 @@ int main(int argc, char** argv)
   assert(!SupportsLatest(Format::MasterSystem, true, true, false));
   assert(!SupportsLatest(Format::Pcsx, true, true));
   assert(!CanPickLatest(2, 2, 100, 0));
+  assert(CanResumeSlot(Method::Snes, 2, 1));
+  assert(!CanResumeSlot(Method::Snes, 0, 1));
+  assert(CanResumeSlot(Method::Latest, 2, 2));
+  assert(!CanResumeSlot(Method::Latest, 1, 2));
+  assert(CanResumeSlot(Method::Automatic, 1, 1));
+  assert(!CanResumeSlot(Method::Automatic, 2, 2));
+  for (auto guided : {Method::None, Method::Surreal, Method::Mame, Method::BackBlack,
+                      Method::BothSticks, Method::RightStick})
+    assert(!CanResumeSlot(guided, 1, 1));
   assert(!Automatic(Method::Latest, 11, 11));
   assert(!Automatic(Method::Automatic, 2, 2));
   assert(!Automatic(Method::Automatic, 1, 2));

@@ -108,7 +108,7 @@ inline int ChooseSave(CGUIDialogSelect& dialog, const CFileItem& game,
       continue;
     }
     const auto& selected = browse ? slots.at(choice) : latest;
-    if (method == Method::Snes || XPORT::Automatic(method, selected.number, latest.number))
+    if (XPORT::CanResumeSlot(method, selected.number, latest.number))
       return selected.number;
 
     // A guided selection never sends an unverified slot number to a core.

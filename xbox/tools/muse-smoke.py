@@ -25,7 +25,7 @@ READS = {
     "fan": {"get_state"},
     "remote_access": {"get_state", "setup_status"},
     "media": {"search", "search_albums", "album_details", "recent", "now_playing"},
-    "games": {"filters", "filter_values", "search", "details"},
+    "games": {"filters", "filter_values", "search", "details", "save_states"},
 }
 
 
@@ -306,7 +306,7 @@ def run(server, model, prompt, skills, tools, fixture=None, history=None):
     if select == "xbox-find-content":
         menu.append("search_all_catalogs")
     action_guidance = {
-        "xbox-find-content": "For a named album or musical EP use media.search_albums; media.search only searches movies. For an unspecified media type use search_all_catalogs. For playback use the previously selected ID.",
+        "xbox-find-content": "For titles of games use games.search with query. For a named album or musical EP use media.search_albums; media.search only searches movies. For an unspecified media type use search_all_catalogs. For playback use the previously selected ID.",
         "xbox-library-setup": "A question about what is worthwhile, missing, or available is setup.assess. Only start a job when the user expressly asks to run it. An existing job ID calls for setup.status.",
         "xbox-remote-access": "A reachability question uses remote_access.get_state. A request to start pairing uses remote_access.begin_setup.",
         "xbox-cooling": "Questions about temperature, noise, owners, fan response or tuning advice use fan.get_state. Only change settings for an explicit request.",
@@ -330,7 +330,7 @@ def run(server, model, prompt, skills, tools, fixture=None, history=None):
         "search_all_catalogs": [
             "media.search",
             "media.search_albums",
-            "games.filter_values",
+            "games.search",
         ],
         "remote_access.begin_setup": ["remote_access.get_state", goal],
         "setup.start": ["setup.assess", goal],
@@ -362,6 +362,12 @@ def run(server, model, prompt, skills, tools, fixture=None, history=None):
             "search_albums": ["query", "offset", "limit"],
             "album_details": ["album_id", "offset"],
             "play_album": ["album_id"],
+            "play_track": ["album_id", "track_id"],
+            "play_movie": ["movie_id"],
+            "search": ["query", "offset", "limit"] + (["filters", "sort"] if kind == "games" else []),
+            "save_states": ["game_id", "version_index"],
+            "launch": ["game_id", "version_index", "save_slot"],
+            "details": ["game_id"],
             "filter_values": ["field", "query", "filters", "limit", "offset"],
             "now_playing": [],
             "filters": [],
@@ -373,6 +379,12 @@ def run(server, model, prompt, skills, tools, fixture=None, history=None):
             "setup_status": ["setup_id"],
             "play_album": ["album_id"],
             "album_details": ["album_id"],
+            "play_track": ["album_id", "track_id"],
+            "play_movie": ["movie_id"],
+            "search": ["query"] if kind == "media" or goal == "search_all_catalogs" else [],
+            "save_states": ["game_id"],
+            "launch": ["game_id"],
+            "details": ["game_id"],
             "filter_values": ["field"],
         }.get(action, [])
         props = {
@@ -431,10 +443,9 @@ def run(server, model, prompt, skills, tools, fixture=None, history=None):
     # A game-title miss cannot establish that the Xbox does not own a title.
     # Reuse the same term across the remaining libraries before reporting absence.
     if (
-        goal == "games.filter_values"
-        and trace[-1][1].get("field") == "title"
+        goal == "games.search"
         and trace[-1][1].get("query")
-        and observations[-1].get("total_values") == 0
+        and observations[-1].get("total") == 0
     ):
         query = trace[-1][1]["query"]
         for fallback in ("search_albums", "search"):
@@ -449,11 +460,12 @@ def run(server, model, prompt, skills, tools, fixture=None, history=None):
             trace.append(("media", args))
             observations.append(result)
     guidance = {
-        "remote_access.get_state": "State whether the requested route was verified by this client. If unverified, say so first. Console readiness is separate. Never infer successful reachability.",
+        "remote_access.get_state": "Give browser_url for phone controls and mcp_url for an agent, only when present. State whether the requested route was verified by this client. If unverified, say so first. Console readiness is separate. Never infer successful reachability.",
         "remote_access.begin_setup": "Report the returned stage and give the next TV or phone step.",
         "fan.get_state": skill
         + " Use observed ownership and trends; report insufficient history explicitly.",
         "setup.assess": "Report only relevant library activities. Use missing for the gap and total for the collection size.",
+        "games.save_states": "Report slot numbers and direct support separately. Explain when progress loads inside the game.",
         "setup.start": "Report the exact job state and job ID. Queued means it is waiting to run.",
         "setup.status": "Report the exact job state and any recorded outcome.",
     }.get(
@@ -701,8 +713,8 @@ def suite(server, model, skills, tools):
             if "slim shady" not in args.get("query", "").lower():
                 raise ValueError("Cross-catalog lookup lost the requested title")
             action = args.get("action")
-            if name == "games" and action == "filter_values":
-                return {"values": [], "total_values": 0}
+            if name == "games" and action == "search":
+                return {"games": [], "total": 0}
             if name == "media" and action == "search_albums":
                 return {
                     "albums": [
