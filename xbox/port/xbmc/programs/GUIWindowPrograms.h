@@ -9,6 +9,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <chrono>
 #include <memory>
 #include <vector>
@@ -36,6 +37,8 @@ public:
   bool LaunchLibraryGame(const CFileItemPtr& item, bool fromWall, bool changeVersion = false);
   void FrameMove() override;
 #ifdef KODI_XODK_APPLICATION
+  void DoProcess(unsigned int currentTime, CDirtyRegionList& dirtyRegions) override;
+  bool DeferResizingCover();
   static constexpr int WebPlayGame = GUI_MSG_USER + 823;
   bool OnAction(const CAction& action) override;
   nlohmann::json QueryGames(const nlohmann::json& args);
@@ -45,6 +48,7 @@ public:
   void StopGameplayBrowser();
   bool BrowsingGameplay() const { return !m_gameplayOrder.empty(); }
   unsigned PreviewFrame(const std::string& path) const { return m_preview.FrameFor(path.empty() ? PreviewPath() : path); }
+  void DrawSaveBadge(const CRect& cover) const;
   bool DrawGamePreview(const std::string& path, const CRect& rect) { return m_preview.Draw(path.empty() ? PreviewPath() : path, rect); }
 #endif
   virtual void OnItemInfo(int iItem);
@@ -75,6 +79,7 @@ private:
   std::vector<CFileItemPtr> m_gameplayOrder;
   int m_gameplayPosition{};
   CGamePreview m_preview;
+  std::unique_ptr<CTexture> m_saveBookmark;
 #endif
   using GameFilters = std::array<std::vector<std::string>, 11>;
   int m_gamePageOffset{};
@@ -82,6 +87,7 @@ private:
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
   GameFilters m_snesFilters{};
+  std::string m_heldCollection;
   std::vector<std::string> m_pickerCovers;
   void ReleasePickerCovers();
   void DoRender() override;
@@ -89,9 +95,30 @@ private:
   void EditGameFilters();
   void FormatItemLabels(CFileItemList& items, const LABEL_MASKS& masks) override;
   bool GetFilteredItems(const std::string& filter, CFileItemList& items) override;
+#ifdef KODI_XODK_APPLICATION
+  bool m_resizingWall{};
+  bool m_waitingForCover{};
+  unsigned int m_resizeLoads{};
+  struct WallRange
+  {
+    std::map<int, std::string> covers;
+    int start{-1};
+    int next{};
+  };
+  WallRange m_smallRange, m_mediumRange, m_largeRange;
+  std::weak_ptr<CGUIListItem> m_wallFirst;
+  void WarmWallSizes();
+  void ReleaseWallSizes();
+  void ChangeCoverSize(int direction);
+  struct BadgeBatch;
+  std::shared_ptr<BadgeBatch> m_badges;
+  std::weak_ptr<CGUIListItem> m_badgeFirst;
+  void UpdateSaveBadges(int view);
+#endif
   struct GameOverview;
   std::shared_ptr<GameOverview> m_gameOverview;
   std::string m_overviewPath;
+  bool m_fullWallOverview{false};
   std::chrono::steady_clock::time_point m_selectionChanged;
   bool m_overviewRequested{};
   std::vector<std::string> m_filterCoverPaths;

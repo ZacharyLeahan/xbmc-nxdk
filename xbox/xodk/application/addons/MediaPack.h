@@ -19,6 +19,7 @@ const std::vector<Entry>& StarterCovers();
 std::vector<Entry> Select(const std::string& file,
                           const std::function<bool(const Entry&)>& missing,
                           const std::atomic<bool>& cancel);
+std::string CachePath(const Entry& item);
 std::string Fetch(const Entry& item, const std::atomic<bool>& cancel,
                   const std::function<void(unsigned)>& progress);
 } // namespace KODI::Xbox::MediaPack

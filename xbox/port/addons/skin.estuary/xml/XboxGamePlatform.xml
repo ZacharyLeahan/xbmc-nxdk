@@ -24,8 +24,30 @@
       </control>
     </definition>
   </include>
+  <include name="XboxFullscreenTile">
+    <definition>
+      <control type="image">
+        <visible>$PARAM[focused]</visible>
+        <width>100%</width><height>100%</height>
+        <texture colordiffuse="button_focus">colors/white.png</texture>
+      </control>
+      <control type="image">
+        <left>$PARAM[margin]</left><top>$PARAM[margin]</top>
+        <width>$PARAM[width]</width><height>$PARAM[height]</height>
+        <gamepreview>$PARAM[focused]</gamepreview>
+        <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxGameWallImage]</texture>
+      </control>
+    </definition>
+  </include>
+  <variable name="XboxRecentCover">
+    <value condition="!String.IsEmpty(ListItem.Art(gamewall))">$INFO[ListItem.Art(gamewall)]</value>
+    <value>$INFO[ListItem.Icon]</value>
+  </variable>
   <variable name="XboxGameWallImage">
-    <value condition="Control.IsVisible(500) + String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEmpty(ListItem.Art(compactgamewall))">$INFO[ListItem.Art(compactgamewall)]</value>
+    <value condition="Control.IsVisible(562) + [String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEmpty(ListItem.Art(densegamewall))">$INFO[ListItem.Art(densegamewall)]</value>
+    <value condition="[Control.IsVisible(562) | Control.IsVisible(500)] + String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEmpty(ListItem.Art(compactgamewall))">$INFO[ListItem.Art(compactgamewall)]</value>
+    <value condition="Control.IsVisible(562) + String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEmpty(ListItem.Art(largegamewall))">$INFO[ListItem.Art(largegamewall)]</value>
+    <value condition="Control.IsVisible(500) + String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEmpty(ListItem.Art(largeregulargamewall))">$INFO[ListItem.Art(largeregulargamewall)]</value>
     <value condition="!String.IsEmpty(ListItem.Art(wall))">$INFO[ListItem.Art(wall)]</value>
     <value>$INFO[ListItem.Icon]</value>
   </variable>

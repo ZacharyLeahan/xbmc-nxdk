@@ -95,6 +95,10 @@ void CTextureArray::Add(std::shared_ptr<CTexture> texture, int delay)
   if (!texture)
     return;
 
+  // Direct image loads enter through Add rather than Set. Preserve the
+  // camera preview's EXIF transform on both paths, once per texture array.
+  if (m_textures.empty())
+    m_orientation = texture->GetOrientation();
   m_texWidth = texture->GetTextureWidth();
   m_texHeight = texture->GetTextureHeight();
   m_texCoordsArePixels = false;

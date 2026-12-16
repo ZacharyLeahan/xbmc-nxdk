@@ -4,6 +4,8 @@ Redux is the reference for controller navigation and launch behavior. Omega serv
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+**🟡 Save-aware launch.** In Play, select a native Xbox game with **A** to see saves associated with its title ID. Load the save inside the game. For emulated games, the prompt distinguishes direct restore from steps to follow in the emulator. A matched Redux comparison remains open. [Save and resume coverage](GAME-SAVE-STATES.md)
+
 **🟡 Partial · Repeated Games wall previews.** On Omega’s 966-entry wall, both the cover-only and preview runs returned to Home 30 times in 64 MiB xemu. In cycles 26–30 the preview arm had 772 KiB less free RAM at Home than the cover-only arm. Within the preview run the median fell 128 KiB from cycles 6–10 to cycles 26–30. Texture storage returned to the same Home baseline in both arms. The later preview change released 256 KiB of texture storage on each of ten clip endings in 64 MiB xemu. A 128 MiB physical Xbox completed 16 rapid-scroll cycles. A matched Redux run would be needed for a dashboard comparison. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
 🔍 **TV episode progress on Omega.** Movie playback evidence does not establish that two episodes retain independent bookmarks and watched flags. The [TV Shows acceptance test](OMEGA-PARITY.md#tv-shows-library) compares with Windows Omega first. A matched Redux run remains open.

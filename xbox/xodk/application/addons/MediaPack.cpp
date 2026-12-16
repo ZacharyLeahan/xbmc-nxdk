@@ -120,6 +120,12 @@ std::vector<Entry> Select(const std::string& file,
   return entries;
 }
 
+std::string CachePath(const Entry& item)
+{
+  return URIUtils::AddFileToFolder(CSpecialProtocol::TranslatePath("special://profile/GameMedia/"),
+                                   item.digest.substr(0, 24) + item.extension);
+}
+
 std::string Fetch(const Entry& item, const std::atomic<bool>& cancel,
                   const std::function<void(unsigned)>& progress)
 {
@@ -127,7 +133,7 @@ std::string Fetch(const Entry& item, const std::atomic<bool>& cancel,
   if (!CDirectory::Exists(folder) && !CDirectory::Create(folder))
     throw std::runtime_error("Cannot create the profile media cache.");
   // Leave room for the SDK's temporary suffix within the FATX name limit.
-  auto path = URIUtils::AddFileToFolder(folder, item.digest.substr(0, 24) + item.extension);
+  auto path = CachePath(item);
   hash::SHA256Digest expected{};
   if (!hash::ParseDigestHex(item.digest, &expected))
     throw std::runtime_error("Invalid media checksum.");

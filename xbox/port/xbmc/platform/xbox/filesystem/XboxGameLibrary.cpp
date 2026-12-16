@@ -689,10 +689,9 @@ int SelectSaveItem(CFileItemList& items, const std::string& heading, int selecte
   return list->IsConfirmed() && index >= 0 && index < items.Size() ? index : -1;
 }
 
-bool ShowSaveSlots(const std::string& title, const std::string& folder)
+void ReadSaveSlots(const std::string& folder, CFileItemList& saves, bool launching)
 {
-  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), title);
-  CFileItemList slots, saves;
+  CFileItemList slots;
   if (XFILE::CDirectory::GetDirectory(folder, slots, "", XFILE::DIR_FLAG_BYPASS_CACHE))
   {
     for (const auto& slot : slots)
@@ -700,7 +699,7 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
       if (!slot->m_bIsFolder || slot->IsParentFolder())
         continue;
       const auto name = ReadSaveName(slot->GetPath(), "SaveMeta.xbx");
-      if (!name)
+      if (!name || (launching && name->empty()))
         continue;
       if (!name->empty())
         slot->SetLabel(*name);
@@ -716,10 +715,23 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
           break;
         }
       }
-      slot->SetLabel2(slot->m_dateTime.GetAsLocalizedDateTime(false, false));
+      if (slot->m_dateTime.IsValid())
+        slot->SetLabel2(slot->m_dateTime.GetAsLocalizedDateTime(false, false));
+      if (launching)
+      {
+        slot->m_bIsFolder = false;
+        slot->SetArt("poster", slot->GetArt("thumb"));
+      }
       saves.Add(slot);
     }
   }
+}
+
+bool ShowSaveSlots(const std::string& title, const std::string& folder)
+{
+  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), title);
+  CFileItemList saves;
+  ReadSaveSlots(folder, saves, false);
   if (saves.IsEmpty())
   {
     KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39326);
@@ -743,9 +755,66 @@ bool ShowSaveSlots(const std::string& title, const std::string& folder)
 
 } // namespace
 
+bool HasNamedXboxSave(const std::string& launcher)
+{
+  const auto id = ReadXboxGameTitleId(launcher);
+  if (!id)
+    return false;
+  const auto folder = StringUtils::Format("E:\\UDATA\\{:08x}\\", id);
+  CFileItemList slots;
+  if (!XFILE::CDirectory::GetDirectory(folder, slots, "", XFILE::DIR_FLAG_BYPASS_CACHE))
+    return false;
+  for (const auto& slot : slots)
+    if (slot->m_bIsFolder && !slot->IsParentFolder() &&
+        !ReadSaveName(slot->GetPath(), "SaveMeta.xbx").value_or("").empty())
+      return true;
+  return false;
+}
+
 std::string XboxSaveLabel(const std::string& folder, bool title)
 {
   return ReadSaveName(folder, title ? "TitleMeta.xbx" : "SaveMeta.xbx").value_or("");
+}
+
+// Controller-only. Use the chosen XBE's certificate, even on a grouped
+// tile. Native titles manage their own profiles and checkpoints.
+bool ConfirmXboxGameLaunch(const CFileItem& item, const std::string& launcher)
+{
+  const auto id = ReadXboxGameTitleId(launcher);
+  if (!id)
+    return true;
+
+  CFileItemList saves;
+  ReadSaveSlots(StringUtils::Format("E:\\UDATA\\{:08x}\\", id), saves, true);
+  if (saves.IsEmpty())
+    return true;
+
+  saves.Sort(SortByDate, SortOrderDescending);
+  CFileItemList options;
+  auto play = std::make_shared<CFileItem>("Play");
+  play->SetLabel2("Load saves in the game.");
+  play->SetArt("poster", item.HasArt("poster") ? item.GetArt("poster") : item.GetArt("thumb"));
+  options.Add(play);
+  for (const auto& save : saves)
+    options.Add(save);
+
+  int selected = 0;
+  for (;;)
+  {
+    selected = SelectSaveItem(options, item.GetLabel(), selected);
+    if (selected <= 0)
+      return selected == 0;
+
+    // Inspecting a save must never launch the title or open file management.
+    const auto& save = options[selected];
+    CFileItemList detail;
+    auto start = std::make_shared<CFileItem>("Play");
+    start->SetLabel2("Load this save in the game.");
+    start->SetArt("poster", save->GetArt("poster"));
+    detail.Add(start);
+    if (SelectSaveItem(detail, save->GetLabel(), 0) == 0)
+      return true;
+  }
 }
 
 void ShowXboxGameSaves(const CFileItem& item)

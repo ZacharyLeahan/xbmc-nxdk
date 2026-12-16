@@ -78,13 +78,13 @@ void CXBOXUtil::LaunchExecutable(const std::string& path, const void* data, cons
   if (!data)
     RememberXboxGameLaunch(game.empty() ? path : game);
   auto& services = CServiceBroker::GetNetwork().GetServices();
-  CLog::Log(LOGDEBUG, "Xbox title launch stopping network services");
+  CLog::Log(LOGNOTICE, "Xbox title launch stopping network services");
   services.Stop(true);
-  CLog::Log(LOGDEBUG, "Xbox title launch shutting down network");
+  CLog::Log(LOGNOTICE, "Xbox title launch shutting down network");
   if (xodk_network_is_started())
     xodk_network_shutdown();
   // A successful title launch transfers control to the new executable.
-  CLog::Log(LOGINFO, "Xbox handing {} to firmware", path);
+  CLog::Log(LOGNOTICE, "Xbox handing {} to firmware", path);
   if (data)
     LaunchWithTitleData(path, data, game);
   else

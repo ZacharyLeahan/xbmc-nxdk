@@ -20,6 +20,7 @@ struct XboxInstallArt
   std::string small, full, fanart;
   bool thumbnail{};
 };
+bool HasNamedXboxSave(const std::string& launcher);
 uint32_t ReadXboxGameTitleId(const std::string& path);
 std::vector<XboxInstallFolder> ListXboxGameFolders();
 bool InspectXboxInstall(const std::string& folder, XboxInstallArt& art);
@@ -42,6 +43,7 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& details);
 enum class XboxGameScanResult { Completed, Canceled, Failed };
 XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
+bool ConfirmXboxGameLaunch(const CFileItem& item, const std::string& launcher);
 void ShowXboxGameSaves(const CFileItem& item);
 void BrowseXboxGameSaves();
 std::string XboxSaveLabel(const std::string& folder, bool title);

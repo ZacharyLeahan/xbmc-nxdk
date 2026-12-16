@@ -317,11 +317,25 @@ void MergeVersion(GameMap& games, const std::string& key, const CFileItemPtr& it
 void ApplyWallArt(const CFileItemPtr& game, const Files& repaired)
 {
   const auto cover = repaired.find(StringUtils::ToLower(game->GetPath()));
-  if (cover != repaired.end() && XFILE::CFile::Exists(cover->second))
+  if (cover != repaired.end())
   {
-    for (const char* type : {"boxfront", "poster", "thumb", "icon"})
-      game->SetArt(type, cover->second);
-    game->SetArt("wall", CTextureUtils::GetWrappedImageURL(cover->second, "gamewall"));
+    // A saved stock thumbnail can predate the upgrade to 128 MiB. Prefer
+    // the paired poster discovered by the Xbox install scan, never another
+    // game's artwork or a replacement for an explicitly chosen custom file.
+    const auto& saved = cover->second;
+    const auto& icon = game->GetArt("icon");
+    const bool paired = StringUtils::EndsWithNoCase(saved, "\\_resources\\artwork\\poster_small.jpg") &&
+                        StringUtils::EqualsNoCase(URIUtils::GetDirectory(icon), URIUtils::GetDirectory(saved)) &&
+                        StringUtils::EqualsNoCase(Stem(URIUtils::GetFileName(icon)), "poster") &&
+                        URIUtils::HasExtension(icon, ".jpg|.jpeg|.png");
+    const bool usePoster = paired && XFILE::CFile::Exists(icon);
+    if (usePoster || XFILE::CFile::Exists(saved))
+    {
+      const std::string path = usePoster ? icon : saved;
+      for (const char* type : {"boxfront", "poster", "thumb", "icon"})
+        game->SetArt(type, path);
+      game->SetArt("wall", CTextureUtils::GetWrappedImageURL(path, "gamewall"));
+    }
   }
   const auto icon = game->GetArt("icon");
   if (!game->HasArt("wall") && URIUtils::IsDOSPath(icon) &&
@@ -592,11 +606,10 @@ std::string firstPageContext;
 int firstPageTotal = 0;
 std::weak_ptr<CFileItem> activeLibraryItem;
 std::string preparedContext;
+std::chrono::steady_clock::time_point preparedAt;
 std::set<std::string> lastPlatforms;
 std::string platformContext;
-std::chrono::steady_clock::time_point platformsRead;
 std::vector<std::string> warmCovers;
-std::chrono::steady_clock::time_point preparedAt;
 
 // Keep just the last collection while Programs is open. The picker can return
 // to it without rebuilding every CFileItem. Source locks and scans participate
@@ -633,6 +646,8 @@ void ClearGameCollectionSnapshot()
   firstGamePage.clear();
   collectionPath.clear();
   collectionContext.clear();
+  preparedWall.clear();
+  lastPlatforms.clear();
 }
 
 bool ReadPreparedGamePage(CFileItemList& items, int& total)
@@ -664,10 +679,12 @@ void LeaveGameCollection(bool returningHome)
     KODI::MEMORY::MemoryStatus memory{};
     KODI::MEMORY::GetMemoryStatus(&memory);
     std::lock_guard<std::mutex> lock(wallMutex);
-    if (collectionItems && KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024 &&
+    if ((collectionItems || !preparedWall.empty()) && KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024 &&
         memory.availPhys > 24 * 1024 * 1024)
     {
       nextHomeMemoryCheck = std::chrono::steady_clock::now();
+      if (!collectionItems)
+        collectionRead = nextHomeMemoryCheck;
       collectionOnHome = true;
       return;
     }
@@ -839,12 +856,13 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     std::set<std::string> platforms;
     if (picker)
     {
+      const auto pickerContext = CollectionContext();
       std::lock_guard<std::mutex> lock(wallMutex);
-      if (platformContext == CXboxGamesDirectory::CacheContext() &&
-          std::chrono::steady_clock::now() - platformsRead < std::chrono::minutes(2))
+      if (platformContext == pickerContext)
         platforms = lastPlatforms;
-      for (const auto& game : preparedWall)
-        platforms.insert(game->GetProperty("game.platform").asString());
+      if (platforms.empty() && preparedContext == pickerContext)
+        for (const auto& game : preparedWall)
+          platforms.insert(game->GetProperty("game.platform").asString());
     }
     bool reuse = false;
     std::string context;
@@ -904,6 +922,22 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         }
         else if (all || platform == origin) items.Add(game);
       }
+      // A cold picker has just paid for a full discovery. Keep that
+      // snapshot too, even if the Home widget never ran.
+      if (picker || all)
+      {
+        KODI::MEMORY::MemoryStatus memory{};
+        KODI::MEMORY::GetMemoryStatus(&memory);
+        if (memory.availPhys > 24 * 1024 * 1024)
+        {
+          const auto snapshotContext = CollectionContext();
+          std::lock_guard<std::mutex> lock(wallMutex);
+          preparedWall.clear();
+          for (const auto& item : library)
+            preparedWall.push_back(item);
+          preparedContext = snapshotContext;
+        }
+      }
       if (!picker)
       {
         KODI::MEMORY::MemoryStatus memory{};
@@ -949,10 +983,10 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       add("Get games", "get", false);
 #endif
       {
+        const auto pickerContext = CollectionContext();
         std::lock_guard<std::mutex> lock(wallMutex);
         lastPlatforms = platforms;
-        platformContext = CXboxGamesDirectory::CacheContext();
-        platformsRead = std::chrono::steady_clock::now();
+        platformContext = pickerContext;
       }
       for (const char* familiar : {"Xbox", NesPlatform, "Super Nintendo", "Nintendo 64"})
         if (platforms.erase(familiar)) add(familiar, "system/" + CURL::Encode(familiar), true);
@@ -996,20 +1030,22 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     if (!recent && !index)
     {
       std::vector<CFileItemPtr> prepared;
-      std::string context;
+      const auto snapshotContext = CollectionContext();
       {
         std::lock_guard<std::mutex> lock(wallMutex);
-        if (std::chrono::steady_clock::now() - preparedAt < std::chrono::minutes(2))
+        // Keep Home's shared records while switching systems. Drop the extra
+        // references under pressure or when source/profile metadata changes.
+        if (!preparedWall.empty() && preparedContext == snapshotContext)
         {
-          prepared.swap(preparedWall);
-          context.swap(preparedContext);
+          prepared = preparedWall;
         }
-        preparedWall.clear();
+        if (prepared.empty() || memory.availPhys < 22 * 1024 * 1024)
+          preparedWall.clear();
         for (const auto& path : warmCovers)
           CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
         warmCovers.clear();
       }
-      if (!prepared.empty() && context == CXboxGamesDirectory::CacheContext())
+      if (!prepared.empty())
       {
         for (const auto& item : prepared) items.Add(item);
         std::lock_guard<std::mutex> lock(wallMutex);
@@ -1160,7 +1196,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         // The preview can outlive the wall without extending activeLibraryItem's lifetime.
         if (firstPageTotal++ < 24) firstGamePage.push_back(std::make_shared<CFileItem>(*item));
       }
-      preparedContext = native.GetProperty("XboxGameCacheContext").asString();
+      preparedContext = pageContext;
       preparedAt = std::chrono::steady_clock::now();
     }
     std::vector<CFileItemPtr> shown;

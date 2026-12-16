@@ -2,6 +2,7 @@
 #include "NativePorts.h"
 
 #include "../addons/AddonUI.h"
+#include "../addons/MediaPack.h"
 #include "../addons/AtomicFile.h"
 #include "../addons/StagedTree.h"
 #include "../addons/StorageBudget.h"
@@ -848,6 +849,21 @@ void RefreshStatus(CFileItem& tile)
     tile.SetArt("thumb", small);
     tile.SetArt("poster", full);
     tile.SetArt("boxfront", full);
+  }
+  else if (r->packageRoot && !tile.HasArt("poster") && !tile.HasArt("thumb"))
+  {
+    // Managed ports have a virtual path. Reuse an already downloaded exact
+    // catalog match without a network request or a version-specific path.
+    for (const auto& entry : MediaPack::StarterCovers())
+    {
+      if (entry.platform != r->platform || entry.title != r->title)
+        continue;
+      const auto cover = MediaPack::CachePath(entry);
+      if (CFile::Exists(cover))
+        for (const auto* key : {"icon", "thumb", "poster", "boxfront"})
+          tile.SetArt(key, cover);
+      break;
+    }
   }
   std::string badge, availability;
   if (playable.empty())

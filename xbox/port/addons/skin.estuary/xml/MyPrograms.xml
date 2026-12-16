@@ -2,10 +2,19 @@
 <window>
 	<defaultcontrol always="true">52</defaultcontrol>
 	<backgroundcolor>background</backgroundcolor>
-	<views>50,52,55,500,560,561</views>
+	<views>50,52,55,500,562,563,561</views>
 	<menucontrol>9000</menucontrol>
 	<controls>
-		<include>DefaultBackground</include>
+		<control type="group">
+            <!-- Keep the fullscreen grid clear of full-size fanart and its crossfade. -->
+            <visible>!Control.IsVisible(562)</visible>
+            <include>DefaultBackground</include>
+        </control>
+        <control type="image">
+            <visible>Control.IsVisible(562)</visible>
+            <include>FullScreenDimensions</include>
+            <texture colordiffuse="FF101820">colors/white.png</texture>
+        </control>
 		<control type="group">
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
 			<control type="panel" id="561">
@@ -24,123 +33,398 @@
                     <control type="label"><left>12</left><top>176</top><width>424</width><height>60</height><align>center</align><aligny>center</aligny><font>font30</font><label>$INFO[ListItem.Label]</label></control>
                 </focusedlayout>
             </control>
-            <include>View_50_List</include>
-            <control type="image">
-                <visible>Control.IsVisible(50) + Container.Content(games)</visible>
-                <gamepreview>true</gamepreview>
-                <right>0</right><width>592</width><top>list_top_offset</top><bottom>list_bottom_offset</bottom>
-                <texture>-</texture>
+            <control type="group">
+                <visible>Control.IsVisible(563)</visible>
+                <control type="image"><top>134</top><width>1920</width><height>215</height><texture colordiffuse="B4101820">colors/white.png</texture></control>
+                <control type="label">
+                    <left>60</left><top>146</top><width>1800</width><height>52</height><font>font27</font><textcolor>FF90DDF2</textcolor>
+                    <label>$INFO[ListItem.Property(game.platform)]$INFO[ListItem.Property(game.year),   ]$INFO[ListItem.Property(game.publisher),   ]</label>
+                </control>
+                <control type="textbox">
+                    <left>60</left><top>203</top><width>1800</width><height>132</height><font>font27</font>
+                    <label>$INFO[Window.Property(XboxGameOverview)]</label>
+                    <autoscroll delay="6500" time="3000" repeat="8000">true</autoscroll>
+                </control>
+            </control>
+            <control type="fixedlist" id="563">
+                <visible>Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+                <left>0</left><top>370</top><width>1920</width><height>594</height>
+                <orientation>horizontal</orientation><focusposition>2</focusposition><movement>0</movement>
+                <viewtype label="Filmstrip">icon</viewtype>
+                <onleft>563</onleft><onright>563</onright><onup>9000</onup><ondown>9000</ondown>
+                <preloaditems>1</preloaditems><scrolltime>175</scrolltime>
+                <itemlayout width="384" height="594">
+                    <control type="image">
+                        <left>16</left><top>0</top><width>352</width><height>490</height>
+                        <aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture>
+                    </control>
+                    <control type="image"><left>4</left><top>506</top><width>376</width><height>70</height><texture colordiffuse="A0101820">colors/white.png</texture></control>
+                    <control type="label">
+                        <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
+                        <font>font25</font><scroll>false</scroll><label>$INFO[ListItem.Label]</label>
+                    </control>
+                </itemlayout>
+                <focusedlayout width="384" height="594">
+                    <control type="image">
+                        <left>16</left><top>0</top><width>352</width><height>490</height>
+                        <aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture>
+                    </control>
+                    <control type="image"><left>4</left><top>506</top><width>376</width><height>70</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                    <control type="label">
+                        <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
+                        <font>font25</font><scroll>true</scroll><label>$INFO[ListItem.Label]</label>
+                    </control>
+                </focusedlayout>
+            </control>
+            <control type="group">
+                <visible>Control.IsVisible(50)</visible>
+                <include content="ListContainer">
+                    <param name="list_id" value="50" />
+                    <param name="right" value="1216" />
+                    <param name="viewtype_label" value="List" />
+                </include>
+                <control type="scrollbar" id="50600">
+                    <right>1194</right><width>12</width>
+                    <top>list_top_offset</top><bottom>list_bottom_offset</bottom>
+                    <onleft>50</onleft><onright>50</onright><orientation>vertical</orientation>
+                </control>
+                <control type="group">
+                    <left>766</left><width>1112</width>
+                    <top>list_top_offset</top><bottom>list_bottom_offset</bottom>
+                    <visible>!ListItem.IsParentFolder</visible>
+                    <control type="image">
+                        <gamepreview>true</gamepreview>
+                        <width>1112</width><height>584</height>
+                        <aspectratio>keep</aspectratio>
+                        <texture background="true">$INFO[Container(50).ListItem.Icon]</texture>
+                    </control>
+                    <control type="label">
+                        <top>592</top><width>1112</width><height>64</height>
+                        <font>font36_title</font><scroll>true</scroll>
+                        <label>$INFO[Container(50).ListItem.Label]</label>
+                    </control>
+                    <control type="label">
+                        <top>652</top><width>1112</width><height>48</height>
+                        <font>font25</font><textcolor>FFBDE8FA</textcolor>
+                        <label>$INFO[ListItem.Property(game.platform)]$INFO[ListItem.Property(game.year),   ]$INFO[ListItem.Property(game.publisher),   ]</label>
+                    </control>
+                    <control type="textbox">
+                        <top>710</top><bottom>0</bottom><width>1112</width>
+                        <font>font27</font><label>$INFO[Window.Property(XboxGameOverview)]</label>
+                        <autoscroll delay="7500" time="3000" repeat="8000">true</autoscroll>
+                    </control>
+                </control>
+            </control>
+            <include>View_52_IconWall</include>
+            <include content="View_55_WideList">
+                <param name="available" value="!Container.Content(games)" />
+            </include>
+            <include content="View_500_Wall">
+                <param name="available" value="!Container.Content(games)" />
+                <param name="animate" value="false" />
+                <param name="preload" value="4" />
+                <param name="panel_top" value="88" />
+                <param name="panel_height" value="906" />
+            </include>
+            <control type="panel" id="562">
+                <visible>Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+                <width>1920</width><bottom>60</bottom>
+                <onleft>9000</onleft><onright>562</onright><onup>562</onup><ondown>562</ondown>
+                <viewtype label="Wall">icon</viewtype>
+                <preloaditems>0</preloaditems>
+                <scrolltime>160</scrolltime>
+                <!-- Fullscreen Wall: 4:3 uses a 1920 x 1440 canvas. Keep all size conditions explicit so a resize invalidates the old tiles. -->
+                <!-- SNES and Nintendo 64 boxes are predominantly landscape. Match these first and keep portrait art contained. -->
+                <itemlayout width="160" height="125" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEmpty(Container.Property(wall.paged)) + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="148" />
+                        <param name="height" value="113" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="160" height="125" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEmpty(Container.Property(wall.paged)) + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="152" />
+                        <param name="height" value="117" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="320" height="230" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="308" />
+                        <param name="height" value="218" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="320" height="230" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="312" />
+                        <param name="height" value="222" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="240" height="172" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="228" />
+                        <param name="height" value="160" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="240" height="172" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="232" />
+                        <param name="height" value="164" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="137" height="102" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEmpty(Container.Property(wall.paged)) + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="125" />
+                        <param name="height" value="90" />
+                    </include>
+                </itemlayout>
+                <itemlayout width="160" height="145" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEmpty(Container.Property(wall.paged)) + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="148" />
+                        <param name="height" value="133" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="137" height="102" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEmpty(Container.Property(wall.paged)) + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="129" />
+                        <param name="height" value="94" />
+                    </include>
+                </focusedlayout>
+                <focusedlayout width="160" height="145" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEmpty(Container.Property(wall.paged)) + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="152" />
+                        <param name="height" value="137" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="274" height="204" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="262" />
+                        <param name="height" value="192" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="274" height="204" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="266" />
+                        <param name="height" value="196" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="213" height="170" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="201" />
+                        <param name="height" value="158" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="213" height="170" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="205" />
+                        <param name="height" value="162" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="160" height="197" condition="String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="148" />
+                        <param name="height" value="185" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="160" height="197" condition="String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="152" />
+                        <param name="height" value="189" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="320" height="345" condition="String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="308" />
+                        <param name="height" value="333" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="320" height="345" condition="String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="312" />
+                        <param name="height" value="337" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="240" height="276" condition="String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="228" />
+                        <param name="height" value="264" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="240" height="276" condition="String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="232" />
+                        <param name="height" value="268" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="137" height="170" condition="!String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="125" />
+                        <param name="height" value="158" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="137" height="170" condition="!String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="129" />
+                        <param name="height" value="162" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="274" height="340" condition="!String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="262" />
+                        <param name="height" value="328" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="274" height="340" condition="!String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="266" />
+                        <param name="height" value="332" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="213" height="255" condition="!String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="201" />
+                        <param name="height" value="243" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="213" height="255" condition="!String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="205" />
+                        <param name="height" value="247" />
+                    </include>
+                </focusedlayout>
             </control>
 			<control type="group">
-				<visible>Control.IsVisible(50) + Container.Content(games) + !ListItem.IsParentFolder</visible>
-				<left>38</left><width>520</width>
-				<top>list_top_offset</top><bottom>list_bottom_offset</bottom>
-				<control type="label">
-					<height>80</height><font>font36_title</font>
-					<label>$INFO[Container(50).ListItem.Label]</label><scroll>true</scroll>
-				</control>
-				<control type="textbox">
-					<top>95</top><bottom>0</bottom>
-					<label>$INFO[Window.Property(XboxGameOverview)]</label>
-					<autoscroll delay="10000" time="3000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
-				</control>
-			</control>
-			<include>View_52_IconWall</include>
-			<include>View_55_WideList</include>
-			<include content="View_500_Wall">
-				<param name="animate" value="false" />
-				<param name="preload" value="4" />
-				<param name="panel_top" value="88" />
-				<param name="panel_height" value="906" />
-			</include>
-			<control type="group">
-				<visible>Control.IsVisible(560)</visible>
-				<include content="ListContainer">
-					<param name="list_id" value="560" />
-					<param name="left" value="650" />
-					<param name="right" value="600" />
-					<param name="viewtype_label" value="$LOCALIZE[544]" />
-				</include>
-				<control type="scrollbar" id="560600">
-					<right>578</right>
-					<top>list_top_offset</top>
-					<bottom>list_bottom_offset</bottom>
-					<width>12</width>
-					<onleft>560</onleft>
-					<onright>560</onright>
-					<orientation>vertical</orientation>
-				</control>
-				<control type="image">
-					<gamepreview>true</gamepreview>
-                    <right>18</right><width>540</width>
-					<centertop>50%</centertop><height>780</height>
-					<aspectratio>keep</aspectratio>
-					<texture background="true">$INFO[ListItem.Art(boxfront)]</texture>
-				</control>
-				<control type="group">
-					<left>38</left>
-					<width>570</width>
-					<visible>!ListItem.IsParentFolder</visible>
-					<control type="label">
-						<top>115</top><height>80</height>
-						<font>font36_title</font><scroll>true</scroll>
-						<label>$INFO[ListItem.Label]</label>
-					</control>
-					<control type="label">
-						<top>210</top><height>55</height>
-						<font>font27</font><scroll>true</scroll>
-						<label>$INFO[ListItem.Property(game.year)]$INFO[ListItem.Property(game.publisher),  ]</label>
-					</control>
-					<control type="textbox">
-						<top>277</top><bottom>110</bottom>
-						<label>$INFO[Window.Property(XboxGameOverview)]</label>
-						<autoscroll delay="10000" time="3000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
-					</control>
-				</control>
-			</control>
-			<control type="group">
-				<include>OpenClose_Left</include>
-				<include>Visible_Left</include>
-				<visible>Control.IsVisible(55) + !Container.Content(games)</visible>
+                <visible>Control.IsVisible(55)</visible>
                 <include>ListThumbInfoPanel</include>
             </control>
             <control type="group">
-                <visible>Control.IsVisible(55) + Container.Content(games)</visible>
-                <left>30</left><width>534</width><top>list_top_offset</top><bottom>list_bottom_offset</bottom>
-                <control type="image">
-                    <gamepreview>true</gamepreview>
-                    <top>8</top><width>534</width><height>460</height>
-                    <aspectratio>keep</aspectratio><texture background="true">$INFO[Container(55).ListItem.Icon]</texture>
+                <visible>!Control.IsVisible(562)</visible>
+				<control type="group">
+					<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+					<include content="TopBar">
+						<param name="breadcrumbs_label" value="Xbox" />
+					</include>
+				</control>
+				<control type="group">
+					<visible>!String.StartsWith(Container.FolderPath,xboxgames://) + !String.StartsWith(Container.FolderPath,consoles://)</visible>
+					<include content="TopBar">
+						<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
+					</include>
+				</control>
+				<control type="group">
+                    <visible>String.StartsWith(Container.FolderPath,consoles://)</visible>
+                    <include content="TopBar">
+                        <param name="breadcrumbs_label" value="Games" />
+                        <param name="sublabel" value="$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]" />
+                    </include>
                 </control>
-                <control type="textbox">
-                    <top>496</top><bottom>0</bottom><width>534</width>
+                <include>XboxGamePlatformHeader</include>
+				<include content="BottomBar">
+					<param name="info_visible" value="true" />
+				</include>
+				<include>CommonScrollbars</include>
+            </control>
+            <control type="group">
+                <visible>Control.IsVisible(562) + !ControlGroup(9000).HasFocus</visible>
+                <bottom>0</bottom><height>60</height>
+                <control type="image">
+                    <width>1920</width><height>60</height>
+                    <texture colordiffuse="F0101820">colors/white.png</texture>
+                </control>
+                <!-- FrameMove fits the synopsis between the auto-width title and counter. -->
+                <control type="label" id="9561">
+                    <left>24</left><width min="1" max="800">auto</width><height>60</height>
+                    <aligny>center</aligny><font>font25</font><textcolor>FFFFFFFF</textcolor>
+                    <scroll>false</scroll><label>$INFO[ListItem.Label]</label>
+                </control>
+                <control type="label" id="9562">
+                    <left>860</left><width>508</width><height>60</height>
+                    <aligny>center</aligny><font>font25</font><textcolor>FFB8CAD6</textcolor>
+                    <scroll>true</scroll><scrollcontinuous>true</scrollcontinuous>
+                    <scrollspeed>60</scrollspeed><scrollsuffix>     •     </scrollsuffix>
                     <label>$INFO[Window.Property(XboxGameOverview)]</label>
                 </control>
-			</control>
-			<control type="group">
-				<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
-				<include content="TopBar">
-					<param name="breadcrumbs_label" value="Xbox" />
-				</include>
-			</control>
-			<control type="group">
-				<visible>!String.StartsWith(Container.FolderPath,xboxgames://) + !String.StartsWith(Container.FolderPath,consoles://)</visible>
-				<include content="TopBar">
-					<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
-				</include>
-			</control>
-			<control type="group">
-                <visible>String.StartsWith(Container.FolderPath,consoles://)</visible>
-                <include content="TopBar">
-                    <param name="breadcrumbs_label" value="Games" />
-                    <param name="sublabel" value="$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]" />
-                </include>
+                <control type="label" id="9563">
+                    <right>370</right><width>158</width><height>60</height>
+                    <align>left</align><aligny>center</aligny><font>font25</font>
+                    <label>$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]</label>
+                </control>
+                <control type="label">
+                    <right>183</right><width>184</width><height>60</height>
+                    <aligny>center</aligny><font>font25</font>
+                    <label>[COLOR FFFFD867]Y[/COLOR]  Filmstrip</label>
+                </control>
+                <control type="label">
+                    <right>20</right><width>160</width><height>60</height>
+                    <visible>!Player.HasMedia + !String.IsEqual(Window.Property(WallResizing),true)</visible>
+                    <aligny>center</aligny><font>font25</font>
+                    <label>[COLOR FF9FCBE4]RS ↔[/COLOR] Size</label>
+                </control>
+                <control type="group">
+                    <visible>!Player.HasMedia + String.IsEqual(Window.Property(WallResizing),true)</visible>
+                    <right>20</right><width>160</width><height>60</height>
+                    <control type="image">
+                        <left>16</left><top>10</top><width>40</width><height>40</height>
+                        <texture colordiffuse="FFBDE8FA">spinner.png</texture>
+                        <animation effect="rotate" end="-360" center="auto" time="920" loop="true" reversible="false" condition="true">Conditional</animation>
+                    </control>
+                    <control type="label">
+                        <left>82</left><width>78</width><height>60</height>
+                        <aligny>center</aligny><font>font25</font><label>Size</label>
+                    </control>
+                </control>
             </control>
-            <include>XboxGamePlatformHeader</include>
-			<include content="BottomBar">
-				<param name="info_visible" value="true" />
-			</include>
-			<include>CommonScrollbars</include>
             <control type="label">
                 <visible>String.IsEqual(Container.FolderPath,consoles://platforms/get/) + Integer.IsEqual(Container.NumItems,0)</visible>
                 <centerleft>50%</centerleft><centertop>50%</centertop><width>1200</width><height>80</height>
@@ -163,10 +447,7 @@
                         <include>MediaMenuItemsCommon</include>
                         <label>Cover size</label>
                         <label2>$VAR[XboxGameCoverSizeLabel]</label2>
-                        <visible>Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
-                        <onclick condition="!String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">Skin.SetString(XboxGameCoverSize,small)</onclick>
-                        <onclick condition="String.IsEqual(Skin.String(XboxGameCoverSize),small)">Skin.SetString(XboxGameCoverSize,large)</onclick>
-                        <onclick condition="String.IsEqual(Skin.String(XboxGameCoverSize),large)">Skin.SetString(XboxGameCoverSize,medium)</onclick>
+                        <visible>Control.IsVisible(562) + Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
                     </control>
                     <control type="button" id="638">
                         <include>MediaMenuItemsCommon</include>
@@ -176,7 +457,7 @@
                     <control type="button" id="634">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[39331]</label>
-                        <visible>!String.IsEqual(Container.FolderPath,consoles://platforms/get/) + Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,xboxgames://) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
+                        <visible>!String.IsEqual(Container.FolderPath,consoles://platforms/get/) + Control.IsVisible(562) + Container.Content(games) + [String.StartsWith(Container.FolderPath,xboxgames://) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
                     <control type="button" id="637">
                         <include>MediaMenuItemsCommon</include>
@@ -263,27 +544,32 @@
 			</control>
 		</control>
         <control type="label">
+                    <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
+                    <align>center</align><aligny>center</aligny><font>font25</font>
+                    <visible>Control.HasFocus(563)</visible><label>[COLOR FFFFD867]Y[/COLOR]  List</label>
+        </control>
+        <control type="label">
             <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
             <align>center</align><aligny>center</aligny><font>font25</font>
-            <visible>Control.HasFocus(500) + Container.Content(games) + !Player.HasMedia + !System.HasActiveModalDialog</visible>
-            <label>Right stick: smaller / larger</label>
+            <visible>Control.HasFocus(50) + Container.Content(games) + !System.HasActiveModalDialog</visible>
+            <label>[COLOR FFFFD867]Y[/COLOR]  Wall</label>
         </control>
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
             <align>right</align><aligny>center</aligny><font>font25</font>
-            <visible>!ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + !String.IsEmpty(ListItem.Property(native.secondary))</visible>
+            <visible>!Control.IsVisible(562) + !ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + !String.IsEmpty(ListItem.Property(native.secondary))</visible>
             <label>A  Play     X  $INFO[ListItem.Property(native.secondary)]</label>
         </control>
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
             <align>right</align><aligny>center</aligny><font>font25</font>
-            <visible>!ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + String.IsEmpty(ListItem.Property(native.secondary)) + !String.IsEmpty(ListItem.Property(native.primary))</visible>
+            <visible>!Control.IsVisible(562) + !ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + String.IsEmpty(ListItem.Property(native.secondary)) + !String.IsEmpty(ListItem.Property(native.primary))</visible>
             <label>A  $INFO[ListItem.Property(native.primary)]</label>
         </control>
         <control type="group">
             <right>48</right><centertop>50%</centertop>
             <width>112</width><height>104</height>
-            <visible>Control.HasFocus(500) + Container.Content(games) + Container(500).Scrolling + Container.SortMethod(1) + !System.HasActiveModalDialog</visible>
+            <visible>Control.HasFocus(562) + Container(562).Scrolling + Container.Content(games) + Container.SortMethod(1) + !System.HasActiveModalDialog</visible>
             <animation effect="fade" start="100" end="0" time="100">Hidden</animation>
             <control type="image">
                 <width>112</width><height>104</height>

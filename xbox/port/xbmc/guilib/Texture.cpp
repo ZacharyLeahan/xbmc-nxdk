@@ -379,6 +379,28 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
 
   IImage* pImage;
 
+  // Surreal64 CE writes a bottom-up, uncompressed 256-square BGR thumbnail.
+  constexpr unsigned side = 256;
+  if (buf.size() == 54 + side * side * 3 && buf[0] == 'B' && buf[1] == 'M' &&
+      std::memcmp(buf.data() + 10, "\x36\0\0\0\x28\0\0\0\0\x01\0\0\0\x01\0\0"
+                                   "\x01\0\x18\0\0\0\0\0", 24) == 0)
+  {
+    Allocate(side, side, XB_FMT_A8R8G8B8);
+    if (!m_pixels)
+      return false;
+    for (unsigned y = 0; y < side; ++y)
+    {
+      const auto* src = buf.data() + 54 + (side - y - 1) * side * 3;
+      auto* dst = m_pixels + y * GetPitch();
+      for (unsigned x = 0; x < side; ++x, src += 3, dst += 4)
+      {
+        std::memcpy(dst, src, 3);
+        dst[3] = 255;
+      }
+    }
+    return true;
+  }
+
   // Installed dashboard artwork can contain PNG data under a JPEG or TBN name.
   if (buf.size() >= 8 && std::memcmp(buf.data(), "\x89PNG\r\n\x1a\n", 8) == 0)
     pImage = ImageFactory::CreateLoaderFromMimeType("image/png");

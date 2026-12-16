@@ -6,6 +6,7 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "guilib/GameWallControl.h"
 #include "GUIBaseContainer.h"
 
 #include "FileItem.h"
@@ -18,6 +19,9 @@
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
 #include "ServiceBroker.h"
+#if defined(KODI_XODK_APPLICATION)
+#include "peripherals/Peripherals.h"
+#endif
 #include "guilib/GUIListItem.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "guilib/listproviders/IListProvider.h"
@@ -61,7 +65,7 @@ CGUIBaseContainer::CGUIBaseContainer(int parentID, int controlID, float posX, fl
 #ifdef XODK
   // Wall covers decode synchronously on landing. Extra rows delay the first
   // complete page and retain textures in shared system/video RAM.
-  if (parentID == WINDOW_PROGRAMS && controlID == 500)
+  if (parentID == WINDOW_PROGRAMS && KODI::GAME::IsGameWall(controlID))
     m_cacheItems = 0;
 #endif
   m_scrollItemsPerFrame = 0.0f;
@@ -363,6 +367,35 @@ void CGUIBaseContainer::RenderItem(float posX, float posY, CGUIListItem *item, b
 bool CGUIBaseContainer::OnAction(const CAction &action)
 {
 #if defined(KODI_XODK_APPLICATION)
+  // Mirror Play's horizontal stick gesture only on the focused wall.
+  // Remember each media window's size independently of the games setting.
+  const bool mixed = m_parentID == WINDOW_HOME + 1111 && GetID() == 510;
+  const bool mediaWall = (m_parentID == WINDOW_PICTURES && GetID() == 563) ||
+                         ((m_parentID == WINDOW_MUSIC_NAV || m_parentID == WINDOW_VIDEO_NAV) &&
+                          GetID() == 500);
+  if ((mixed || mediaWall) && HasFocus() &&
+      (action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT ||
+       action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT))
+  {
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow(m_parentID);
+    if (window)
+    {
+      const auto view = window->GetProperty("XboxWatchView").asString();
+      if (!mixed || (view != "strip" && view != "list"))
+      {
+        if (CServiceBroker::GetPeripherals().BeganHorizontalStickMove())
+        {
+          const auto size = window->GetProperty("XboxMediaSize").asString();
+          const int index = size == "small" ? 0 : size == "large" ? 2 : 1;
+          const int step = action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT ? -1 : 1;
+          constexpr const char* sizes[] = {"small", "medium", "large"};
+          window->SetProperty("XboxMediaSize", sizes[std::clamp(index + step, 0, 2)]);
+        }
+        return true;
+      }
+    }
+  }
+
   // Only consume Y on the collection itself. Menus, playlists and playback
   // retain their mappings. Native media windows own selection and view state.
   if ((m_parentID == WINDOW_VIDEO_NAV || m_parentID == WINDOW_MUSIC_NAV) &&
@@ -1144,7 +1177,7 @@ void CGUIBaseContainer::ScrollToOffset(int offset)
   }
 #if defined(KODI_XODK_APPLICATION)
   // Page jumps on the Games wall should land on the requested row in one frame.
-  if (m_parentID == WINDOW_PROGRAMS && GetID() == 500 && offset != GetOffset())
+  if (m_parentID == WINDOW_PROGRAMS && KODI::GAME::IsGameWall(GetID()) && offset != GetOffset())
   {
     m_scroller.Stop();
     m_scroller.SetValue(offset * size);
@@ -1278,7 +1311,7 @@ void CGUIBaseContainer::SetRenderOffset(const CPoint &offset)
 void CGUIBaseContainer::FreeMemory(int keepStart, int keepEnd)
 {
 #ifdef KODI_XODK_APPLICATION
-  if (m_parentID == WINDOW_PROGRAMS && (GetID() == 500 || GetID() == 50))
+  if (m_parentID == WINDOW_PROGRAMS && (KODI::GAME::IsGameWall(GetID()) || GetID() == 50))
   {
     // Preloading can begin above the first item in either non-wrapping view.
     if (keepStart < keepEnd)
@@ -1461,7 +1494,7 @@ void CGUIBaseContainer::GetCacheOffsets(int &cacheBefore, int &cacheAfter, int c
   int cacheRows = m_cacheItems;
 #ifdef KODI_XODK_APPLICATION
   // A wider Games wall should preload about as many covers as the five-column wall.
-  if (m_parentID == WINDOW_PROGRAMS && GetID() == 500 && columns > 5 && m_cacheItems > 0)
+  if (m_parentID == WINDOW_PROGRAMS && KODI::GAME::IsGameWall(GetID()) && columns > 5 && m_cacheItems > 0)
     cacheRows = std::max(1, m_cacheItems * 5 / columns);
 #endif
   if (m_scroller.IsScrollingDown())

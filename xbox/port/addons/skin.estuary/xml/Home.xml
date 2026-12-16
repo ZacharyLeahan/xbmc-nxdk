@@ -832,12 +832,12 @@
                             <onup>noop</onup><ondown>noop</ondown><onright>noop</onright>
                             <preloaditems>0</preloaditems>
                             <itemlayout width="348" height="296">
-                                <control type="image"><left>12</left><top>8</top><width>324</width><height>231</height><aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture></control>
+                                <control type="image"><left>12</left><top>8</top><width>324</width><height>231</height><aspectratio>keep</aspectratio><texture background="true">$VAR[XboxRecentCover]</texture></control>
                                 <control type="label"><left>10</left><top>242</top><width>328</width><height>44</height><align>center</align><label>$INFO[ListItem.Label]</label></control>
                             </itemlayout>
                             <focusedlayout width="348" height="296">
                                 <control type="image"><left>4</left><top>2</top><width>340</width><height>287</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
-                                <control type="image"><left>12</left><top>8</top><width>324</width><height>231</height><aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture></control>
+                                <control type="image"><left>12</left><top>8</top><width>324</width><height>231</height><aspectratio>keep</aspectratio><texture background="true">$VAR[XboxRecentCover]</texture></control>
                                 <control type="label"><left>10</left><top>242</top><width>328</width><height>44</height><align>center</align><label>$INFO[ListItem.Label]</label></control>
                             </focusedlayout>
                             <content target="programs" limit="12" browse="never">consoles://library/recent/</content>
@@ -978,7 +978,7 @@
 
 						<item>
 							<label>$LOCALIZE[39661]</label>
-							<onclick>ActivateWindow(Pictures,sources://pictures/,return)</onclick>
+							<onclick>ActivateWindow(Pictures,special://profile/phototimeline/,return)</onclick>
 							<property name="menu_id">$NUMBER[4000]</property>
 							<thumb>icons/sidemenu/pictures.png</thumb>
 							<property name="id">pictures</property>

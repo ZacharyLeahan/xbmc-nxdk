@@ -20,7 +20,7 @@ class CGamePreview
 public:
   CGamePreview();
   ~CGamePreview();
-  void Focus(const CFileItem* item, bool immediate = false);
+  void Focus(const CFileItem* item, bool immediate = false, bool smallTile = false, bool fullWall = false);
   bool Finished() const { return m_frames && m_frames->ended; }
   bool Played() const { return m_frames && m_frames->serial != 0; }
   bool Draw(const std::string& path, const CRect& bounds);
@@ -41,6 +41,8 @@ private:
     std::mutex mutex;
     std::vector<float> samples;
     int sampleRate{};
+    // Set before the worker starts. The renderer uses the same pitch as the scaler.
+    unsigned width{256}, height{192};
     std::vector<uint8_t> pixels;
     float aspect{1};
     std::atomic<unsigned> serial{0};

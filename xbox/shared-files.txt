@@ -1511,7 +1511,6 @@ addons/skin.estuary/xml/MyPVRGuide.xml
 addons/skin.estuary/xml/MyPVRRecordings.xml
 addons/skin.estuary/xml/MyPVRSearch.xml
 addons/skin.estuary/xml/MyPVRTimers.xml
-addons/skin.estuary/xml/MyPics.xml
 addons/skin.estuary/xml/MyPlaylist.xml
 addons/skin.estuary/xml/PlayerControls.xml
 addons/skin.estuary/xml/Pointer.xml
@@ -1893,7 +1892,6 @@ xbmc/DbUrl.cpp
 xbmc/DbUrl.h
 xbmc/FileItemListModification.cpp
 xbmc/FileItemListModification.h
-xbmc/GUILargeTextureManager.h
 xbmc/GUIPassword.cpp
 xbmc/GUIPassword.h
 xbmc/GUIUserMessages.h
@@ -2823,10 +2821,7 @@ xbmc/network/Network.h
 xbmc/pictures/ExifParse.h
 xbmc/pictures/GUIDialogPictureInfo.cpp
 xbmc/pictures/GUIDialogPictureInfo.h
-xbmc/pictures/GUIViewStatePictures.cpp
 xbmc/pictures/GUIViewStatePictures.h
-xbmc/pictures/GUIWindowPictures.cpp
-xbmc/pictures/GUIWindowPictures.h
 xbmc/pictures/GUIWindowSlideShow.h
 xbmc/pictures/IptcParse.cpp
 xbmc/pictures/IptcParse.h

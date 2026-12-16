@@ -1,8 +1,110 @@
 # Games wall cover sizes
 
+In Play, open All games or a console. **Y** cycles **Wall**, **Filmstrip** and **List** with the same selection. Wall fills the screen with covers and keeps the title still beside a scrolling synopsis. List combines titles with a preview, platform, year, publisher and synopsis when available. The console picker and the media libraries retain their own layouts.
+
+Navigate with the left stick or D-pad. On Wall, tilt the right stick left to shrink covers or right to enlarge them. Release between steps. During music or video playback use **View options → Cover size**. List hides the size shortcut and menu entry. Earlier saved List, Wide List and Media Info selections map to List. The two former wall choices map to Wall.
+
+The standard 16:9 Wall fits 84, 36 or 21 covers respectively. Super Nintendo and Nintendo 64 use shorter rows for landscape boxes. On a physical 128 MiB Xbox, both layouts appeared in the 994-game Xbox collection. The log showed the same title at the List to Wall transition. The new controls still need a separate 64 MiB check.
+
+## Nintendo 64 and List on the 128 MiB Xbox
+
+List reserves 704 of 1920 layout units for titles. The preview grew from 792 × 420 to 1112 × 584. Press Y to switch views. When changing sizes on Wall, a spinner replaces the right-stick hint while the grid fills. Gameplay previews wait until the resize finishes.
+
+The 16:9 Nintendo 64 grid fits 14 × 10, 9 × 6 or 7 × 5. Portrait exceptions keep their aspect ratio. Small decodes the tested 475 × 335 PNGs into 128 × 128 texture allocations (64 KiB each, down from 256 KiB). The 64 MiB page limit still applies.
+
+Hardware check with 252 games at 720p: the first and last Small screens together showed artwork for all entries after settling, including the Rainbow Six row. Three size changes preserved GoldenEye and six rapid changes preserved Wheel of Fortune at 240. The log showed no texture errors after scrolling and resizing. Allow several seconds for a full reload. The captured Small transition took roughly eight seconds. These timings and counts apply to this library on the 128 MiB console.
+
+### Controller and cache checks on the physical 128 MiB Xbox
+
+With the Home library prepared, Kodi logged these directory update durations. They exclude cover decoding, input handling and HDMI output.
+
+| Collection | Entries | Open from picker | Reopen same collection |
+| --- | ---: | ---: | ---: |
+| Nintendo 64 | 252 | 80 ms | 29 ms |
+| Super Nintendo | 1,102 | 117 ms | 58 ms |
+
+To repeat, nudge the left stick in each direction, press Y, wait for gameplay, press Y again, then press B and reopen the same console with A. The 12 fps recordings of both Small grids returned with covers in place and kept the selection. Opening another console still fills uncached images over several seconds. Moving far in List, memory pressure or changing size can also require new artwork. No 64 MiB hardware timings were collected for this change.
+
+## Earlier layout measurements
+
 These measurements cover the Xbox candidate builds in [PR #64](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/64).
 
-The Games wall fits 9 × 5 covers in Small, 5 × 3 in Medium and 4 × 2 in Large. Medium is the default for an existing profile without a saved size. On the physical Xbox, a held right-stick tilt advanced one size at a time. All three sizes kept *007 World is Not Enough* selected at position 3 in a 17-game filter. A separate 64 MiB xemu fixture kept *007: From Russia with Love* at position 3 of 8. The View options button cycled through all three sizes in the guest.
+The previous inset wall fit 9 × 5 covers in Small, 5 × 3 in Medium and 4 × 2 in Large. Medium is the default for an existing profile without a saved size. On the physical Xbox, a held right-stick tilt advanced one size at a time. All three sizes kept *007 World is Not Enough* selected at position 3 in a 17-game filter. A separate 64 MiB xemu fixture kept *007: From Russia with Love* at position 3 of 8. The View options button cycled through all three sizes in the guest.
+
+## Super Nintendo Full wall
+
+The SNES artwork directory on the test console contained 999 landscape and 145 portrait images. The most common width-to-height ratio was 1.37. This is an asset count, separate from the 1,102 library entries. The landscape layouts reduce row height and keep the full image visible, including portrait exceptions. Mixed All games and platforms outside SNES and Nintendo 64 retain the original grid.
+
+| Widescreen size | Original | SNES on the 128 MiB Xbox |
+| --- | --- | --- |
+| Small | 14 x 6 | 14 x 10 |
+| Medium | 9 x 4 | 9 x 6 |
+| Large | 7 x 3 | 7 x 5 |
+
+At 720p Small keeps the same width and reduces row pitch from 113 to 68 pixels. Cam Link showed the same first row starting at Bronkie Health Hero, with four additional rows. On the 84-entry paged path Small uses 12 x 7. The paged and 4:3 dimensions were checked by layout tests only.
+
+## Full wall footer
+
+The title and position stay fixed. After a 180 ms selection debounce the background lookup supplies a single line. Short descriptions stay still. Long ones hold for 50 rendered frames and then scroll continuously at 60 pixels per second. The continuous option avoids Kodi's standard label loop cutoff.
+
+On the physical 128 MiB Xbox at 720p, the 60 fps Cam Link capture showed both previews playing. During seconds 3-9 (Agent Under Fire) and 11-17 (Everything or Nothing), all 359 consecutive frame pairs in each interval shifted by one pixel. These steady-state samples exclude the intentional pause on selection. They measure text motion, not preview frame rate or audio sync.
+
+To repeat, record the widescreen Large wall at 1280 x 720 without interpolation. Pick a six-second interval with moving text and no input. Run `python measure_footer.py capture.mp4 3 6` with Pillow and ffmpeg available, replacing 3 with the start time. Check the preview separately. Compare against the same games because decode cost varies.
+
+## Large cover clarity on 128 MiB
+
+On the physical Xbox at 720p, the 994-game Xbox library still looked soft when the texture budget alone increased. The test profile had 955 saved paths to poster_small.jpg. For Agent Under Fire that meant enlarging a 64 × 91 thumbnail despite a 200 × 283 poster beside it. Kodi now uses the matching full poster when the install scan supplies it, preserving custom choices and leaving the database intact. Large requests its own texture directly.
+
+Cam Link captures showed legible cover lettering on entry and after Large → Medium → Small → Large, scrolling to game 36 and returning to game 1. The dashboard reported 26.6 MiB available afterward with Tailscale and ngrok ready. This is a spot check, not a peak memory measurement or a 64 MiB result.
+
+## Fullscreen Wall candidate
+
+The former **Full wall** is now the single Games **Wall**. The 64 MiB index now serves 84 games per page across views, with separate navigation items. A Previous games tile occupies the first slot on later pages.
+
+| Size | 16:9 | 4:3 |
+| --- | --- | --- |
+| Small | 14 × 6 | 12 × 7 |
+| Medium | 9 × 4 | 8 × 5 |
+| Large | 7 × 3 | 6 × 4 |
+
+Run `python xbox/tools/games-wall-timing/test_fullscreen_wall.py` to check grid geometry, selection bounds and page capacity.
+
+### 64 MiB xemu experiment
+
+XODK 0.1.14, SD output, widescreen layout forced in a throwaway build, synthetic cover fixtures. A temporary probe in CGUIPanelContainer::Process waited 30 calls, then moved selection every third call by one row modulo the page size. Each row below represents one run of 120 [panel intervals](fullscreen-wall.csv) measured with the GUI clock. The first three runs used a 60-game page. The last used 84. These numbers describe GUI processing. They do not measure presented HDMI frames, cold page turns or gameplay video decoding.
+
+| Grid | Updates/s | p95 ms | Max ms |
+| --- | ---: | ---: | ---: |
+| 7 × 3 | 44.5 | 46 | 95 |
+| 9 × 4 | 44.3 | 45 | 134 |
+| 12 × 5 | 59.9 | 22 | 23 |
+| 14 × 6 | 59.8 | 23 | 24 |
+
+Both dense grids kept the complete page visible during these moves. The larger tiles scrolled new rows into view and showed occasional stalls. The 84-cover guest reported 7,794,688 bytes free after settling and 7,725,056 after More games. Back returned to Home. An earlier guest lost HTTP and FTP during repeated menu input. The same input sequence selected Update library on a subsequent run because the menu remembered its position. A later timeout was traced to a fixture XBE launch after resizing moved the selected title away from the first column. The first timeout lacks a log confirming its cause.
+
+The final build with the probe removed displayed 12 × 7 on a 4:3 guest with 8,069,120 bytes free. The final guest completed ten consecutive Cover size changes in the menu, displayed 84 covers again and returned to Home. A separate check retained AFL Live 2004 at position 13 across Large and Medium.
+
+### Physical Xbox, 720p, 64 MiB title limit
+
+On December 15, 2026 the 128 MiB console ran the separate XODK candidate with the 64 MiB title flag. The test profile used existing poster paths from the stable profile’s install metadata. The native Xbox collection showed real covers, page navigation and in-tile gameplay. Dashboard input actions moved selection, scrolled rows and cycled Small → Large → Medium → Small via View options. The 14 × 6 grid includes navigation tiles on later pages. Test executables without artwork displayed fallback icons.
+
+Cam Link recorded three segments with stereo audio. The trimmed 1280 × 720 export decoded 2,686 frames over 44.77 seconds. The 60 Hz capture rate does not establish dashboard frame rate. The dashboard reported 167,936 bytes free in one page transition sample, and a screenshot request failed under memory pressure. The samples at the ends of the three takes were 2,850,816, 2,842,624 and 1,269,760 bytes free.
+
+### Physical page memory retest
+
+On the same 720p console with the 64 MiB title limit and Small selected, navigate to Xbox, jump to H and advance to the page beginning with Largo Winch. Select More games to land on Motocross Mania 3. Poll Xbox.GetDashboardStatus for seven seconds, with 180 ms between responses and new requests. The [raw samples](wall-page-memory.csv) include the pre-click value at zero. The first responses took 0.58 to 0.78 seconds. The test cannot see shorter allocation peaks during the page change.
+
+| Candidate and sample ID | Before (KiB) | First response (KiB) | Lowest after click (KiB) | Last (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Original, old-next | 1,244 | 220 | 220 | 220 |
+| Release outgoing textures, omit background fanart and reduce compact JPEG size, new-next | 3,016 | 3,528 | 776 | 776 |
+| Also size the in-tile preview to 128 × 96, v2-M | 3,336 | 3,528 | 1,372 | 1,904 |
+
+The original session later logged failed 2 MiB allocations and returned to the default dashboard. The comparison used the same destination with different starting headroom. The Xbox clock was corrected after the original run, so both remote services were connected for the revised builds.
+
+The final candidate (SHA-256 c584fca5e954b722bd3b2dcded2f5364a7fb5750290e740ec6cff826e897d59d) completed eight page changes, including three more round trips between the L and M pages. Cam Link confirmed the selected page links. The log confirmed previews and audio opened on both initial landings. Free memory stayed below the 3 MiB autoplay guard on repeat landings, so those six transitions tested covers only. Back twice returned Home with 4,832 KiB free. No out-of-memory log entries appeared during the final run.
+
+Before promotion, test longer full-library runs, compare SD and the original Wall, and verify controller stick and trigger behavior. The physical retest used dashboard input actions.
 
 ## Full-library HDMI run
 
@@ -84,9 +186,58 @@ python soak_cover_sizes.py http://XBOX:8080/jsonrpc --preview-game GAME_ID --cyc
 
 Set `KODI_HTTP_USER` and `KODI_HTTP_PASSWORD` in the environment if the local server requires HTTP authentication. Select smaller offsets for a shorter library.
 
+See [Games wall save-state coverage](../../GAME-SAVE-STATES.md) for additional emulators, stock launcher restrictions and physical versus guest results.
+
+## Super Nintendo resume from the wall
+
+Press **A** on a game with compatible states to see **Resume**, **Start normally** and, for multiple states, **Other saves**. The newest state by file modification time is first. **B** returns from the slot list to the first prompt, then cancels. Use **Launch with** to change ROM revision. Games without matching states keep their existing launch flow.
+
+This first adapter targets XPort/Madmab SNES9XBox v6 with the 1.53 core, the tested executable header and size, default save directory, and global auto-load disabled. The lookup validates the gzip checksum and embedded ROM path for each snapshot on selection. Battery saves alone do not trigger the prompt. The per-game auto-load field comes from a byte comparison before and after choosing a slot in the emulator settings. Kodi records its prior value before launch and restores it on return to the updated dashboard. Booting a different dashboard after a power loss can leave that slot active until this build runs again.
+
+Physical 128 MiB Xbox, 2026-12-15, separate QA dashboard, Donkey Kong Country (USA) (Rev 1). A opened the prompt directly on the grouped game. Resume reached slot 2 at the striped tent. Other saves > Slot 1 reached the Cranky's Cabin sign. Both matched their previews and had HDMI audio. On each return, the original per-game settings, global INI, battery save, both snapshots and both pictures compared equal to backups, with no pending recovery file. Start normally reached the opening gramophone sequence. Other builds, cores and titles remain unverified.
+
+## Nintendo 64 save previews
+
+The original Xbox QA build supports **guided resume** for the tested Surreal64 CE B6.0 launcher with its default Saves folder. Select a game with a matching snapshot, choose the latest or **Other saves**, then **Launch game**. Once the game is running, click the right stick, choose **Load State** and select the slot shown by Kodi. **Start normally** skips the guide. **Launch with** retains the emulator chooser.
+
+The stock [Surreal64 CE history reader](https://github.com/RetroSoftwareRepository/Surreal64-CE/blob/76b4d1b0ad320cdbb5c94a70e0953ead7427ac51/B6.0/config.cpp#L803-L825) takes a game name and CRC. The [in-game menu](https://github.com/RetroSoftwareRepository/Surreal64-CE/blob/76b4d1b0ad320cdbb5c94a70e0953ead7427ac51/B6.0/Ingamemenu/SurrealMenu.cpp#L1318) handles loading. Automatic slot selection would require emulator support. No state or EEPROM file is written by Kodi.
+
+Kodi checks the launcher fingerprint, cartridge header, snapshot size, region and both CRC fields. It reads the five numbered snapshots and their BMP previews. This covers the tested uncompressed snapshot layout and raw cartridges or a ROM in the first stored/deflated ZIP entry. Other layouts and custom save folders are outside this test.
+
+Physical 128 MiB Xbox, 2026-12-15. Super Mario 64 with the 1964 / 5.10 configuration. Created two states in empty slots. Both thumbnails appeared, newest first. After separate launches, the right-stick menu loaded each matching scene and displayed the selected slot number. Other games and cores remain unverified.
+
 ## Follow-up work from the parity reports
 
 1. Verify sustained TV episode playback at limited 720p. The recorded failure is decoder error -12 after starting an episode from the library. [Video playback results](../gui-parity/RESULTS.md)
 2. Add opt-in lookup for missing game footage. Test accepting a proposed clip, cancelling another lookup and reopening both games. [ES-DE comparison](../../ES-DE-PARITY.md#next-two-improvements-ranked-for-controller-browsing)
 3. Save named Games filters across restart and library updates. Test one new matching game and one nonmatching game. [ES-DE comparison](../../ES-DE-PARITY.md#next-two-improvements-ranked-for-controller-browsing)
 4. Verify cross-console Favourites with a non-default ROM version and core. The acceptance test ends in playable games on the Xbox. [XBMC-Emustation comparison](../../XBMC-EMUSTATION-PARITY.md)
+
+## Small wall resize on the 128 MiB Xbox
+
+The first optimization for the standard 14 × 6 layout preloaded one predicted Small page while Large or Medium is settled. It uses the same local artwork keys and decoder as a visible request. In that build, queuing stopped at eight outstanding jobs or below 8 MiB free. The window releases speculative references on page changes, exit, or under memory pressure. The 64 MiB path and the wider SNES and Nintendo 64 layouts skip this optimization.
+
+On 2026-12-16 the physical Xbox ran the same controller sequence with 987 native games. From Play → Xbox, wait 3.85 seconds on Large, nudge the right stick left, wait 3.2 seconds on Medium and nudge left again. Move right and down. Switch to Medium for 2.4 seconds and then back to Small. Capture HDMI at 720p60.
+
+| Small transition | Original visible fill | With prefetch |
+| --- | ---: | --- |
+| First page | 82 capture intervals (1.37 s) | Full on first Small frame |
+| Second switch | 104 capture intervals (1.73 s) | Full on first Small frame |
+
+These timings start on the first visible Small frame. They exclude controller and display latency. The focused cell played a preview. The other 83 covers had mean grayscale high-frequency contrast of 8.78 before and 8.86 after (mean absolute difference from a 1 px Gaussian blur on each central 64 × 96 crop). This is a capture comparison, not a pixel identity test.
+
+A separate rapid pass with stick nudges 0.57 seconds apart still showed progressive filling. After scrolling seven rows and switching back through Medium for about one second, a different page needed 79 capture intervals (1.32 s) to finish. The rapid resize follow-up below uses that recording as its baseline.
+
+## Rapid scrolling and resizing on 128 MiB
+
+The Xbox panel remembers the Small viewport across size changes, then adjusts it if needed to keep the current game visible. The window retains overlapping rows, looks ahead by two Small rows and back by one, and prepares the projected Medium grid. On Medium, Large requests require at least 15 MiB free. The prefetch queue stops at 14 pending requests (six for Large). Larger resident textures can serve smaller tiles. Small images never supply a larger size.
+
+Repeat on a 128 MiB Xbox with the native Xbox platform selected. Press A, wait 1.6 s after release, then nudge the right stick left twice with 390 ms between release and the second press. After 3.1 s, step down seven rows. Nudge right and then left with 850 ms between release and the next press. Use 165 ms presses. Capture HDMI at 720p60.
+
+| Visible refill after seven rows | Previous build | Updated build |
+| --- | ---: | ---: |
+| Small to Medium | 48 frames (0.80 s) | All tiles on first Medium frame |
+| Medium to Small | 79 frames (1.32 s) | All tiles on first Small frame |
+| Return to Large | 39 frames (0.65 s) | 30 frames (0.50 s) |
+
+On 2026-12-16 the selection stayed on Brute Force (99/987). Small showed 83 static covers plus the focused preview. The first rapid jump after entering the library still needed about 0.17 s of refill. Holding Down for 2.8 seconds then resizing 550 ms after release also exposed partially populated Medium frames. Cold entry, sustained holds and Large remain open. Counts exclude command-to-display delay and measure visible loading, not render FPS. Retail 64 MiB skips speculative warming and was not tested in this pass.

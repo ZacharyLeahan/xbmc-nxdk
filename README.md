@@ -6,7 +6,9 @@ The [daily check](xbox/CONTRIBUTING.md#upstream-omega-check) passes when `main` 
 
 Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to see movies and TV shows together. Select a series poster to open its seasons. Open **Listen** to play music on the Xbox or choose an album from your phone. [FLAC albums and phone controls](xbox/README.md#flac-albums)
 
-In the Games wall, tilt the right stick left for smaller covers or right for larger covers. Each tilt changes one size. The wall remembers your choice. Small fits 45 games, Medium fits 15, and Large fits 8. During music or video playback, use **View options → Cover size** so the stick stays available for seeking.
+Browse **Play**, **Watch**, **Listen**, and **Photos** with the same controls. Move with the **D-pad** or **left stick**. Press **Y** to cycle **Wall → Filmstrip → List → Wall** without losing your place. On Wall, tilt the **right stick** left for smaller tiles or right for larger ones. In Play, use **View options → Cover size** during music or video playback. [Layouts and controller checks](xbox/tools/games-wall-timing/COVER-SIZES.md)
+
+In **Play**, a save badge means the game has saved progress. Press **A** to see your options. Some emulators resume directly. For native Xbox games, choose the save inside the game. [Save and resume support](xbox/GAME-SAVE-STATES.md)
 
 ## Project intent
 
@@ -18,7 +20,19 @@ For Games wall performance, the 6,780-game benchmark compares how quickly Small 
 
 ### Design principles
 
-- Use fewer controller presses and fewer decisions to reach a collection. Give Home entries names that tell people where one press will take them. **Play** opens the game chooser, **Watch** opens the All videos poster wall, and **Photos** opens your picture sources. Offer filters where people browse, so they can narrow a collection when they want to. Keep secondary destinations such as Weather optional in Skin settings.
+We obsess over keeping the interface simple. Once you know how to browse games, you should already know how to browse movies, albums, and photos. Each of the three views earns its place by helping you find something a different way.
+
+| View | When to use it |
+| --- | --- |
+| **Wall** | You'll recognize it when you see it. Scan a grid of covers or photos. Choose Small, Medium, or Large to fit your screen. |
+| **Filmstrip** | You're deciding between a few options. Browse one horizontal row and read the details above it while neighboring choices stay in sight. |
+| **List** | You know the name. Scan titles or filenames with artwork, a preview, or details beside the selection. |
+
+**Keep the controls predictable.** If you spot a game on the Wall, press **Y** to read about it in Filmstrip. Press **Y** again and that same game is highlighted in List. A third press takes you back to it on the Wall. The size shortcut appears only on the Wall, where it has a job to do.
+
+**Give every new view a reason to exist.** Before adding a fourth, ask what it would help someone do that these three can't. A different cover size belongs in Wall. A richer synopsis belongs in the details already on screen.
+
+- Get people to their collection in as few presses as possible. **Play** opens the game chooser, **Watch** brings movies and TV shows together in All videos, and **Photos** groups pictures by year and month across camera and lens folders. Offer filters where people browse. Keep secondary destinations such as Weather optional in Skin settings.
 - Show one cover per game. When multiple versions are installed, offer a choice at launch and remember the selection. Start a preview when focus settles and stop it when the player moves on.
 - Keep filters checked across fields. Match any selected value within a field and every selected field. Show the resulting game count before selection.
 - Measure speed by what players see. On a 128 MiB Xbox at 720p, the next tile highlighted in **138 ms** and the All games wall reopened in **370 ms** (medians). [Benchmarks](xbox/RESPONSIVENESS.md)

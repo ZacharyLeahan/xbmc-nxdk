@@ -55,6 +55,9 @@ private:
   unsigned int m_triggerStart{};
   uint32_t m_triggerCode{};
   uint32_t m_horizontalStick{};
+  uint32_t m_navigationStick{};
+  unsigned int m_navigationTime{};
+  unsigned int m_navigationDelay{};
   bool m_newHorizontalStick{};
   CJoystick m_joystick;
 };

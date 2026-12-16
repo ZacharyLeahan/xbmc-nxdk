@@ -38,4 +38,5 @@ bool IsGameCollection(const std::string& path);
 std::string GameReturnFolder();
 
 bool UsePagedGameWall();
-inline constexpr int GameWallPageSize = 48;
+// One complete Small fullscreen grid (14 x 6 widescreen or 12 x 7 standard).
+inline constexpr int GameWallPageSize = 84;

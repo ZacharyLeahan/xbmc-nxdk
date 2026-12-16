@@ -6,6 +6,9 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "guilib/GameWallControl.h"
+#include "TextureDatabase.h"
+#include "URL.h"
 #include "platform/xbox/filesystem/GameWallIndex.h"
 #include "GUIWindowPrograms.h"
 
@@ -29,6 +32,7 @@
 #include <atomic>
 #ifdef _XBOX
 #include "GUILargeTextureManager.h"
+#include "guilib/TextureManager.h"
 #include "dialogs/GUIDialogSelect.h"
 #include "guilib/GUIKeyboardFactory.h"
 #include <set>
@@ -38,6 +42,7 @@
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/URIUtils.h"
 #include "utils/JobManager.h"
+#include "guilib/GUIPanelContainer.h"
 #include "platform/xbox/XboxMemoryBudget.h"
 #include <windows.h>
 #include "utils/log.h"
@@ -47,6 +52,8 @@
 #include "utils/XBMCTinyXML.h"
 #ifdef KODI_XODK_APPLICATION
 #include "NativePorts.h"
+#include "GUIUserMessages.h"
+#include "messaging/ApplicationMessenger.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "settings/Settings.h"
@@ -56,10 +63,18 @@
 #include "dialogs/GUIDialogYesNo.h"
 #include <nlohmann/json.hpp>
 #include "peripherals/Peripherals.h"
+#include "programs/ConsoleLaunch.h"
 #include "programs/GameTriggerScroll.h"
+#include "programs/SnesResume.h"
+#include "programs/XPortResume.h"
+#include "programs/N64Resume.h"
 #ifdef KODI_XBOX_FFMPEG
 #include "application/ApplicationPowerHandling.h"
 #include "programs/GamePreviewRepair.h"
+#include "guilib/Texture.h"
+#include "guilib/GUITexture.h"
+#include "windowing/WinSystem.h"
+#include "windowing/GraphicContext.h"
 #include <random>
 #endif
 #include "input/actions/Action.h"
@@ -79,6 +94,8 @@ CGUIWindowPrograms::CGUIWindowPrograms(void)
     : CGUIMediaWindow(WINDOW_PROGRAMS, "MyPrograms.xml")
 {
 #ifdef KODI_XODK_APPLICATION
+  if (!KODI::GAME::SNES::Restore())
+    CLog::Log(LOGERROR, "SNES9XBox autoload recovery pending");
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
   if (KODI::MEMORY::TitleMemoryBudget(memory) > 64 * 1024 * 1024) SetLoadType(LOAD_ON_GUI_INIT);
@@ -92,6 +109,201 @@ CGUIWindowPrograms::CGUIWindowPrograms(void)
 CGUIWindowPrograms::~CGUIWindowPrograms(void) = default;
 
 #ifdef KODI_XODK_APPLICATION
+#ifdef KODI_XBOX_FFMPEG
+static CVariant WallLaunchers(const CFileItem& item);
+
+static bool CanChooseEmulator(const CFileItem& item)
+{
+  return !item.m_bIsFolder && !item.HasProperty("native.rom") &&
+         !item.GetProperty("snes.emulator").asString().empty() && WallLaunchers(item).size() > 0;
+}
+#endif
+
+// GUI thread only. The texture manager calls this only for unresolved
+// requests. A cancelled or already cached cover cannot hold the spinner open.
+bool CGUIWindowPrograms::DeferResizingCover()
+{
+  if (!m_resizingWall)
+    return false;
+  // The low-priority queue alone can starve under a running preview.
+  // Promote a small batch on each frame without blocking on the full grid.
+  if (++m_resizeLoads <= 6 && !CServiceBroker::GetPeripherals().IsTriggerDown())
+    return false;
+  m_waitingForCover = true;
+  return true;
+}
+
+void CGUIWindowPrograms::ReleaseWallSizes()
+{
+  for (auto* range : {&m_smallRange, &m_mediumRange, &m_largeRange})
+  {
+    for (const auto& [index, path] : range->covers)
+      CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
+    *range = {};
+  }
+  m_wallFirst.reset();
+}
+
+void CGUIWindowPrograms::WarmWallSizes()
+{
+  // Only the standard fullscreen wall uses 14 x 6. Never reserve a second
+  // grid on retail RAM or when the player needs the memory.
+  if (m_viewControl.GetCurrentControl() != 562 || GetFocusedControlID() != 562 ||
+      m_vecItems->GetContent() != "games" ||
+      m_vecItems->GetLabel() == "Super Nintendo" || m_vecItems->GetLabel() == "Nintendo 64" ||
+      CServiceBroker::GetPeripherals().IsTriggerDown())
+  {
+    ReleaseWallSizes();
+    return;
+  }
+  auto* wall = dynamic_cast<CGUIPanelContainer*>(GetControl(562));
+  if (!wall)
+    return;
+  constexpr int columns = 14, rows = 6;
+  const int start = wall->FirstItemAfterResize(columns, rows);
+  auto first = wall->GetListItem(start, INFOFLAG_LISTITEM_ABSOLUTE);
+  if (!first)
+  {
+    ReleaseWallSizes();
+    return;
+  }
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  constexpr unsigned MiB = 1024 * 1024;
+  if (KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * MiB || memory.availPhys < 6 * MiB)
+  {
+    ReleaseWallSizes();
+    return;
+  }
+
+  // Keep overlapping rows pinned through a resize. The panel drops all of
+  // its own references before acquiring those of the new layout.
+  auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
+  constexpr int visible = columns * rows;
+  constexpr int span = visible + 3 * columns;
+  auto identity = wall->GetListItem(0, INFOFLAG_LISTITEM_ABSOLUTE);
+  if (identity != m_wallFirst.lock())
+  {
+    ReleaseWallSizes();
+    m_wallFirst = identity;
+  }
+  const auto slide = [&](WallRange& range, int origin, int begin, int end) {
+    if (range.start == origin)
+      return;
+    for (auto it = range.covers.begin(); it != range.covers.end();)
+    {
+      if (it->first < begin || it->first >= end)
+      {
+        textures.ReleaseImage(it->second);
+        it = range.covers.erase(it);
+      }
+      else
+        ++it;
+    }
+    range.start = origin;
+    range.next = 0;
+  };
+  slide(m_smallRange, start, start - columns, start + visible + 2 * columns);
+  constexpr int mediumCount = 9 * 4, largeCount = 7 * 3;
+  const int medium = wall->FirstItemAfterResize(9, 4);
+  slide(m_mediumRange, medium, medium, medium + mediumCount);
+  auto& skin = CSkinSettings::GetInstance();
+  static const int setting = skin.TranslateString("XboxGameCoverSize");
+  const auto& size = skin.GetString(setting);
+  // Large is one nudge away from Medium. Do not pin another full-size
+  // page on Small. A pending resize must acquire visible references first.
+  const int large = wall->FirstItemAfterResize(7, 3);
+  if (size == "small" || memory.availPhys < 10 * MiB)
+    slide(m_largeRange, -1, 0, 0);
+  else
+    slide(m_largeRange, large, large, large + largeCount);
+  if (memory.availPhys < 8 * MiB || m_resizingWall)
+    return;
+
+  const auto request = [&](WallRange& range, int index, const char* key) {
+    auto& covers = range.covers;
+    if (index < 0 || covers.count(index))
+      return true;
+    const auto item = wall->GetListItem(index, INFOFLAG_LISTITEM_ABSOLUTE);
+    if (!item)
+      return true;
+    auto path = item->GetArt("wall");
+    if (path.empty())
+      path = item->GetArt("icon");
+    if (!StringUtils::StartsWith(path, "image://gamewall@") && !key)
+      return true;
+    if (key)
+    {
+      if (StringUtils::StartsWith(path, "image://gamewall@"))
+        path = CURL(path).GetHostName();
+      if (!URIUtils::IsDOSPath(path) || !URIUtils::HasExtension(path, ".png|.jpg|.jpeg|.tbn"))
+        return true;
+      path = CTextureUtils::GetWrappedImageURL(path, key);
+    }
+    if (!textures.PrefetchWallCover(path))
+      return false;
+    covers.emplace(index, std::move(path));
+    return true;
+  };
+
+  const auto prepare = [&](WallRange& range, int count, const char* key) {
+    for (; range.next < count; ++range.next)
+      if (!request(range, range.start + range.next, key))
+        return;
+  };
+  // A resident Medium or Large poster can satisfy a smaller request.
+  // On Small, keep one incoming row ahead of alternate-size reads.
+  if (size != "small")
+    prepare(m_mediumRange, mediumCount, nullptr);
+  prepare(m_smallRange, visible + columns, "compactgamewall");
+  if (size == "small" && memory.availPhys >= 11 * MiB)
+    prepare(m_mediumRange, mediumCount, nullptr);
+  if (size != "small" && size != "large" && memory.availPhys >= 15 * MiB && m_largeRange.start >= 0)
+    prepare(m_largeRange, largeCount, "largegamewall");
+  // Then the preceding row and a second row in the forward direction.
+  auto& next = m_smallRange.next;
+  if (next < visible + columns)
+    return;
+  for (; next < span; ++next)
+  {
+    const int index = next < visible + 2 * columns ? start + next - visible - 2 * columns
+                                                  : start + next - columns;
+    if (!request(m_smallRange, index, "compactgamewall"))
+      break;
+  }
+}
+
+void CGUIWindowPrograms::DoProcess(unsigned int currentTime, CDirtyRegionList& dirtyRegions)
+{
+  m_resizeLoads = 0;
+  m_waitingForCover = false;
+  CGUIMediaWindow::DoProcess(currentTime, dirtyRegions);
+  if (m_resizingWall && (!m_waitingForCover || m_viewControl.GetCurrentControl() != 562))
+  {
+    m_resizingWall = false;
+    SetProperty("WallResizing", {});
+  }
+}
+
+void CGUIWindowPrograms::ChangeCoverSize(int direction)
+{
+  auto& skin = CSkinSettings::GetInstance();
+  const int setting = skin.TranslateString("XboxGameCoverSize");
+  const auto& current = skin.GetString(setting);
+  const int index = current == "small" ? 0 : current == "large" ? 2 : 1;
+  // Start and the menu wrap. Stick nudges stop at the nearest end.
+  const int next = direction ? std::clamp(index + direction, 0, 2) : (index + 1) % 3;
+  if (index == next)
+    return;
+  constexpr const char* sizes[] = {"small", "medium", "large"};
+  m_badgeFirst.reset();
+  m_selectionChanged = std::chrono::steady_clock::now();
+  m_resizingWall = true;
+  SetProperty("WallResizing", "true");
+  skin.SetString(setting, sizes[next]);
+  CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
+}
+
 bool CGUIWindowPrograms::OnAction(const CAction& action)
 {
 #ifdef KODI_XBOX_FFMPEG
@@ -127,10 +339,18 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
   if (action.GetButtonCode() == KEY_BUTTON_X && GetFocusedControlID() == m_viewControl.GetCurrentControl())
   {
     const int i = m_viewControl.GetSelectedItem();
-    if (i >= 0 && i < m_vecItems->Size() && m_vecItems->Get(i)->HasProperty("native.secondary"))
+    if (i >= 0 && i < m_vecItems->Size())
     {
-      LaunchLibraryGame(m_vecItems->Get(i), true, true);
-      return true;
+      const auto game = m_vecItems->Get(i);
+      bool choose = game->HasProperty("native.secondary");
+#ifdef KODI_XBOX_FFMPEG
+      choose |= IsGameCollection(m_vecItems->GetPath()) && CanChooseEmulator(*game);
+#endif
+      if (choose)
+      {
+        LaunchLibraryGame(game, true, true);
+        return true;
+      }
     }
   }
   const auto& pad = CServiceBroker::GetPeripherals();
@@ -138,22 +358,27 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
                        action.GetID() == ACTION_ANALOG_SEEK_BACK;
   const bool larger = action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT &&
                       action.GetID() == ACTION_ANALOG_SEEK_FORWARD;
-  if ((smaller || larger) && GetFocusedControlID() == 500 && m_vecItems->GetContent() == "games" &&
+  const int view = m_viewControl.GetCurrentControl();
+  const bool browsing = (view == 50 || view == 562 || view == 563) && GetFocusedControlID() == view &&
+                        m_vecItems->GetContent() == "games";
+  if (browsing && action.GetButtonCode() == KEY_BUTTON_Y && action.GetID() == ACTION_QUEUE_ITEM)
+  {
+    if (!action.GetHoldTime())
+    {
+      if (view == 562)
+        HoldVisibleWallCovers();
+      CGUIMessage change(GUI_MSG_CHANGE_VIEW_MODE, GetID(), 0, view == 562 ? 563 : view == 563 ? 50 : 562);
+      OnMessage(change);
+      if (view == 50)
+        m_resizingWall = true; // Bound cold misses after scrolling far in List.
+    }
+    return true;
+  }
+  if (browsing && view == 562 && (smaller || larger) &&
       !CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->IsPlaying())
   {
     if (pad.BeganHorizontalStickMove())
-    {
-      auto& skin = CSkinSettings::GetInstance();
-      const int setting = skin.TranslateString("XboxGameCoverSize");
-      const auto& current = skin.GetString(setting);
-      const char* next = smaller ? (current == "large" ? "medium" : "small")
-                                 : (current == "small" ? "medium" : "large");
-      if (current != next)
-      {
-        skin.SetString(setting, next);
-        CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
-      }
-    }
+      ChangeCoverSize(smaller ? -1 : 1);
     return true;
   }
   if (GetFocusedControlID() == 50 && m_vecItems->GetContent() == "games" &&
@@ -226,6 +451,165 @@ void CGUIWindowPrograms::StepGameplayBrowser(int direction)
 }
 #endif
 
+#ifdef KODI_XODK_APPLICATION
+namespace
+{
+KODI::GAME::XPORT::Request FindWallSaves(const std::string& path, const std::string& platform,
+                                        const std::string& core, const std::string& mode,
+                                        const std::string& id)
+{
+  using KODI::GAME::XPORT::Method;
+  KODI::GAME::XPORT::Request result;
+  if (mode == "surreal64" || (mode.empty() && platform == "Nintendo 64"))
+  {
+    result.method = Method::Surreal;
+    result.slots = KODI::GAME::N64::FindSlots(path, core, id);
+    return result;
+  }
+  if (platform == "Super Nintendo")
+  {
+    result.method = Method::Snes;
+    result.slots = KODI::GAME::SNES::FindSlots(path, core);
+    if (!result.slots.empty())
+      return result;
+  }
+  if (StringUtils::StartsWith(mode, "mame2026:"))
+    return KODI::GAME::XPORT::FindMame(path, core, mode);
+  if (mode == "id" || mode == "pointer-id")
+    return KODI::GAME::XPORT::Request{};
+  const bool pointer = mode == "pointer" || mode == "pointer-relative" ||
+                       (mode.empty() && platform == "Nintendo (NES)");
+  return KODI::GAME::XPORT::Find(path, core, pointer, mode == "absolute");
+}
+
+struct BadgeProbe
+{
+  std::weak_ptr<CGUIListItem> target;
+  std::string path, platform, core, mode, id;
+  bool found{};
+
+  bool Check()
+  {
+    if (core.empty())
+      return platform == "Xbox" && HasNamedXboxSave(path);
+    // Reject missing directories before opening a ROM or checking its core.
+    if (platform == "Super Nintendo")
+    {
+      const auto base = KODI::GAME::SNES::SaveBase(path);
+      if (base.empty() || !XFILE::CDirectory::Exists(URIUtils::GetDirectory(base)))
+        return false;
+    }
+    if ((mode == "surreal64" || platform == "Nintendo 64") &&
+        (id.size() != 8 || id.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos ||
+         !XFILE::CDirectory::Exists(URIUtils::GetDirectory(core) + "Saves\\" + id + "\\")))
+      return false;
+    if (!KODI::GAME::ResolveConsoleLaunch(path, core, mode,
+          [](const std::string& file) { return XFILE::CFile::Exists(file); }))
+      return false;
+    auto result = FindWallSaves(path, platform, core, mode, id);
+    return result.method != KODI::GAME::XPORT::Method::None && !result.slots.empty();
+  }
+};
+}
+
+struct CGUIWindowPrograms::BadgeBatch
+{
+  std::vector<BadgeProbe> probes;
+  std::atomic<bool> stop{false}, ready{false};
+};
+
+void CGUIWindowPrograms::UpdateSaveBadges(int view)
+{
+  // Consume on the GUI thread. No index-based updates after sorting or paging.
+  if (m_badges && m_badges->ready.load(std::memory_order_acquire))
+  {
+    for (const auto& probe : m_badges->probes)
+      if (auto item = probe.target.lock())
+        item->SetProperty("game.savebadge", probe.found);
+    m_badges.reset();
+  }
+  if (!KODI::GAME::IsGameWall(view) || GetFocusedControlID() != view ||
+      CServiceBroker::GetPeripherals().IsTriggerDown() ||
+      std::chrono::steady_clock::now() - m_selectionChanged < std::chrono::milliseconds(350))
+  {
+    if (m_badges) m_badges->stop = true;
+    m_badgeFirst.reset();
+    return;
+  }
+  if (m_resizingWall || m_badges || CServiceBroker::GetGUI()->GetWindowManager().HasModalDialog(false))
+    return;
+  auto* wall = dynamic_cast<CGUIBaseContainer*>(GetControl(view));
+  if (!wall) return;
+  auto first = wall->GetListItem(0, INFOFLAG_LISTITEM_POSITION);
+  if (!first || first == m_badgeFirst.lock()) return;
+
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  if (memory.availPhys < 8 * 1024 * 1024) return;
+  auto batch = std::make_shared<BadgeBatch>();
+  auto enqueue = [&](const std::shared_ptr<CGUIListItem>& item) {
+    if (!item || !item->IsFileItem() || item->m_bIsFolder || item->HasProperty("game.savebadge"))
+      return;
+    auto& file = static_cast<const CFileItem&>(*item);
+    batch->probes.push_back({item, file.GetPath(), file.GetProperty("game.platform").asString(),
+        file.GetProperty("snes.emulator").asString(), file.GetProperty("game.launchmode").asString(),
+        file.GetProperty("n64.crc").asString()});
+  };
+  const auto focused = wall->GetListItem(0);
+  enqueue(focused);
+  // Largest layout is 14 x 10. Never scan the library or retain offscreen tiles.
+  for (int i = 0; i < 140 && batch->probes.size() < 4; ++i)
+  {
+    auto item = wall->GetListItem(i, INFOFLAG_LISTITEM_POSITION);
+    if (!item || (!item->GetLayout() && !item->GetFocusedLayout())) break;
+    if (item != focused) enqueue(item);
+  }
+  if (batch->probes.empty())
+  {
+    m_badgeFirst = first;
+    return;
+  }
+  m_badges = batch;
+  CServiceBroker::GetJobManager()->Submit([batch] {
+    size_t n = 0;
+    for (auto& probe : batch->probes)
+    {
+      if (batch->stop.load()) break;
+      probe.found = probe.Check();
+      ++n;
+    }
+    batch->probes.resize(n);
+    batch->ready.store(true, std::memory_order_release);
+  });
+}
+#endif
+
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+void CGUIWindowPrograms::DrawSaveBadge(const CRect& cover) const
+{
+  if (!m_saveBookmark || cover.Width() < 40 || cover.Height() < 40)
+    return;
+
+  // Crop the transparent margins of Estuary's 128px bookmark, leaving
+  // two texels of padding for filtering. Anchor to the fitted cover.
+  const CRect uv(48.f / 128, 30.f / 128, 80.f / 128, 99.f / 128);
+  const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
+  const float height = std::clamp(std::min(cover.Width(), cover.Height()) * 0.20f, 22.f, 29.f);
+  const float width = height * 0.65f;
+  const float x = cover.x2 - 6.f - width;
+  const float y = cover.y2 - 6.f - height;
+  auto draw = [&](float edge, float offset, uint32_t color) {
+    const float l = x - edge, t = y - edge + offset;
+    const float r = x + width + edge, b = y + height + edge + offset;
+    CGUITexture::DrawQuad(CRect(gfx.ScaleFinalXCoord(l, t), gfx.ScaleFinalYCoord(l, t),
+                                gfx.ScaleFinalXCoord(r, b), gfx.ScaleFinalYCoord(r, b)),
+                          gfx.MergeAlpha(color), m_saveBookmark.get(), &uv);
+  };
+  draw(1.6f, 0.8f, 0x95000000);
+  draw(0.f, 0.f, 0xfaffffff);
+}
+#endif
+
 struct CGUIWindowPrograms::GameOverview
 {
   std::string path;
@@ -293,14 +677,22 @@ void CGUIWindowPrograms::FrameMove()
   }
   const int focused = m_viewControl.GetSelectedItem();
   const int control = m_viewControl.GetCurrentControl();
-  const bool previewFocused = (control == 500 || control == 50 || control == 55 || control == 560) && GetFocusedControlID() == control &&
+  const bool previewFocused = !m_resizingWall && (control == 562 || control == 50) && GetFocusedControlID() == control &&
                       !CServiceBroker::GetPeripherals().IsTriggerDown() &&
                       IsGameCollection(m_vecItems->GetPath()) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
                       !wm.HasModalDialog(false) && focused >= 0 && focused < m_vecItems->Size();
-  m_preview.Focus(previewFocused ? (*m_vecItems)[focused].get() : nullptr);
+  bool smallTile = false;
+  if (previewFocused && control == 562)
+  {
+    auto& skin = CSkinSettings::GetInstance();
+    static const int sizeSetting = skin.TranslateString("XboxGameCoverSize");
+    smallTile = skin.GetString(sizeSetting) == "small";
+  }
+  m_preview.Focus(previewFocused ? (*m_vecItems)[focused].get() : nullptr, false, smallTile,
+                  control == 562);
 #endif
   const int view = m_viewControl.GetCurrentControl();
-  const int selection = (view == 50 || view == 55 || view == 560) ? m_viewControl.GetSelectedItem() : -1;
+  const int selection = (view == 50 || view == 562 || view == 563) ? m_viewControl.GetSelectedItem() : -1;
   const bool show = m_vecItems->GetContent() == "games" && selection >= 0 &&
                     selection < m_vecItems->Size() && !(*m_vecItems)[selection]->m_bIsFolder;
   if (!show)
@@ -317,9 +709,10 @@ void CGUIWindowPrograms::FrameMove()
     return;
   }
   const auto& path = (*m_vecItems)[selection]->GetPath();
-  if (path != m_overviewPath)
+  if (path != m_overviewPath || (view == 562) != m_fullWallOverview)
   {
     CLog::Log(LOGNOTICE, "Games detail: {} in {} (view {}, focus {})", path, m_vecItems->GetPath(), view, GetFocusedControlID());
+    m_fullWallOverview = view == 562;
     m_overviewPath = path;
     m_selectionChanged = std::chrono::steady_clock::now();
     m_overviewRequested = false;
@@ -328,9 +721,14 @@ void CGUIWindowPrograms::FrameMove()
 #ifdef KODI_XODK_APPLICATION
   if (CServiceBroker::GetPeripherals().IsTriggerDown())
   {
+    if (m_badges) m_badges->stop = true;
+    m_badgeFirst.reset();
     m_selectionChanged = std::chrono::steady_clock::now();
     return;
   }
+#endif
+#ifdef KODI_XODK_APPLICATION
+  UpdateSaveBadges(view);
 #endif
   if (!m_overviewRequested && !m_gameOverview && std::chrono::steady_clock::now() - m_selectionChanged >=
                                   std::chrono::milliseconds(180))
@@ -351,8 +749,29 @@ void CGUIWindowPrograms::FrameMove()
   if (m_gameOverview && m_gameOverview->ready.load(std::memory_order_acquire))
   {
     if (m_gameOverview->path == path)
-      SetProperty("XboxGameOverview", m_gameOverview->text.empty() ? g_localizeStrings.Get(19055) :
-                                                                    m_gameOverview->text);
+    {
+      auto& text = m_gameOverview->text;
+      if (view == 562)
+      {
+        // The full wall has one line. Measure the settled auto-width title
+        // once per selection and reserve the fixed counter at the right.
+        StringUtils::Replace(text, "\r", " ");
+        StringUtils::Replace(text, "\n", " ");
+        StringUtils::Replace(text, "[CR]", " ");
+        StringUtils::RemoveDuplicatedSpacesAndTabs(text);
+        StringUtils::Trim(text);
+        auto* title = GetControl(9561);
+        auto* summary = GetControl(9562);
+        auto* count = GetControl(9563);
+        if (title && summary && count)
+        {
+          const float left = title->GetXPosition() + title->GetWidth() + 36;
+          summary->SetPosition(left, summary->GetYPosition());
+          summary->SetWidth(std::max(1.0f, count->GetXPosition() - left - 24));
+        }
+      }
+      SetProperty("XboxGameOverview", text.empty() && view != 562 ? g_localizeStrings.Get(19055) : text);
+    }
     m_gameOverview.reset();
   }
 }
@@ -904,7 +1323,18 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
     // The unfiltered first page can retain the same items. Release their image
     // layouts before allocating the replacement page on a limited-memory title.
     for (const auto& previous : *m_vecItems)
-      previous->FreeMemory();
+      previous->FreeMemory(true);
+#ifdef KODI_XODK_APPLICATION
+    // The old layouts queue GL handles for deletion. Drain them on the GUI
+    // thread before decoding the next page instead of waiting for ProcessSlow.
+    if (KODI::GAME::IsGameWall(m_viewControl.GetCurrentControl()) &&
+        CServiceBroker::GetAppMessenger()->IsProcessThread())
+    {
+      auto* gui = CServiceBroker::GetGUI();
+      gui->GetLargeTextureManager().CleanupUnusedImages(true);
+      gui->GetTextureManager().FreeUnusedTextures(0);
+    }
+#endif
     const auto platform = items.GetProperty("wall.platform").asString();
     auto query = filters;
     if (!filter.empty() && query[TITLE].empty()) query[TITLE] = {filter};
@@ -1005,7 +1435,7 @@ void CGUIWindowPrograms::EditGameFilters()
     const auto revision = m_libraryRevision;
     CFileItemList matches;
     int count = 0;
-    const bool prepareCovers = !disk && draft != filters && m_guiState && m_viewControl.GetCurrentControl() == 500;
+    const bool prepareCovers = !disk && draft != filters && m_guiState && KODI::GAME::IsGameWall(m_viewControl.GetCurrentControl());
     if (disk) count = disk->Count(platform, false, draft);
     else for (const auto& item : *m_unfilteredItems)
       if (!item->m_bIsFolder && Matches(*item, draft))
@@ -1082,6 +1512,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
       FinishFilterCovers(false);
       ReleasePickerCovers();
 #ifdef KODI_XODK_APPLICATION
+      ReleaseWallSizes();
       // PreviousWindow can omit the destination. The manager checks the actual
       // window on its next frame and drops the collection outside Home or Games.
       LeaveGameCollection(message.GetParam1() == WINDOW_HOME || message.GetParam1() == 0);
@@ -1091,6 +1522,13 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
       m_focusAfterFilter = false;
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
       StopGameplayBrowser();
+      m_saveBookmark.reset();
+#endif
+#ifdef KODI_XODK_APPLICATION
+      m_resizingWall = false;
+      SetProperty("WallResizing", {});
+      if (m_badges) m_badges->stop = true;
+      m_badgeFirst.reset();
 #endif
       m_overviewPath.clear();
       m_gameOverview.reset();
@@ -1102,6 +1540,11 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
 
   case GUI_MSG_WINDOW_INIT:
     {
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      // One shared Estuary glyph, never a texture lookup per tile or frame.
+      m_saveBookmark = CTexture::LoadFromFile(
+          "special://xbmc/addons/skin.estuary/media/osd/fullscreen/buttons/bookmarks.png");
+#endif
       m_dlgProgress = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogProgress>(WINDOW_DIALOG_PROGRESS);
 
       if (IsGameCollection(message.GetStringParam(0)) || message.GetStringParam(0) == GameSystemsPath)
@@ -1118,6 +1561,11 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
     {
 #ifdef _XBOX
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      if (message.GetSenderId() == 639 && m_viewControl.GetCurrentControl() == 562)
+      {
+        ChangeCoverSize(0);
+        return true;
+      }
       if (message.GetSenderId() == 636 && IsGameCollection(m_vecItems->GetPath()))
       {
         StartGameplayBrowser();
@@ -1142,7 +1590,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         EditGameFilters();
         return true;
       }
-      if (message.GetSenderId() == 634 && m_viewControl.GetCurrentControl() == 500 &&
+      if (message.GetSenderId() == 634 && KODI::GAME::IsGameWall(m_viewControl.GetCurrentControl()) &&
           (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles")))
       {
         auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
@@ -1193,7 +1641,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         const int selected = dialog->GetSelectedItem();
         if (dialog->IsConfirmed() && selected >= 0 && static_cast<size_t>(selected) < targets.size())
         {
-          SET_CONTROL_FOCUS(500, 0);
+          SET_CONTROL_FOCUS(m_viewControl.GetCurrentControl(), 0);
           int target = targets[selected];
           if (paged)
           {
@@ -1300,6 +1748,154 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   return CGUIMediaWindow::OnMessage(message);
 }
 
+#ifdef KODI_XODK_APPLICATION
+// Extra XPort launchers consume an absolute ROM path. Keep indexed routes intact,
+// including CoinOPS pointers and IDs, and never change web version indices.
+static CVariant WallLaunchers(const CFileItem& item)
+{
+  auto choices = item.GetProperty("game.other");
+  if (item.GetProperty("snes.emulator").asString().empty() || item.HasProperty("native.rom"))
+    return choices;
+
+  CXBMCTinyXML config;
+  if (!config.LoadFile("special://profile/game-emulators.xml") || !config.RootElement())
+  {
+    config.Clear();
+    config.LinkEndChild(new TiXmlElement("emulators"));
+  }
+
+  // Extend only the in-memory list. These choices are never preferred by
+  // default and never apply to web launches or empty CoinOPS markers.
+  namespace xp = KODI::GAME::XPORT;
+  const auto& path = item.GetPath();
+  const auto* extra = xp::InstalledRoute(item.GetProperty("game.platform").asString(),
+                                         URIUtils::GetFileName(path));
+  struct __stat64 info{};
+  if (extra && xp::Local(path) && path.size() < 99 &&
+      !XFILE::CFile::Stat(path, &info) && info.st_size > 0)
+  {
+    for (char drive : {'E', 'F', 'G'})
+    {
+      const auto core = std::string(1, drive) +
+          ":\\Apps\\Xbmc-Emustation\\emustation\\emulators\\" + extra->folder + "\\default.xbe";
+      if (!XFILE::CFile::Exists(core) || xp::Fingerprint(core) != extra->header)
+        continue;
+      const auto ini = xp::Standalone(core);
+      if (ini.empty() || !XFILE::CFile::Exists(ini))
+        continue;
+      if (std::string(extra->folder) == "amiga" &&
+          xp::ArchiveMember(xp::ZipHeader(path), ".adf").empty())
+        continue;
+      auto* alternate = new TiXmlElement("emulator");
+      alternate->SetAttribute("platform", extra->platform);
+      alternate->SetAttribute("name", std::string(extra->label) + " (XBMC-Emustation)");
+      alternate->SetAttribute("path", core);
+      alternate->SetAttribute("extensions", ".zip");
+      config.RootElement()->LinkEndChild(alternate);
+      break;
+    }
+  }
+  for (auto* row = config.RootElement()->FirstChildElement("emulator"); row;
+       row = row->NextSiblingElement("emulator"))
+  {
+    const auto* platform = row->Attribute("platform");
+    const auto* core = row->Attribute("path");
+    const auto* name = row->Attribute("name");
+    const auto* extensions = row->Attribute("extensions");
+    if (!platform || !core || !name || !extensions ||
+        item.GetProperty("game.platform").asString() != platform ||
+        !URIUtils::HasExtension(item.GetPath(), extensions) ||
+        !URIUtils::HasExtension(core, ".xbe"))
+      continue;
+    const auto* requiredMarker = row->Attribute("marker");
+    if ((requiredMarker && !StringUtils::EqualsNoCase(requiredMarker, item.GetPath())) ||
+        !XFILE::CFile::Exists(core))
+      continue;
+    const auto* mode = row->Attribute("mode");
+    const bool relativePointer = mode && StringUtils::EqualsNoCase(mode, "pointer-relative");
+    const bool pointer = relativePointer || (mode && StringUtils::EqualsNoCase(mode, "pointer"));
+    const bool cartridge = mode && StringUtils::EqualsNoCase(mode, "surreal64");
+    const bool disc = mode && StringUtils::EqualsNoCase(mode, "psx-disc");
+    const bool arcade = mode && StringUtils::StartsWith(mode, "mame2026:");
+    if (mode && !pointer && !cartridge && !disc && !arcade && !StringUtils::EqualsNoCase(mode, "absolute"))
+      continue;
+    std::string rom = item.GetPath();
+    std::string cartridgeCRC;
+    if (arcade)
+    {
+      if (!requiredMarker || !StringUtils::EqualsNoCase(platform, "Arcade") ||
+          !URIUtils::HasExtension(rom, ".zip") ||
+          !StringUtils::EqualsNoCase(URIUtils::GetFileName(core), "MAMEoX.xbe"))
+        continue;
+      rom = URIUtils::AddFileToFolder(URIUtils::GetDirectory(core), "roms", URIUtils::GetFileName(rom));
+      if (!XFILE::CFile::Exists(rom)) continue;
+    }
+    if (disc)
+    {
+      if (!StringUtils::EqualsNoCase(platform, "PlayStation") ||
+          !URIUtils::HasExtension(rom, ".zip") ||
+          !StringUtils::StartsWithNoCase(URIUtils::GetFileName(rom), "PSX_"))
+        continue;
+      URIUtils::RemoveExtension(rom);
+      rom = KODI::GAME::ResolveDiscImage(rom, [](const std::string& file) {
+        return XFILE::CFile::Exists(file);
+      });
+      if (rom.empty()) continue;
+    }
+    if (cartridge)
+    {
+      // A CoinOPS marker and an installed Surreal64 cartridge may have different names.
+      // Only a per-marker mapping with an explicit cartridge identity is valid.
+      const auto* marker = row->Attribute("marker");
+      const auto* payload = row->Attribute("payload");
+      const auto* identity = row->Attribute("crc");
+      if (!marker || !payload || !identity || !StringUtils::EqualsNoCase(platform, "Nintendo 64") ||
+          !StringUtils::EqualsNoCase(marker, rom) || !XFILE::CFile::Exists(payload))
+        continue;
+      cartridgeCRC = identity;
+      if (cartridgeCRC.size() != 8 || cartridgeCRC.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
+        continue;
+      rom = payload;
+    }
+    if (pointer)
+    {
+      // game.txt belongs to this particular CoinOPS installation.
+      if (!StringUtils::EqualsNoCase(URIUtils::GetDirectory(core),
+                                     URIUtils::GetDirectory(item.GetProperty("snes.emulator").asString())))
+        continue;
+      if (const auto* marker = row->Attribute("marker"))
+      {
+        const auto* payload = row->Attribute("payload");
+        if (!payload || !StringUtils::EqualsNoCase(marker, rom) || !XFILE::CFile::Exists(payload))
+          continue;
+        rom = payload;
+      }
+      const auto dir = URIUtils::GetDirectory(core);
+      if (relativePointer && !StringUtils::StartsWithNoCase(rom, dir)) continue;
+      if ((relativePointer ? 3 + rom.size() - dir.size() : rom.size()) >= 99) continue;
+    }
+    bool duplicate = StringUtils::EqualsNoCase(item.GetProperty("snes.emulator").asString(), core);
+    for (unsigned i = 0; choices.isArray() && i < choices.size(); ++i)
+      if (StringUtils::EqualsNoCase(choices[i]["emulator"].asString(), core) &&
+          StringUtils::EqualsNoCase(choices[i]["path"].asString(), rom))
+        duplicate = true;
+    if (duplicate) continue;
+    CVariant route(CVariant::VariantTypeObject);
+    route["path"] = rom;
+    route["method"] = "Emulated";
+    route["emulator"] = core;
+    route["launcherName"] = name;
+    route["launchMode"] = cartridge ? "surreal64" : ((pointer || arcade) ? mode : "absolute");
+    if (cartridge) route["crc"] = cartridgeCRC;
+    route["preferred"] = row->Attribute("preferred") &&
+                         StringUtils::EqualsNoCase(row->Attribute("preferred"), "true");
+    if (!choices.isArray()) choices = CVariant(CVariant::VariantTypeArray);
+    choices.push_back(route);
+  }
+  return choices;
+}
+#endif
+
 void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &buttons)
 {
   if (itemNumber < 0 || itemNumber >= m_vecItems->Size())
@@ -1310,6 +1906,8 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
     if (IsGameCollection(m_vecItems->GetPath()) && !item->m_bIsFolder)
     {
+      if (CanChooseEmulator(*item))
+        buttons.Add(CONTEXT_BUTTON_PLAY_PART, "Launch with");
       if (item->HasProperty("native.secondary"))
         buttons.Add(CONTEXT_BUTTON_PLAY_OTHER, item->GetProperty("native.secondary").asString());
       if (item->GetProperty("native.availability").asString() == "Update available")
@@ -1343,6 +1941,12 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
 
 #ifdef _XBOX
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (button == CONTEXT_BUTTON_PLAY_PART && item && IsGameCollection(m_vecItems->GetPath()) &&
+      !item->GetProperty("snes.emulator").asString().empty())
+  {
+    LaunchLibraryGame(item, true, true);
+    return true;
+  }
   if (button == CONTEXT_BUTTON_PLAY_OTHER && item && item->HasProperty("native.secondary"))
   {
     LaunchLibraryGame(item, true, true);
@@ -1428,22 +2032,31 @@ void CGUIWindowPrograms::ReleasePickerCovers()
   for (const auto& path : m_pickerCovers)
     CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
   m_pickerCovers.clear();
+  m_heldCollection.clear();
 }
 
 void CGUIWindowPrograms::DoRender()
 {
   CGUIMediaWindow::DoRender();
+#ifdef KODI_XODK_APPLICATION
+  WarmWallSizes();
+#endif
   // Wall textures are deleted when their last user releases them. Let the new
   // wall acquire its references before releasing the picker's references.
-  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath))
+  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath) &&
+      m_viewControl.GetCurrentControl() != 50)
     ReleasePickerCovers();
 }
 
 void CGUIWindowPrograms::HoldVisibleWallCovers()
 {
-  if (m_viewControl.GetCurrentControl() != 500)
+#ifdef KODI_XODK_APPLICATION
+  if (m_resizingWall || CServiceBroker::GetPeripherals().IsTriggerDown())
     return;
-  auto* wall = dynamic_cast<CGUIBaseContainer*>(GetControl(500));
+#endif
+  if (!KODI::GAME::IsGameWall(m_viewControl.GetCurrentControl()))
+    return;
+  auto* wall = dynamic_cast<CGUIBaseContainer*>(GetControl(m_viewControl.GetCurrentControl()));
   if (!wall)
     return;
 
@@ -1453,22 +2066,40 @@ void CGUIWindowPrograms::HoldVisibleWallCovers()
     return;
 
   auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
-  // The five-column wall also prepares the row just beyond the visible tiles.
-  for (int i = 0; i < 20; ++i)
+  if (KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024)
+    return;
+  auto& skin = CSkinSettings::GetInstance();
+  const auto& size = skin.GetString(skin.TranslateString("XboxGameCoverSize"));
+  const bool dense = m_vecItems->GetLabel() == "Super Nintendo" ||
+                     m_vecItems->GetLabel() == "Nintendo 64";
+  m_heldCollection = m_vecItems->GetPath();
+  // Probe the same keys as XboxGamePlatform.xml. Never read a file on Back.
+  const int limit = size == "small" ? 140 : size == "large" ? 35 : 54;
+  for (int i = 0; i < limit; ++i)
   {
     const auto item = wall->GetListItem(i, INFOFLAG_LISTITEM_POSITION);
     if (!item)
       break;
-    const auto path = item->GetArt(item->HasArt("wall") ? "wall" : "icon");
+    auto path = item->GetArt("wall");
+    if (path.empty())
+      path = item->GetArt("icon");
+    // GUIInfoManager synthesizes the sized ListItem.Art values at lookup.
+    if (size == "small" || size == "large")
+    {
+      if (StringUtils::StartsWith(path, "image://gamewall@"))
+        path = CURL(path).GetHostName();
+      if (URIUtils::IsDOSPath(path) && URIUtils::HasExtension(path, ".png|.jpg|.jpeg|.tbn"))
+        path = CTextureUtils::GetWrappedImageURL(path, size == "large" ? "largegamewall" :
+                                                dense ? "densegamewall" : "compactgamewall");
+    }
     CTextureArray texture;
-    // Hold only small covers that are already resident while the picker is open.
-    if (!path.empty() && textures.GetImage(path, texture, false, false) &&
-        texture.size() == 1 && texture.m_texWidth <= 256 && texture.m_texHeight <= 256)
+    if (!path.empty() && textures.GetImage(path, texture, false, false) && texture.size() == 1)
     {
       textures.GetImage(path, texture, true, false);
       m_pickerCovers.push_back(path);
     }
   }
+  CLog::Log(LOGDEBUG, "Games held {} visible covers for {}", m_pickerCovers.size(), size);
 }
 
 bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilterPath /* = true */)
@@ -1482,8 +2113,11 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
 #endif
   m_gamePageOffset = 0;
   ++m_libraryRevision;
+#ifdef KODI_XODK_APPLICATION
+  ReleaseWallSizes();
+#endif
   m_confirmedMatches.reset();
-  if (!m_vecItems->IsPath(GameSystemsPath) || !IsGameCollection(strDirectory))
+  if (!m_vecItems->IsPath(GameSystemsPath) || !StringUtils::EqualsNoCase(strDirectory, m_heldCollection))
     ReleasePickerCovers();
   if (strDirectory == GameSystemsPath && IsGameCollection(m_vecItems->GetPath()))
   {
@@ -1536,6 +2170,14 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
     }
   }
 
+#ifdef KODI_XODK_APPLICATION
+  // Present the new collection before decoding an entire cold wall.
+  if (IsGameCollection(strDirectory) && m_viewControl.GetCurrentControl() == 562)
+  {
+    m_resizingWall = true;
+    SetProperty("WallResizing", "true");
+  }
+#endif
   if (!restore.empty())
   {
     if (m_vecItems->GetProperty("wall.paged").asBoolean())
@@ -1590,9 +2232,6 @@ bool CGUIWindowPrograms::OnPlayMedia(int iItem, const std::string&)
 #endif
 
   if (pItem->m_bIsFolder) return false;
-#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
-  m_preview.Clear();
-#endif
 
 #ifdef _XBOX
   return LaunchLibraryGame(pItem, true);
@@ -1605,11 +2244,16 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
 {
 #ifdef _XBOX
   auto path = pItem->GetPath();
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  // Context actions can enter the modal picker without passing through OnPlayMedia.
+  m_preview.Clear();
+#endif
 #ifdef KODI_XODK_APPLICATION
   auto emulator = pItem->GetProperty("snes.emulator").asString();
   auto launchMode = pItem->GetProperty("game.launchmode").asString();
   auto crc = pItem->GetProperty("n64.crc").asString();
-  const auto& variants = pItem->GetProperty("game.other");
+  const auto variants = fromWall && !pItem->HasProperty("game.webversion")
+                            ? WallLaunchers(*pItem) : pItem->GetProperty("game.other");
   auto saveReturn = [&] {
     CXBMCTinyXML doc;
     auto* root = new TiXmlElement("snes");
@@ -1717,12 +2361,24 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       return false;
     }
   }
+  if (m_badges) m_badges->stop = true;
+  int resumeSlot = -1;
+  const auto platform = pItem->GetProperty("game.platform").asString();
+  const bool offerSave = fromWall && !webVersion;
+  // A system preference can hide saves from the original core. Only
+  // offer that core for the same file and without an explicit game choice.
+  const auto primaryCore = emulator;
+  const auto primaryMode = launchMode;
+  const auto primaryCRC = crc;
+  bool allowPrimary = false;
+  KODI::GAME::XPORT::Request resume;
+  using KODI::GAME::XPORT::Method;
   if (variants.isArray() && variants.size())
   {
     auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
     if (!dialog) return false;
     dialog->Reset();
-    dialog->SetHeading(pItem->GetLabel());
+    dialog->SetHeading(portGame ? pItem->GetLabel() : "Launch with");
     std::vector<int> options;
     auto add = [&](int index, const std::string& method, const std::string& file) {
       if (!webVersion && portGame && method != "Emulated") return;
@@ -1731,7 +2387,17 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       options.push_back(index);
       const auto launcherName = index < 0 ? pItem->GetProperty("game.launchername").asString()
                                           : variants[index]["launcherName"].asString();
-      if (!launcherName.empty())
+      const auto core = index < 0 ? emulator : variants[index]["emulator"].asString();
+      if (!core.empty())
+      {
+        auto folder = URIUtils::GetDirectory(core);
+        URIUtils::RemoveSlashAtEnd(folder);
+        auto label = launcherName.empty() ? URIUtils::GetFileName(folder) : launcherName;
+        if (launcherName.empty() && !StringUtils::EqualsNoCase(URIUtils::GetFileName(core), "default.xbe"))
+          label += " / " + URIUtils::GetFileName(core);
+        dialog->Add(file == path ? label : label + "  (" + URIUtils::GetFileName(file) + ")");
+      }
+      else if (!launcherName.empty())
         dialog->Add(launcherName + "  (" + file + ")");
       else if (method == "Native port" && variants.size() == 1)
         dialog->Add("Native Xbox port");
@@ -1761,6 +2427,12 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
         root = new TiXmlElement("launchers");
         saved.LinkEndChild(root);
       }
+      for (const int index : options)
+        if (index >= 0 && variants[index]["preferred"].asBoolean())
+        {
+          selected = index;
+          break;
+        }
       auto* entry = root->FirstChildElement("game");
       for (; entry; entry = entry->NextSiblingElement("game"))
         if (entry->Attribute("primary") && path == entry->Attribute("primary")) break;
@@ -1772,12 +2444,15 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
           if (choicePath(options[i]) == file && choiceCore(options[i]) == core)
           {
             selected = options[i];
-            dialog->SetSelected(static_cast<int>(i));
             break;
           }
       }
-      if (!portGame)
+      allowPrimary = offerSave && !entry && !portGame && !changeVersion && selected >= 0 &&
+                     !emulator.empty() && std::find(options.begin(), options.end(), -1) != options.end() &&
+                     variants[selected]["preferred"].asBoolean() && choicePath(selected) == path;
+      if (!portGame && (changeVersion || !fromWall || emulator.empty()))
       {
+        dialog->SetSelected(static_cast<int>(std::find(options.begin(), options.end(), selected) - options.begin()));
         dialog->Open();
         if (!dialog->IsConfirmed()) return false;
         selected = options.at(dialog->GetSelectedItem());
@@ -1803,19 +2478,66 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
   }
   if (!emulator.empty())
   {
+    const auto exists = [](const std::string& file) { return XFILE::CFile::Exists(file); };
+    if (!KODI::GAME::ResolveConsoleLaunch(path, emulator, launchMode, exists) ||
+        !XFILE::CFile::Exists(emulator) || !XFILE::CFile::Exists(path))
+    {
+      CLog::Log(LOGERROR, "Unavailable Xbox game route {} via {}", path, emulator);
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Game files or emulator missing. Check the installation or choose another version.");
+      return false;
+    }
+    if (offerSave)
+    {
+      auto find = [&](const std::string& core, const std::string& mode, const std::string& id) {
+        return FindWallSaves(path, platform, core, mode, id);
+      };
+      resume = find(emulator, launchMode, crc);
+      bool alternate = false;
+      auto fallbackCore = primaryCore;
+      auto fallbackMode = primaryMode;
+      auto fallbackPath = path;
+      if (allowPrimary && path == pItem->GetPath() &&
+          (resume.method == Method::None || resume.slots.empty()) &&
+          KODI::GAME::ResolveConsoleLaunch(fallbackPath, fallbackCore, fallbackMode, exists) &&
+          fallbackPath == path && fallbackCore != emulator && exists(fallbackCore))
+      {
+        resume = find(fallbackCore, fallbackMode, primaryCRC);
+        alternate = true;
+      }
+      if (!resume.slots.empty() && resume.method != Method::None)
+      {
+        auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+        if (!dialog)
+          return false;
+        resumeSlot = KODI::GAME::ChooseSave(*dialog, *pItem, resume.slots, resume.method, resume.checksum, resume.format);
+        if (resumeSlot < 0)
+          return false;
+        if (alternate && resumeSlot > 0)
+        {
+          emulator = fallbackCore;
+          launchMode = fallbackMode;
+          crc = primaryCRC;
+        }
+        else if (alternate)
+          resume = {};
+      }
+    }
     struct LaunchData
     {
       uint32_t magic = 0xEE456777;
       char rom[300]{}, returnTitle[100]{}, returnDirectory[350]{};
       uint8_t options[3]{}, reserved[2315]{};
-    } data;
-    static_assert(sizeof(data) == XODK_TITLE_LAUNCH_DATA_BYTES);
+    };
+    static_assert(sizeof(LaunchData) == XODK_TITLE_LAUNCH_DATA_BYTES);
+    // Do not reserve two 3 KiB payloads on the GUI thread's modal dialog stack.
+    auto payload = std::make_unique<LaunchData>();
+    auto& data = *payload;
     char image[512]{};
     const bool n64 = launchMode == "surreal64" ||
                      (launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo 64");
     const bool nes = launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo (NES)";
     const auto dir = URIUtils::GetDirectory(emulator);
-    std::array<uint32_t, XODK_TITLE_LAUNCH_DATA_BYTES / sizeof(uint32_t)> mame{};
+    std::vector<uint32_t> mame;
     const bool useMame = StringUtils::StartsWith(launchMode, "mame2026:");
     if (useMame)
     {
@@ -1824,27 +2546,28 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       const auto index = static_cast<unsigned>(std::stoul(value));
       XFILE::CFile core;
       if (index >= 5397 || !core.Open(emulator) || core.GetLength() != 44048384) return false;
+      mame.resize(XODK_TITLE_LAUNCH_DATA_BYTES / sizeof(uint32_t));
       mame[0] = 2; // MAMEoX LAUNCH_RUN_GAME
       mame[1] = 5397;
       mame[2] = index;
     }
     const bool externalRom = launchMode == "pointer";
-    const bool absoluteRom = launchMode == "absolute" || launchMode == "surreal64";
+    // A private XBE has its own D: mapping. Pass the original game path only
+    // when directly resuming. Start normally must retain the catalog mode.
+    const bool absoluteRom = launchMode == "absolute" || launchMode == "surreal64" ||
+        (resume.method == Method::Latest && !resume.slots.empty() &&
+         KODI::GAME::XPORT::Automatic(resume.method, resumeSlot, resume.slots.front().number));
     if (!externalRom && !absoluteRom && !StringUtils::StartsWithNoCase(path, dir)) return false;
     auto rom = (externalRom || absoluteRom) ? path : "D:\\" + path.substr(dir.size());
-    if (launchMode == "id")
+    if (launchMode == "id" || launchMode == "pointer-id")
     {
       rom = URIUtils::GetFileName(path);
       URIUtils::RemoveExtension(rom);
     }
-    if (n64 && !crc.empty())
+    if ((nes || externalRom || launchMode == "pointer-relative" || launchMode == "pointer-id") && rom.size() >= 99)
     {
-      auto* history = fopen("E:\\TDATA\\64ce64ce\\Tmp.ini", "wb");
-      if (!history) return false;
-      const auto bytes = fprintf(history, "[History]\r\nromname=Emustation Loader\r\nromCRC=%s\r\n",
-                                 StringUtils::ToLower(std::as_const(crc)).c_str());
-      const auto closed = fclose(history);
-      if (bytes < 0 || closed != 0) return false;
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "This game path is too long for the emulator.");
+      return false;
     }
     if (!xodk_title_get_image_path(image, sizeof(image)))
       return false;
@@ -1857,11 +2580,40 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     strcpy(data.returnTitle, image + split + 1);
     strcpy(data.rom, rom.c_str());
 
+    if (n64 && !crc.empty())
+    {
+      auto* history = fopen("E:\\TDATA\\64ce64ce\\Tmp.ini", "wb");
+      if (!history) return false;
+      const auto bytes = fprintf(history, "[History]\r\nromname=Emustation Loader\r\nromCRC=%s\r\n",
+                                 StringUtils::ToLower(std::as_const(crc)).c_str());
+      const auto closed = fclose(history);
+      if (bytes < 0 || closed != 0) return false;
+    }
+    CLog::Log(LOGNOTICE, "Xbox game handoff: {} via {} ({})", path, emulator, launchMode);
     if (saveReturn())
     {
-      if (nes || externalRom)
+      if (resume.method == Method::Snes && resumeSlot >= 0 && !KODI::GAME::SNES::Prepare(path, emulator, resumeSlot))
       {
-        // Both installed CoinOPS NES cores read the selected ROM from game.txt.
+        XFILE::CFile::Delete(SnesReturnFile);
+        KODI::GAME::SNES::Restore();
+        KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not prepare SNES9XBox. Check the game settings and save slot.");
+        return false;
+      }
+      if (!resume.slots.empty() &&
+          KODI::GAME::XPORT::Automatic(resume.method, resumeSlot, resume.slots.front().number))
+      {
+        const auto prepared = KODI::GAME::XPORT::Prepare(path, emulator, resume);
+        if (prepared.empty())
+        {
+          XFILE::CFile::Delete(SnesReturnFile);
+          KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not prepare resume. Check the save and free space, or start normally.");
+          return false;
+        }
+        CXBOXUtil::LaunchExecutable(prepared, resume.method == Method::Latest ? &data : nullptr, path);
+      }
+      else if (nes || externalRom || launchMode == "pointer-relative" || launchMode == "pointer-id")
+      {
+        // DOSBox keys its bundled startup settings by the D: path written to game.txt.
         const auto pointer = URIUtils::AddFileToFolder(dir, "game.txt");
         FILE* file = rom.size() < 99 && XFILE::CFile::Exists(path) ? fopen(pointer.c_str(), "wb") : nullptr;
         if (file)
@@ -1876,6 +2628,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
         if (preferredPort && !Ports::RememberVersion(*pItem, false))
           CLog::Log(LOGERROR, "Could not save the emulator preference for {}", path);
         CXBOXUtil::LaunchExecutable(emulator, useMame ? static_cast<const void*>(mame.data()) : &data, path);
+        if (resume.method == Method::Snes && resumeSlot >= 0) KODI::GAME::SNES::Restore();
         if (preferredPort) Ports::RememberVersion(*pItem, true);
       }
     }
@@ -1886,6 +2639,10 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
 #endif
   if (URIUtils::IsDOSPath(path) && URIUtils::HasExtension(path, ".xbe"))
   {
+#ifdef KODI_XODK_APPLICATION
+    if (offerSave && platform == "Xbox" && !ConfirmXboxGameLaunch(*pItem, path))
+      return false;
+#endif
     CXBOXUtil::LaunchExecutable(path);
     return false; // A successful launch transfers control to the selected title.
   }

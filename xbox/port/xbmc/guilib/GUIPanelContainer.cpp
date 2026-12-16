@@ -6,11 +6,16 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "guilib/GameWallControl.h"
 #include "GUIPanelContainer.h"
 
 #include "FileItem.h"
 #if defined(KODI_XODK_APPLICATION)
 #include "ServiceBroker.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
+#include "guilib/GUIWindow.h"
+#include "utils/Variant.h"
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
 #endif
@@ -171,7 +176,7 @@ void CGUIPanelContainer::Render()
 bool CGUIPanelContainer::OnAction(const CAction &action)
 {
 #if defined(KODI_XODK_APPLICATION)
-  if (GetParentID() == WINDOW_PROGRAMS && GetID() == 500 &&
+  if (GetParentID() == WINDOW_PROGRAMS && KODI::GAME::IsGameWall(GetID()) &&
       (action.GetID() == ACTION_SCROLL_UP || action.GetID() == ACTION_SCROLL_DOWN))
   {
     const auto now = CTimeUtils::GetFrameTime();
@@ -458,6 +463,21 @@ void CGUIPanelContainer::CalculateLayout()
   GetCurrentLayouts();
 
   if (!m_layout || !m_focusedLayout) return;
+#if defined(KODI_XODK_APPLICATION)
+  // Keep the mixed video provider and its selected index when changing axes.
+  if (GetParentID() == WINDOW_HOME + 1111 && GetID() == 510)
+  {
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow(GetParentID());
+    m_orientation = window && window->GetProperty("XboxWatchView").asString() == "strip"
+                        ? HORIZONTAL : VERTICAL;
+  }
+#endif
+  // A row number has a different meaning at each density. Keep the last
+  // Small viewport across a round trip and shift only to reveal the selection.
+  const int previousColumns = m_itemsPerRow;
+  const bool gameWall = GetParentID() == WINDOW_PROGRAMS && GetID() == 562;
+  if (gameWall && previousColumns == 14)
+    m_compactOffset = GetOffset();
   // calculate the number of items to display
   if (m_orientation == HORIZONTAL)
   {
@@ -472,6 +492,8 @@ void CGUIPanelContainer::CalculateLayout()
   if (m_itemsPerRow < 1) m_itemsPerRow = 1;
   if (m_itemsPerPage < 1) m_itemsPerPage = 1;
 
+  if (gameWall && previousColumns != 14 && m_itemsPerRow == 14)
+    SetOffset(m_compactOffset); // SelectItem clamps this to the collection and selection.
   // ensure that the scroll offset is a multiple of our size
   m_scroller.SetValue(GetOffset() * m_layout->Size(m_orientation));
 }
@@ -540,7 +562,7 @@ int CGUIPanelContainer::GetCurrentColumn() const
 bool CGUIPanelContainer::GetCondition(int condition, int data) const
 {
 #if defined(KODI_XODK_APPLICATION)
-  if (condition == CONTAINER_SCROLLING && GetParentID() == WINDOW_PROGRAMS && GetID() == 500)
+  if (condition == CONTAINER_SCROLLING && GetParentID() == WINDOW_PROGRAMS && KODI::GAME::IsGameWall(GetID()))
   {
     const auto& pad = CServiceBroker::GetPeripherals();
     if (pad.IsTriggerDown() && m_triggerDirection && pad.GetTriggerStart() == m_triggerTime &&
@@ -592,6 +614,16 @@ void CGUIPanelContainer::SelectItem(int item)
   // only select an item if it's in a valid range
   if (item >= 0 && item < (int)m_items.size())
   {
+#if defined(KODI_XODK_APPLICATION)
+    if (GetParentID() == WINDOW_HOME + 1111 && GetID() == 510 && m_orientation == HORIZONTAL)
+    {
+      const int first = std::clamp(item - m_itemsPerPage / 2, 0,
+                                   std::max(0, static_cast<int>(m_items.size()) - m_itemsPerPage));
+      SetCursor(item - first);
+      ScrollToOffset(first);
+      return;
+    }
+#endif
     // Select the item requested
     if (item >= GetOffset() * m_itemsPerRow && item < (GetOffset() + m_itemsPerPage) * m_itemsPerRow)
     { // the item is on the current page, so don't change it.

@@ -231,7 +231,7 @@ void CGamePreview::Clear()
   m_serial = 0;
 }
 
-void CGamePreview::Focus(const CFileItem* item, bool immediate)
+void CGamePreview::Focus(const CFileItem* item, bool immediate, bool smallTile, bool fullWall)
 {
   if (!item || item->GetPath() != m_path)
   {
@@ -246,7 +246,13 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
     m_texture.reset();
   }
   else if (m_frames)
+  {
+    // The XODK flip can busy-wait until vblank. Leave the low-priority
+    // decoder part of the frame before we enter that wait.
+    if (fullWall)
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
     PumpAudio();
+  }
   if (!m_frames && (immediate || Clock::now() - m_since >= std::chrono::milliseconds(1200)))
   {
     if (m_worker.valid() && m_worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -262,6 +268,13 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
       m_frames->ended = true;
       return;
     }
+    // At 720p a 14-column cell is only 91 pixels wide. Avoid keeping two
+    // 256 x 192 conversion buffers and a padded 256 x 256 texture for it.
+    if (!immediate && smallTile && KODI::MEMORY::TitleMemoryBudget(memory) <= 64 * 1024 * 1024)
+    {
+      m_frames->width = 128;
+      m_frames->height = 96;
+    }
     m_frames->withAudio = !immediate;
     // Keep the active preview independent of the library thumbnail job queue.
     std::vector<std::string> versions{m_path};
@@ -270,8 +283,12 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
       versions.push_back(others[i]["path"].asString());
     m_worker = std::async(
         std::launch::async,
-        [paths = Candidates(*item), versions = std::move(versions), frames = m_frames]() mutable
+        [paths = Candidates(*item), versions = std::move(versions), frames = m_frames, fullWall]() mutable
         {
+          // Keep preview decoding in the gaps between UI frames on the
+          // single-core Xbox. This worker is dedicated to one preview.
+          if (fullWall && !SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW))
+            CLog::Log(LOGWARNING, "Games preview priority unchanged: {}", SDL_GetError());
           const auto choices = ReadPreviewChoices(versions);
           for (auto it = versions.rbegin(); it != versions.rend(); ++it)
           {
@@ -375,6 +392,8 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     bool attemptedSeek = false;
     double last = -step, first = NAN, lastShown = -1;
     Clock::time_point start;
+    const unsigned width = frames->width;
+    const unsigned height = frames->height;
     std::vector<uint8_t> pixels(probe ? 0 : width * height * 4);
     bool eof = false;
     while (!frames->cancel)
@@ -419,7 +438,12 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
       while (!firstOnly && !frames->cancel && Clock::now() < due)
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
       if (frames->cancel) return;
-      if (!firstOnly && lastShown >= 0 && Clock::now() - due > std::chrono::milliseconds(150)) continue;
+      if (!firstOnly && lastShown >= 0 && Clock::now() - due > std::chrono::milliseconds(150))
+      {
+        // Recover after a missed deadline instead of dropping every remaining frame.
+        start += Clock::now() - due;
+        continue;
+      }
       auto* f = d.frame;
       d.scaler = sws_getCachedContext(d.scaler, f->width, f->height, static_cast<AVPixelFormat>(f->format),
                                       width, height, AV_PIX_FMT_BGRA, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
@@ -478,6 +502,8 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
 bool CGamePreview::Draw(const std::string& path, const CRect& bounds)
 {
   if (!m_frames || path != m_path) return false;
+  const unsigned width = m_frames->width;
+  const unsigned height = m_frames->height;
   {
     std::lock_guard<std::mutex> lock(m_frames->mutex);
     if (m_frames->ended) return false;
