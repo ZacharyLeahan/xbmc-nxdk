@@ -42,7 +42,7 @@ The XODK build also passed five movie stop/resume cycles on a physical Xbox and 
 
 1. [Download the Beta 1 ZIP](https://github.com/ZacharyLeahan/xbmc-nxdk/releases/download/xbox-beta-1/Kodi-Omega-Xbox-Beta-1.zip) and extract it on your computer.
 2. Copy the entire `KodiOmega` folder to a new, writable Apps folder on the Xbox. If you use FTP, select binary mode and check for failed transfers.
-3. Launch `E:\Apps\KodiOmega\default.xbe` from your current dashboard, adjusting the drive and path to match where you copied it. Keep all the supplied folders beside the executable.
+3. Launch `E:\Apps\KodiOmega\default.xbe` from your current dashboard, adjusting the drive and path to match where you copied it. Keep all supplied folders beside the executable, including `portable_data` so the beta uses its own profile.
 
 Bring your own games, emulators and media. Start with **Play → Get games** for homebrew or **Play → Update library** for installed games. Configure optional network services with your own credentials in **Settings → Connections**. To switch back, launch your usual dashboard.
 
