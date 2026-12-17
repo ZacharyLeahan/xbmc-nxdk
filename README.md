@@ -4,11 +4,13 @@ Browse games, movies, music and photos from the couch with one controller. This 
 
 Thanks to [Nikola Antonić](https://github.com/antonic901) and the [Kodi4Xbox contributors](https://github.com/xbmc4xbox/kodi4xbox) for bringing Kodi’s interface to the original Xbox with nxdk. This fork builds on their port. [Full credits](#project-credits)
 
+**[Download Beta 1 for original Xbox (ZIP, 25.7 MB)](https://github.com/ZacharyLeahan/xbmc-nxdk/releases/download/xbox-beta-1/Kodi-Omega-Xbox-Beta-1.zip)** · [Install instructions](#getting-started) · [Release notes and checksum](https://github.com/ZacharyLeahan/xbmc-nxdk/releases/tag/xbox-beta-1)
+
 ![Kodi on original Xbox showing Get Games, the 720p cover wall, save selection, MilkDrop, Muse and Xbins](xbox/docs/omega-dashboard.gif)
 
 *The 720p wall runs on a physical 128 MiB Xbox. The Windows agent segment is a replay.*
 
-**Build from source** · [Xbox setup](xbox/README.md#xodk-application) · [Controller guide](xbox/USER-JOURNEYS.md) · [Compatibility reports](#feature-comparisons) · [SDK trackers](#xbox-sdk-revisions)
+[Build from source](xbox/README.md#xodk-application) · [Controller guide](xbox/USER-JOURNEYS.md) · [Compatibility reports](#feature-comparisons) · [SDK trackers](#xbox-sdk-revisions)
 
 ## One dashboard. Four libraries. Three views.
 
@@ -27,7 +29,7 @@ Move with the D-pad or left stick. Press **Y** to cycle **Wall → Filmstrip →
 
 ## Project status
 
-There’s no packaged [GitHub release](https://github.com/ZacharyLeahan/xbmc-nxdk/releases) yet. On an original Xbox that can run homebrew, start with the [XODK application](xbox/README.md#xodk-application). Install it alongside your existing dashboard so you can switch back.
+**Beta 1** is a test release for original Xbox consoles that can run homebrew. Keep your current boot dashboard and install Kodi as a separate app.
 
 | Hardware | What to expect |
 | --- | --- |
@@ -37,6 +39,12 @@ There’s no packaged [GitHub release](https://github.com/ZacharyLeahan/xbmc-nxd
 The XODK build also passed five movie stop/resume cycles on a physical Xbox and returned to Redux with an idle FTP client and during a download. [Playback and dashboard checks](xbox/OMEGA-PARITY.md)
 
 ## Getting started
+
+1. [Download the Beta 1 ZIP](https://github.com/ZacharyLeahan/xbmc-nxdk/releases/download/xbox-beta-1/Kodi-Omega-Xbox-Beta-1.zip) and extract it on your computer.
+2. Copy the entire `KodiOmega` folder to a new, writable Apps folder on the Xbox. If you use FTP, select binary mode and check for failed transfers.
+3. Launch `E:\Apps\KodiOmega\default.xbe` from your current dashboard, adjusting the drive and path to match where you copied it. Keep all the supplied folders beside the executable.
+
+Bring your own games, emulators and media. Start with **Play → Get games** for homebrew or **Play → Update library** for installed games. Configure optional network services with your own credentials in **Settings → Connections**. To switch back, launch your usual dashboard.
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
