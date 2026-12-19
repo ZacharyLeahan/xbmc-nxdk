@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxAddons.h"
 #include "AddonUI.h"
+#include "Apps.h"
 #include "Xbins.h"
 #include "Appearance.h"
 #include "KodiSounds.h"
@@ -179,6 +180,8 @@ void AddRoot(CFileItemList& items)
 
 bool List(const std::string& section, CFileItemList& items)
 {
+  if (StringUtils::StartsWith(section, "apps"))
+    return Apps::List(section, items);
   if (section.empty() || section == "shortcuts")
   {
     const bool manage = !section.empty();
@@ -299,6 +302,13 @@ bool List(const std::string& section, CFileItemList& items)
 
 DetailAction Details(const CFileItem& item)
 {
+  if (item.HasProperty("Xbox.App"))
+  {
+    if (item.GetProperty("Xbox.App").asString() != "open")
+      return DetailAction::Open;
+    Apps::Details(item);
+    return DetailAction::Refresh;
+  }
   const auto* tool = Find(item.GetProperty("Xbox.Tool").asString());
   std::vector<std::string> choices{item.HasProperty("Xbox.Package") ? "Manage game" : "Open",
                                    "About and requirements"};
@@ -333,6 +343,8 @@ DetailAction Details(const CFileItem& item)
 
 bool Open(const CFileItem& item)
 {
+  if (Apps::Open(item))
+    return true;
   for (const auto& tool : tools)
   {
     if (tool.open && item.IsPath(std::string("addons://xbox/") + tool.key))

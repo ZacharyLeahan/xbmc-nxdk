@@ -19,6 +19,7 @@
 #include <utility>
 
 #ifdef KODI_XODK_APPLICATION
+#include "Apps.h"
 #include "Enrollment.h"
 #include "FanController.h"
 #include "messaging/helpers/DialogHelper.h"
@@ -233,6 +234,7 @@ void CNetworkServices::Start()
       const auto result = xodk_network_initialize(nullptr);
       if (result != XODK_NETWORK_INITIALIZE_SUCCESS)
         CLog::Log(LOGWARNING, "Xbox network startup: {}", xodk_network_describe_initialize_result(result));
+      KODI::Xbox::Apps::Notify(KODI::Xbox::Apps::Ready::Network);
     });
   StartWebServer();
   if (m_settings->GetBool("services.ftp"))

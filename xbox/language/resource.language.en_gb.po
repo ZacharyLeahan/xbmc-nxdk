@@ -910,3 +910,7 @@ msgstr ""
 msgctxt "#39813"
 msgid "Scan requested. Check your library for new items."
 msgstr ""
+
+msgctxt "#39814"
+msgid "Apps"
+msgstr ""

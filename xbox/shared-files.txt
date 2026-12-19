@@ -1443,7 +1443,6 @@ addons/skin.estuary/themes/curial/overlays/shadow.png
 addons/skin.estuary/themes/flat/buttons/button-nofo.png
 addons/skin.estuary/themes/flat/dialogs/dialog-bg.png
 addons/skin.estuary/themes/flat/overlays/shadow.png
-addons/skin.estuary/xml/AddonBrowser.xml
 addons/skin.estuary/xml/Custom_1100_AddonLauncher.xml
 addons/skin.estuary/xml/Custom_1101_SettingsList.xml
 addons/skin.estuary/xml/Custom_1102_TextViewer.xml
@@ -2001,7 +2000,6 @@ xbmc/addons/gui/GUIDialogAddonSettings.cpp
 xbmc/addons/gui/GUIDialogAddonSettings.h
 xbmc/addons/gui/GUIHelpers.cpp
 xbmc/addons/gui/GUIHelpers.h
-xbmc/addons/gui/GUIViewStateAddonBrowser.cpp
 xbmc/addons/gui/GUIViewStateAddonBrowser.h
 xbmc/addons/gui/GUIWindowAddonBrowser.h
 xbmc/addons/gui/skin/SkinTimer.cpp

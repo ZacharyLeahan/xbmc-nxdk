@@ -18,7 +18,6 @@
 			<top>0</top>
 			<bottom>0</bottom>
 			<font>font12</font>
-			<align>right</align>
 			<aligny>center</aligny>
 			<label>$INFO[ListItem.Property(Xbox.RowStatus)]</label>
 		</control>

@@ -133,6 +133,12 @@
 					<selected>!Skin.HasSetting(HomeMenuNoPicturesButton)</selected>
 					<onclick>Skin.ToggleSetting(HomeMenuNoPicturesButton)</onclick>
 				</control>
+				<control type="radiobutton" id="640">
+					<label>$LOCALIZE[39814]</label>
+					<include>DefaultSettingButton</include>
+					<selected>!Skin.HasSetting(HomeMenuNoAppsButton)</selected>
+					<onclick>Skin.ToggleSetting(HomeMenuNoAppsButton)</onclick>
+				</control>
 				<control type="radiobutton" id="614">
 					<label>$LOCALIZE[24001]</label>
 					<include>DefaultSettingButton</include>

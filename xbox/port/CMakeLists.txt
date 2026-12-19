@@ -822,15 +822,26 @@ if(KODI_XODK)
                            "${XBOX_ADDONS_DIR}/OpenSubtitles.cpp" "${XBOX_ADDONS_DIR}/SubtitleTransport.cpp"
                            "${XBOX_ADDONS_DIR}/SaveBackups.cpp"
                            "${XBOX_ADDONS_DIR}/XisoInstaller.cpp" "${XBOX_ADDONS_DIR}/StagedTree.cpp"
-                           "${XBOX_ADDONS_DIR}/Xbins.cpp"
+                           "${XBOX_ADDONS_DIR}/Xbins.cpp" "${XBOX_ADDONS_DIR}/Apps.cpp"
                            "${XBOX_ADDONS_DIR}/AddonUI.cpp" "${XBOX_ADDONS_DIR}/InternetRadio.cpp")
   target_sources(xbmc PRIVATE ${XBOX_SERVICE_SOURCES})
   set_property(SOURCE ${XBOX_SERVICE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
+  set(XBOX_APP_LIST_FILE "${XBOX_WEB_DIR}/../../../catalog/apps.json")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XBOX_APP_LIST_FILE}")
+  file(READ "${XBOX_APP_LIST_FILE}" XBOX_APP_LIST)
+  configure_file("${XBOX_ADDONS_DIR}/BundledApps.h.in" "${CMAKE_CURRENT_BINARY_DIR}/BundledApps.h" @ONLY)
+  set_property(SOURCE "${XBOX_ADDONS_DIR}/Apps.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
+  set(KODI_XBOX_APP_LIST_URL "" CACHE STRING "Test address for the app list. Empty uses the main branch")
+  if(KODI_XBOX_APP_LIST_URL)
+    set_property(SOURCE "${XBOX_ADDONS_DIR}/Apps.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
+                 "KODI_XBOX_APP_LIST_URL=\"${KODI_XBOX_APP_LIST_URL}\"")
+  endif()
   set_property(SOURCE xbmc/video/dialogs/GUIDialogSubtitleSettings.cpp
                       xbmc/cores/NXDKPlayer.cpp xbmc/cores/NXDKPlayerSubtitles.cpp
                       xbmc/cores/XboxMusic.cpp
                       xbmc/application/Application.cpp xbmc/input/keymaps/ButtonTranslator.cpp
                       xbmc/addons/gui/GUIWindowAddonBrowser.cpp xbmc/filesystem/AddonsDirectory.cpp
+                      xbmc/guilib/listproviders/DirectoryProvider.cpp xbmc/network/NetworkServices.cpp
                APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_ADDONS_DIR}")
   target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp" "${XBOX_ADDONS_DIR}/XboxAddons.cpp")
   set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
