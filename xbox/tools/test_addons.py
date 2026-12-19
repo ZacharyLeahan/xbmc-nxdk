@@ -12,6 +12,7 @@ import struct
 import subprocess
 import tempfile
 
+from build_app_list import build as build_app_list
 from build_game_media_pack import entries
 
 XBOX = Path(__file__).resolve().parents[1]
@@ -59,6 +60,18 @@ def catalog():
     print(f"Catalog schema and main URL passed ({len(games)} recipes).")
 
 
+def apps():
+    """The published list must be exactly what the snapshot and recipes produce."""
+    folder = XBOX / "catalog"
+    published = json.loads((folder / "apps.json").read_text("utf-8"))
+    snapshot = json.loads((folder / "xbins-snapshot.json").read_text("utf-8"))
+    assert published == build_app_list(snapshot, published["revision"]), "Run tools/build_app_list.py"
+    assert (folder / "apps.json").stat().st_size <= 64 * 1024
+    source = (APP / "addons/Apps.cpp").read_text("utf-8")
+    assert "refs/heads/main/xbox/catalog/apps.json" in source
+    print(f"App list matches its snapshot ({len(published['apps'])} apps).")
+
+
 def media(root):
     (root / "boxart").mkdir()
     (root / "videos").mkdir()
@@ -86,11 +99,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cxx", default=os.environ.get("CXX", "g++"))
     parser.add_argument("--ffmpeg-include", type=Path, help="Also check Xbox FFmpeg preview audio")
+    parser.add_argument("--json-include", type=Path, help="Folder holding nlohmann/json.hpp, if not a system one")
     parser.add_argument("--disc", type=Path, help="Use the ISO produced by make_fixture.py")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Run without -O to enable test assertions")
     catalog()
+    apps()
     with tempfile.TemporaryDirectory(prefix="omega-addons-") as temp:
         root = Path(temp)
         media(root)
@@ -107,8 +122,11 @@ def main():
             cmd = [args.cxx, "-std=c++20", "-O2", "-Wall", "-Wextra", "-UNDEBUG"]
             if src.name == "test_preview_audio.cpp":
                 cmd += ["-I", args.ffmpeg_include]
+            if src.name == "AppsTest.cpp" and args.json_include:
+                cmd += ["-I", args.json_include]
             subprocess.run([*cmd, src, "-o", binary], check=True)
-            params = [image] if src.name == "XisoTest.cpp" else []
+            params = {"XisoTest.cpp": [image],
+                      "AppsTest.cpp": [XBOX / "catalog/apps.json"]}.get(src.name, [])
             subprocess.run([binary, *params], check=True)
             print("PASS", src.name)
 

@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr char bundledApps[] = R"apps(@XBOX_APP_LIST@)apps";

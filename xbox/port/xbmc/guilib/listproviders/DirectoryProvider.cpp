@@ -10,6 +10,9 @@
 #ifdef _XBOX
 #include "platform/xbox/XBOXUtil.h"
 #include "programs/GUIWindowPrograms.h"
+#ifdef KODI_XODK_APPLICATION
+#include "Apps.h"
+#endif
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
 
@@ -103,7 +106,8 @@ public:
           item->SetVisibleCondition(item->GetProperty("node.visible").asString(), m_parentID);
 
         // The Xbox game directory has already resolved the cover for this tile.
-        if (m_url != "consoles://library/recent/" || !item->HasArt("icon"))
+        if ((m_url != "consoles://library/recent/" && m_url != "addons://xbox/apps/home/") ||
+            !item->HasArt("icon"))
           getThumbLoader(item)->LoadItem(item.get());
 
         m_items.push_back(item);
@@ -429,6 +433,10 @@ void CDirectoryProvider::OnJobComplete(unsigned int jobID, bool success, CJob *j
       m_updateState = DONE;
   }
   m_jobID = 0;
+#ifdef KODI_XODK_APPLICATION
+  if (m_parentID == WINDOW_HOME)
+    KODI::Xbox::Apps::Notify(KODI::Xbox::Apps::Ready::Home);
+#endif
 }
 
 std::string CDirectoryProvider::GetTarget(const CFileItem& item) const
@@ -550,6 +558,10 @@ bool CDirectoryProvider::OnClick(const std::shared_ptr<CGUIListItem>& item)
   }
 
   const CExecString exec{targetItem, GetTarget(targetItem)};
+#ifdef KODI_XODK_APPLICATION
+  if (targetItem.HasProperty("Xbox.App"))
+    return KODI::Xbox::Apps::Open(targetItem);
+#endif
 #ifdef _XBOX
   if (targetItem.HasProperty("game.primarymethod"))
   {

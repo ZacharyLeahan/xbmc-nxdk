@@ -8,6 +8,34 @@ stages Python metadata, but the target source list lacks a Python interpreter an
 invoker. All ten non-library entries in the audited Xodi feed require xbmc.python.
 Use native equivalents or compatible resources until a runtime is verified.
 
+## Apps and updates
+
+**Home → Apps** lists the dashboards and tools on the Xbox. If you play it, it
+belongs in Play. If you use it, it belongs here. Omega looks one level down in
+Apps, Applications, Dash and Dashboards on E, F and G. The folder holding the
+boot dashboard is left alone.
+
+- **Update to 0.75.0** means a known older release. Press **A** to open the app or
+  get the update. The first time Omega finds one it also shows a notification.
+- **Older version** means a newer copy is already on the Xbox.
+- A build Omega doesn't recognize is never called out of date.
+- **Get apps** offers the ones it can download. **White** can hide an update.
+
+An update downloads over HTTPS, must match a pinned SHA-256 and is unpacked into a
+new folder named after its version. It appears in one step at the end. Nothing is
+replaced, and the boot setup is never changed. If the drive is full Omega uses the
+next one with room.
+
+Versions come from [apps.json](catalog/apps.json), bundled with each release. About
+once a day Omega fetches the copy on main. It sends nothing about the Xbox. Offline,
+or with a damaged or older list, it keeps the last good one. To refresh the list:
+
+1. Run `python xbox/tools/xbins_snapshot.py` (`list`, `fetch`, then `build`) for a new dated
+   [snapshot](catalog/xbins-snapshot.json) of the Xbins mirror.
+2. Review the recipes in `xbox/tools/build_app_list.py`, including the GitHub and
+   maker releases, then run it with the next `--revision`.
+3. Run `python xbox/tools/test_addons.py` and open a pull request.
+
 ## Xbins apps and emulators
 
 Open **Xbox add-ons → Xbins**. Check for updates rescans the Xbox against 36

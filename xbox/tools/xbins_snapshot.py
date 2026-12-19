@@ -184,7 +184,7 @@ def build(work, out, extra):
     contents = load(work / "contents.json", {})
     files = []
     for path, f in sorted(listing.items()):
-        row = {"path": path[len(ROOT) + 1:], "bytes": f["bytes"], "updated": f["updated"],
+        row = {"path": path[len(ROOT) + 1:], "id": f["id"], "bytes": f["bytes"], "updated": f["updated"],
                "old": "/_old/" in path.lower()}
         if path in contents:
             c = contents[path]

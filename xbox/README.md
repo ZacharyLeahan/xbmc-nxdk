@@ -16,6 +16,7 @@ affects the current profile. Bring it back through **Manage shortcuts**.
 | To do this | Choose | What to expect |
 | --- | --- | --- |
 | Check apps and emulators | [Xbins](ADDON-PARITY.md#xbins-apps-and-emulators) | Audit installed versions, download ZIPs and review **Upgrade all**. Only supported launchers qualify. **Restore backups** returns them to the previous version. |
+| Open or update an app | [Home → Apps](ADDON-PARITY.md#apps-and-updates) | Dashboards and tools on this Xbox, updates first. An update goes in its own new folder. The version you have stays put. |
 | Install a game | Get games | Check the source, memory requirement, size and release notes. Install a verified download or a [matching local ZIP](ADDON-PARITY.md#verified-offline-game-packages). |
 | Fill gaps on the wall | Find game artwork and previews | Review matches from [local packs](ADDON-PARITY.md#local-xbox-artwork-installer-interoperability). Existing choices stay in place. |
 | Change a Kodi button | Controller shortcuts | Pick a screen and a button, review the change and save. Back stays available. Game controls are unchanged. |
