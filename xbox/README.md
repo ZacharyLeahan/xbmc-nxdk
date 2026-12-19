@@ -232,6 +232,11 @@ enable the service to accept connections. The default username is `xbox` and the
 Choose **Connection details** on the FTP settings screen to see the Xbox's LAN address, port and username. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
 sends credentials and file contents in clear text, so use it on a trusted LAN.
 Before uploading a large movie, a client can issue `AVBL /F` to read the free bytes on F.
+
+To start a game from an FTP client, send `SITE RunXBE F:\Games\Halo\default.xbe`. The XBMC form `SITE RunXBE(F:\Games\Halo\default.xbe)`
+also works, and so does an FTP path or the game's folder. `SITE HELP` lists Kodi's other built-in commands, such as `SITE Reboot`.
+Launching closes the FTP connection.
+
 When resuming an interrupted upload, use `SIZE` to find the remote file length.
 
 From Home, choose **Play → All games** for the mixed library, or choose a platform logo to browse that system. Selecting a title with multiple installed versions opens a launcher chooser. See [Games library and artwork setup](GAMES-ARTWORK.md) to index emulator installations.

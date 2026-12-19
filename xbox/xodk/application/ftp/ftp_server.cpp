@@ -26,9 +26,14 @@
 #include <atomic>
 #include <vector>
 #include <utility>
+#include "ServiceBroker.h"
+#include "interfaces/builtins/Builtins.h"
+#include "messaging/ApplicationMessenger.h"
+#include "utils/StringUtils.h"
 #include "utils/log.h"
 #include "disk_transfers.hpp"
 #include "file_system.hpp"
+#include "site_command.hpp"
 
 namespace kodi::ftp {
 
@@ -624,6 +629,75 @@ private:
         Reply(200, "PORT OK");
     }
 
+    // --- SITE
+
+    // The reply goes first: a launch stops this server on its way out.
+    static void Execute(const std::string &builtin)
+    {
+        CLog::Log(LOGINFO, "FTP SITE running {}", builtin);
+        CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr, builtin);
+    }
+
+    // Takes an XBE, or a folder holding default.xbe. Accepts F:\Games\..., /F/Games/... or a name in the current folder.
+    void Launch(const std::string &argument)
+    {
+        PathParts parts;
+        if (argument.empty()) {
+            Reply(501, "Name an XBE or its folder");
+            return;
+        }
+        if (!Resolve(SitePath(argument), &parts))
+            return;
+        if (parts.size() >= 1 && file_system::GetEntryInfo(parts).isDirectory)
+            parts.push_back("default.xbe");
+        const file_system::EntryInfo info = file_system::GetEntryInfo(parts);
+        if (parts.size() < 2 || !info.exists || info.isDirectory) {
+            Reply(550, "File not found");
+            return;
+        }
+        const std::string path = file_system::FormatDrivePath(parts);
+        if (path.size() < 4 || ToUpper(path.substr(path.size() - 4)) != ".XBE") {
+            Reply(550, "File is not executable");
+            return;
+        }
+        Reply(200, "Launching %s", path.c_str());
+        Execute("RunXBE(" + StringUtils::Paramify(path) + ")");
+    }
+
+    void SiteHelp()
+    {
+        std::string help, text = "200-FTP SITE HELP\r\n";
+        CBuiltins::GetInstance().GetHelp(help);
+        for (size_t start = 0, end; (end = help.find('\n', start)) != std::string::npos; start = end + 1) {
+            std::string line = help.substr(start, end - start);
+            const size_t tab = line.find('\t');
+            if (tab != std::string::npos)
+                line.replace(tab, 1, tab < 30 ? 30 - tab : 1, ' ');
+            text += "  " + line + "\r\n";
+        }
+        text += "200 End of help\r\n";
+        SendAll(control, text.data(), text.size());
+    }
+
+    // As in XBMC, SITE runs Kodi's built-in functions: SITE RunXBE F:\Games\Halo\default.xbe
+    void Site(const std::string &line)
+    {
+        const SiteCommand command = ParseSite(line);
+        if (command.name == "help") {
+            SiteHelp();
+        } else if (command.name == "runxbe" || command.name == "execute" || command.name == "exec" || command.name == "launch") {
+            Launch(command.argument);
+        } else {
+            const std::string builtin = command.name + (command.argument.empty() ? "" : "(" + command.argument + ")");
+            if (command.name.empty() || !CBuiltins::GetInstance().HasCommand(builtin)) {
+                Reply(500, "Invalid built-in function. Use SITE HELP for a list of valid SITE commands");
+                return;
+            }
+            Reply(200, "Executed built in function");
+            Execute(builtin);
+        }
+    }
+
     // --- Commands
 
     void Command(const std::string &line)
@@ -657,6 +731,8 @@ private:
                 Reply(213, "%llu", static_cast<unsigned long long>(*bytes));
             else
                 Reply(550, "Select a mounted drive or folder");
+        } else if (verb == "SITE") {
+            Site(argument);
         } else if (verb == "ALLO") {
             Reply(200, "OK");
         } else if (verb == "OPTS" || verb == "MODE" || verb == "STRU" || verb == "NOOP") {
