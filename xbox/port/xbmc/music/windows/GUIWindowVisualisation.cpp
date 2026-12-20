@@ -306,6 +306,15 @@ void CGUIWindowVisualisation::OnDeinitWindow(int nextWindow)
   CGUIWindow::OnDeinitWindow(nextWindow);
 }
 
+void CGUIWindowVisualisation::Process(unsigned int currentTime, CDirtyRegionList& dirtyregions)
+{
+  CGUIWindow::Process(currentTime, dirtyregions);
+  // This window draws outside its controls, so its own region would be empty and
+  // the frame would be skipped as unchanged.
+  const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
+  m_renderRegion.SetRect(0, 0, float(gfx.GetWidth()), float(gfx.GetHeight()));
+}
+
 void CGUIWindowVisualisation::Render()
 {
   if (m_startClassic || m_projectM)

@@ -885,6 +885,10 @@ void CApplication::OnApplicationMessage(ThreadMessage* pMsg)
     CServiceBroker::GetWinSystem()->GetGfxContext().SetVideoResolution(static_cast<RESOLUTION>(pMsg->param1), pMsg->param2 == 1);
     break;
 
+  case TMSG_ACTIVATESCREENSAVER:
+    GetComponent<CApplicationPowerHandling>()->ActivateScreenSaver();
+    break;
+
   case TMSG_EXECUTE_SCRIPT:
     CScriptInvocationManager::GetInstance().ExecuteAsync(pMsg->strParam);
     break;

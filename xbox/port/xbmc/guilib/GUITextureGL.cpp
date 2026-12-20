@@ -14,9 +14,8 @@
 #include "utils/Geometry.h"
 #include "windowing/WinSystem.h"
 
-#ifdef NXDK
-#define glMultiTexCoord2fARB glMultiTexCoord2f
-#endif
+CGUITextureGL::Vertex CGUITextureGL::m_vertices[CGUITextureGL::MAX_VERTICES];
+int CGUITextureGL::m_vertexCount = 0;
 
 void CGUITextureGL::Register()
 {
@@ -115,14 +114,14 @@ void CGUITextureGL::Begin(UTILS::COLOR::Color color)
     VerifyGLState();
   }
 
-  //glDisable(GL_TEXTURE_2D); // uncomment these 2 lines to switch to wireframe rendering
-  //glBegin(GL_LINE_LOOP);
-  glBegin(GL_QUADS);
+  // Draw() gathers the image's pieces (up to nine with a border); Flush() sends
+  // them as one array draw, much cheaper on the Xbox than glBegin/glEnd.
+  m_vertexCount = 0;
 }
 
 void CGUITextureGL::End()
 {
-  glEnd();
+  Flush();
   glActiveTexture(GL_TEXTURE2_ARB);
   glBindTexture(GL_TEXTURE_2D, 0);
   glDisable(GL_TEXTURE_2D);
@@ -136,49 +135,59 @@ void CGUITextureGL::End()
 
 void CGUITextureGL::Draw(float *x, float *y, float *z, const CRect &texture, const CRect &diffuse, int orientation)
 {
-  // Top-left vertex (corner)
-  glColor4ub(m_col[0], m_col[1], m_col[2], m_col[3]);
-  glMultiTexCoord2fARB(GL_TEXTURE0_ARB, texture.x1, texture.y1);
-  if (m_diffuse.size())
-    glMultiTexCoord2fARB(GL_TEXTURE1_ARB, diffuse.x1, diffuse.y1);
-  glVertex3f(x[0], y[0], z[0]);
-
-  // Top-right vertex (corner)
-  glColor4ub(m_col[0], m_col[1], m_col[2], m_col[3]);
-  if (orientation & 4)
-    glMultiTexCoord2fARB(GL_TEXTURE0_ARB, texture.x1, texture.y2);
-  else
-    glMultiTexCoord2fARB(GL_TEXTURE0_ARB, texture.x2, texture.y1);
-  if (m_diffuse.size())
+  // Corners run top-left, top-right, bottom-right, bottom-left. An orientation
+  // with bit 2 set swaps the texture's axes, so corners 1 and 3 trade places.
+  const auto add = [&](int corner)
   {
-    if (m_info.orientation & 4)
-      glMultiTexCoord2fARB(GL_TEXTURE1_ARB, diffuse.x1, diffuse.y2);
-    else
-      glMultiTexCoord2fARB(GL_TEXTURE1_ARB, diffuse.x2, diffuse.y1);
-  }
-  glVertex3f(x[1], y[1], z[1]);
+    const auto coordinates = [corner](const CRect& rect, bool swapped, float& u, float& v)
+    {
+      const int from = swapped ? (4 - corner) % 4 : corner;
+      u = from == 1 || from == 2 ? rect.x2 : rect.x1;
+      v = from >= 2 ? rect.y2 : rect.y1;
+    };
+    Vertex& vertex = m_vertices[m_vertexCount++];
+    vertex.x = x[corner];
+    vertex.y = y[corner];
+    vertex.z = z[corner];
+    coordinates(texture, orientation & 4, vertex.u, vertex.v);
+    coordinates(diffuse, m_info.orientation & 4, vertex.diffuseU, vertex.diffuseV);
+  };
+  if (m_vertexCount + 4 > MAX_VERTICES)
+    Flush();
+  for (int corner = 0; corner < 4; ++corner)
+    add(corner);
+}
 
-  // Bottom-right vertex (corner)
-  glColor4ub(m_col[0], m_col[1], m_col[2], m_col[3]);
-  glMultiTexCoord2fARB(GL_TEXTURE0_ARB, texture.x2, texture.y2);
-  if (m_diffuse.size())
-    glMultiTexCoord2fARB(GL_TEXTURE1_ARB, diffuse.x2, diffuse.y2);
-  glVertex3f(x[2], y[2], z[2]);
+void CGUITextureGL::Flush()
+{
+  if (m_vertexCount == 0)
+    return;
 
-  // Bottom-left vertex (corner)
+  const bool diffuse = m_diffuse.size() != 0;
   glColor4ub(m_col[0], m_col[1], m_col[2], m_col[3]);
-  if (orientation & 4)
-    glMultiTexCoord2fARB(GL_TEXTURE0_ARB, texture.x2, texture.y1);
-  else
-    glMultiTexCoord2fARB(GL_TEXTURE0_ARB, texture.x1, texture.y2);
-  if (m_diffuse.size())
+  glEnableClientState(GL_VERTEX_ARRAY);
+  glVertexPointer(3, GL_FLOAT, sizeof(Vertex), &m_vertices[0].x);
+  if (diffuse)
   {
-    if (m_info.orientation & 4)
-      glMultiTexCoord2fARB(GL_TEXTURE1_ARB, diffuse.x2, diffuse.y1);
-    else
-      glMultiTexCoord2fARB(GL_TEXTURE1_ARB, diffuse.x1, diffuse.y2);
+    glClientActiveTexture(GL_TEXTURE1);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), &m_vertices[0].diffuseU);
   }
-  glVertex3f(x[3], y[3], z[3]);
+  glClientActiveTexture(GL_TEXTURE0);
+  glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+  glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), &m_vertices[0].u);
+
+  glDrawArrays(GL_QUADS, 0, m_vertexCount);
+  m_vertexCount = 0;
+
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+  if (diffuse)
+  {
+    glClientActiveTexture(GL_TEXTURE1);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    glClientActiveTexture(GL_TEXTURE0);
+  }
+  glDisableClientState(GL_VERTEX_ARRAY);
 }
 
 void CGUITextureGL::DrawQuad(const CRect& rect,

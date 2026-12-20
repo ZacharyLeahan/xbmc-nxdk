@@ -23,6 +23,7 @@ public:
   CGUIWindowVisualisation(void);
 #ifdef KODI_XODK_APPLICATION
   ~CGUIWindowVisualisation() override;
+  void Process(unsigned int currentTime, CDirtyRegionList& dirtyregions) override;
   void Render() override;
   void OnDeinitWindow(int nextWindow) override;
 #endif

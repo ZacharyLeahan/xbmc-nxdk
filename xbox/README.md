@@ -91,12 +91,12 @@ The Xbox sources come from Nikola Antonić’s separately maintained NXDK port a
 
 ## XODK application
 
-The Xbox fork also builds the full Kodi Omega application with XODK 0.1.14,
+The Xbox fork also builds the full Kodi Omega application with XODK 0.1.15-BETA,
 SDL3 and its OpenGL implementation. Use LLVM 21.1.8, NASM, GNU patch, the matching SDK source
 checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tree.
 
-    # Extract the v0.1.14 release archive, then fetch its matching source.
-    git clone --branch v0.1.14 --depth 1 https://github.com/kooscode/xodk.git /absolute/path/to/xodk-sources
+    # Extract the v0.1.15-BETA release archive, then fetch its matching source.
+    git clone --branch v0.1.15-BETA --depth 1 https://github.com/kooscode/xodk.git /absolute/path/to/xodk-sources
     git -C /absolute/path/to/xodk-sources submodule update --init third_party/lwip
     export XODK_SDK=/absolute/path/to/installed/xodk
     export XODK_SOURCE=/absolute/path/to/xodk-sources
@@ -105,6 +105,18 @@ checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tre
     bash xbox/xodk/application/build.sh
 
 Use the [pinned XSSH source and build prerequisites](tools/xssh-xodk/README.md#build) for the ngrok library. The XODK dashboard requires both Tailscale and native ngrok support. A deployment to an already paired console can replace the XBE in its existing installation directory and reuse its saved profile and identities.
+
+The same script builds on Windows with the official Windows SDK, LLVM 21.1.8 for
+Windows and a Bash shell such as Git Bash. A full build took about four minutes on December 20, 2026.
+
+The build keeps line tables in `xbox/build/omega-xodk/xbmc` so XODK's profiler can
+name functions. They are stripped from the XBE. Start OXOS on the console, launch the
+build, then capture from the PC:
+
+    xodk profile capture CONSOLE_DEBUGGER_IP --for cpu --symbols xbox/build/omega-xodk/xbmc --out home.xprof
+    xodk profile report home.xprof
+
+See the [profiled changes and measurements](RESPONSIVENESS.md#drawing-cost).
 
 With the [v0.1.11 release](https://github.com/kooscode/xodk/releases/tag/v0.1.11),
 the retail Xbox opened the mixed-platform Games wall, served FTP and played a local
