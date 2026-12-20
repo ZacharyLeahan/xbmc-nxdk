@@ -6,6 +6,7 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "JoinedArtists.h"
 #include "MusicDatabase.h"
 
 #include "Album.h"
@@ -5453,6 +5454,76 @@ bool CMusicDatabase::GetMusicLabelsNav(const std::string& strBaseDir,
   return GetCommonNav(strBaseDir, "albumview", "albumview.strLabel", items, filter, countOnly);
 }
 
+namespace
+{
+// Files often name everyone on a song in one tag, which lists "Lead, Guest" as another artist.
+// Give those songs to the lead when that artist has their own entry. Songs keep their full credit.
+void FoldJoinedArtists(CMusicDatabase& db)
+{
+  const auto ids = StringUtils::Split(
+      db.GetSingleValue("SELECT group_concat(idArtist) FROM artist "
+                        "WHERE COALESCE(strMusicBrainzArtistID, '') = '' AND "
+                        "(strArtist LIKE '%, %' OR strArtist LIKE '% feat. %' OR "
+                        "strArtist LIKE '% ft. %' OR strArtist LIKE '% featuring %')"),
+      ",");
+  struct Credit
+  {
+    int joined;
+    std::vector<std::pair<int, std::string>> artists;
+  };
+  std::vector<Credit> credits;
+  for (const auto& id : ids)
+  {
+    Credit credit{std::atoi(id.c_str()), {}};
+    if (credit.joined <= 0)
+      continue;
+    const auto names = SplitJoinedArtist(
+        db.GetSingleValue(db.PrepareSQL("SELECT strArtist FROM artist WHERE idArtist=%i", credit.joined)));
+    for (const auto& name : names)
+    {
+      const int artist = db.GetSingleValueInt(
+          db.PrepareSQL("SELECT idArtist FROM artist WHERE strArtist='%s' LIMIT 1", name.c_str()));
+      if (artist > 0)
+        credit.artists.emplace_back(artist, name);
+      else if (credit.artists.empty())
+        break;
+    }
+    if (!credit.artists.empty())
+      credits.push_back(std::move(credit));
+  }
+  if (credits.empty())
+    return;
+
+  db.BeginTransaction();
+  bool ok = true;
+  for (const auto& [joined, artists] : credits)
+  {
+    for (const auto& [artist, name] : artists)
+    {
+      ok = ok &&
+           db.ExecuteQuery(db.PrepareSQL(
+               "INSERT OR IGNORE INTO song_artist (idArtist, idSong, idRole, iOrder, strArtist) "
+               "SELECT %i, idSong, idRole, iOrder, '%s' FROM song_artist WHERE idArtist=%i",
+               artist, name.c_str(), joined)) &&
+           db.ExecuteQuery(db.PrepareSQL(
+               "INSERT OR IGNORE INTO album_artist (idArtist, idAlbum, iOrder, strArtist) "
+               "SELECT %i, idAlbum, iOrder, '%s' FROM album_artist WHERE idArtist=%i",
+               artist, name.c_str(), joined));
+    }
+    // The delete trigger also removes this entry's song and album links.
+    ok = ok && db.ExecuteQuery(db.PrepareSQL("DELETE FROM artist WHERE idArtist=%i", joined));
+  }
+  if (!ok)
+  {
+    db.RollbackTransaction();
+    CLog::Log(LOGERROR, "Could not group joined artist credits");
+    return;
+  }
+  db.CommitTransaction();
+  CLog::Log(LOGINFO, "Grouped {} joined artist credits under their lead artists", credits.size());
+}
+} // namespace
+
 bool CMusicDatabase::GetArtistsNav(const std::string& strBaseDir,
                                    CFileItemList& items,
                                    bool albumArtistsOnly /* = false */,
@@ -5484,6 +5555,19 @@ bool CMusicDatabase::GetArtistsNav(const std::string& strBaseDir,
     // when local option already present in music URL thus allowing it to be an option in custom nodes
     if (!musicUrl.HasOption("albumartistsonly"))
       musicUrl.AddOption("albumartistsonly", albumArtistsOnly);
+
+    // A scan can add joined credits, so check again whenever the library has been scanned.
+    static CCriticalSection foldSection;
+    static std::string foldedScan = "never";
+    if (!CMusicLibraryQueue::GetInstance().IsScanningLibrary())
+    {
+      std::unique_lock<CCriticalSection> lock(foldSection);
+      if (const auto scanned = GetLibraryLastUpdated(); scanned != foldedScan)
+      {
+        FoldJoinedArtists(*this);
+        foldedScan = scanned;
+      }
+    }
 
     bool result = GetArtistsByWhere(musicUrl.ToString(), filter, items, sortDescription, countOnly);
 

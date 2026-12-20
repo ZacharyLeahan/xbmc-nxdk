@@ -14,6 +14,7 @@
                 <control type="image">
                     <top>240</top><left>10</left><width>340</width><height>512</height>
                     <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+                    <include>XboxRestingArt</include>
                 </control>
                 <control type="image"><left>5</left><top>758</top><width>350</width><height>76</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
                 <control type="label">
@@ -33,6 +34,7 @@
                     <align>center</align><aligny>center</aligny><font>font25</font><scroll>true</scroll>
                     <label>$INFO[ListItem.Label]</label>
                 </control>
+                <include content="XboxFocusFrame"><param name="top" value="234" /><param name="height" value="606" /></include>
             </focusedlayout>
             <itemlayout width="1800" height="84" condition="String.IsEqual(Window.Property(XboxWatchView),list)">
                 <control type="image"><width>758</width><height>80</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
@@ -52,20 +54,25 @@
             <left>60</left><top>136</top><visible>String.IsEqual(Window.Property(XboxWatchView),list)</visible>
             <include>XboxListDetails</include>
         </control>
-        <control type="label">
-            <visible>Control.HasFocus(510) + !String.IsEqual(Window.Property(XboxWatchView),strip) + !String.IsEqual(Window.Property(XboxWatchView),list) + !System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>540</width><height>74</height><align>right</align><aligny>center</aligny>
-            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
-        </control>
-        <control type="label">
-            <visible>Control.HasFocus(510) + String.IsEqual(Window.Property(XboxWatchView),strip) + !System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
-            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  List</label>
-        </control>
-        <control type="label">
-            <visible>Control.HasFocus(510) + String.IsEqual(Window.Property(XboxWatchView),list) + !System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
-            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Wall</label>
+        <!-- Auto-width labels in a right-aligned row end exactly at the margin, clear of the artwork buttons. -->
+        <control type="grouplist">
+            <right>70</right><bottom>0</bottom><width>1000</width><height>74</height>
+            <orientation>horizontal</orientation><align>right</align>
+            <control type="label">
+                <visible>Control.HasFocus(510) + !String.IsEqual(Window.Property(XboxWatchView),strip) + !String.IsEqual(Window.Property(XboxWatchView),list) + !System.HasActiveModalDialog</visible>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
+            </control>
+            <control type="label">
+                <visible>Control.HasFocus(510) + String.IsEqual(Window.Property(XboxWatchView),strip) + !System.HasActiveModalDialog</visible>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
+            </control>
+            <control type="label">
+                <visible>Control.HasFocus(510) + String.IsEqual(Window.Property(XboxWatchView),list) + !System.HasActiveModalDialog</visible>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
+            </control>
         </control>
 <control type="grouplist" id="610">
 			<left>90</left><right>90</right><bottom>12</bottom><height>68</height>

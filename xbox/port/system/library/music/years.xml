@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<!-- Moved to More. The file stays so saved shortcuts keep working. -->
+<node order="60" type="filter" visible="Library.HasContent(Music)" hidden="true">
+	<label>652</label>
+	<icon>DefaultMusicYears.png</icon>
+	<content>albums</content>
+	<group>years</group>
+</node>

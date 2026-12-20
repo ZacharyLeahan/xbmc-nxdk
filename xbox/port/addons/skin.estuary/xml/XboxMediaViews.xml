@@ -4,6 +4,30 @@
         <value condition="!String.IsEmpty(Window.Property(XboxBack))">[COLOR FFFFD867]B[/COLOR]  $INFO[Window.Property(XboxBack)]</value>
         <value>[COLOR FFFFD867]B[/COLOR]  Back</value>
     </variable>
+    <!-- What A does to the selected item. -->
+    <variable name="XboxSelectLabel">
+        <value condition="Window.IsActive(pictures) + !ListItem.IsFolder">[COLOR FFFFD867]A[/COLOR]  View</value>
+        <value condition="Window.IsActive(addonbrowser) | ListItem.IsFolder | String.IsEqual(Container.FolderPath,consoles://platforms/get/)">[COLOR FFFFD867]A[/COLOR]  Open</value>
+        <value>[COLOR FFFFD867]A[/COLOR]  Play</value>
+    </variable>
+    <!-- A bright edge around the whole selected tile, the same color Photos uses. -->
+    <include name="XboxFocusFrame">
+        <param name="top">0</param>
+        <param name="height">100%</param>
+        <definition>
+        <control type="group">
+            <left>0</left><top>$PARAM[top]</top><width>100%</width><height>$PARAM[height]</height>
+            <control type="image"><left>0</left><top>0</top><width>100%</width><height>6</height><texture colordiffuse="FF37D7FF">colors/white.png</texture></control>
+            <control type="image"><left>0</left><bottom>0</bottom><width>100%</width><height>6</height><texture colordiffuse="FF37D7FF">colors/white.png</texture></control>
+            <control type="image"><left>0</left><top>0</top><width>6</width><height>100%</height><texture colordiffuse="FF37D7FF">colors/white.png</texture></control>
+            <control type="image"><right>0</right><top>0</top><width>6</width><height>100%</height><texture colordiffuse="FF37D7FF">colors/white.png</texture></control>
+        </control>
+        </definition>
+    </include>
+    <!-- Art beside the selected tile sits slightly smaller, so the selected one looks larger. -->
+    <include name="XboxRestingArt">
+        <animation effect="zoom" start="93" end="93" center="auto" time="0" condition="true">Conditional</animation>
+    </include>
     <variable name="XboxMediaLabel">
         <value condition="!String.IsEmpty(ListItem.Property(Xbox.Updates))">$INFO[ListItem.Label]  [COLOR FFFFD867]$INFO[ListItem.Property(Xbox.Updates)][/COLOR]</value>
         <value condition="!String.IsEmpty(ListItem.Property(Xbox.AppUpdate))">[COLOR FFFFD867]Update[/COLOR]  $INFO[ListItem.Label]</value>
@@ -13,6 +37,7 @@
     <variable name="XboxMediaHeading">
         <value condition="!String.IsEmpty(ListItem.Property(Xbox.Status))">$INFO[ListItem.Label]$INFO[ListItem.Property(Xbox.Status),     ]</value>
         <value condition="Container.Content(songs) + !String.IsEmpty(ListItem.Title)">$INFO[ListItem.Title]$INFO[ListItem.Year,     ]</value>
+        <value condition="Container.Content(artists)">$INFO[ListItem.Label]</value>
         <value>$INFO[ListItem.Label]$INFO[ListItem.Artist,     ]$INFO[ListItem.Year,     ]</value>
     </variable>
     <variable name="XboxMediaArt">
@@ -63,9 +88,14 @@
         <param name="preview">no</param>
         <definition>
         <control type="image">
+            <visible>$PARAM[scroll]</visible><width>100%</width><height>100%</height>
+            <texture colordiffuse="4012B2E7">colors/white.png</texture>
+        </control>
+        <control type="image">
             <gamepreview>$PARAM[preview]</gamepreview>
             <top>0</top><left>6</left><width>$PARAM[artwidth]</width><height>$PARAM[top]</height>
             <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+            <include condition="!$PARAM[scroll]">XboxRestingArt</include>
         </control>
         <control type="image">
             <left>6</left><top>$PARAM[top]</top><width>$PARAM[artwidth]</width><height>$PARAM[bar]</height>
@@ -75,6 +105,10 @@
             <left>10</left><top>$PARAM[top]</top><width>$PARAM[textwidth]</width><height>$PARAM[bar]</height>
             <align>center</align><aligny>center</aligny><font>$PARAM[font]</font><scroll>$PARAM[scroll]</scroll>
             <label>$VAR[XboxMediaLabel]</label>
+        </control>
+        <control type="group">
+            <visible>$PARAM[scroll]</visible>
+            <include>XboxFocusFrame</include>
         </control>
         </definition>
     </include>
@@ -176,6 +210,7 @@
                 <control type="image">
                     <top>240</top><left>10</left><width>340</width><height>512</height>
                     <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
+                    <include>XboxRestingArt</include>
                 </control>
                 <control type="image"><left>5</left><top>758</top><width>350</width><height>76</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
                 <control type="label">
@@ -196,6 +231,7 @@
                     <align>center</align><aligny>center</aligny><font>font25</font><scroll>true</scroll>
                     <label>$VAR[XboxMediaLabel]</label>
                 </control>
+                <include content="XboxFocusFrame"><param name="top" value="234" /><param name="height" value="606" /></include>
             </focusedlayout>
         </control>
         <control type="fixedlist" id="$PARAM[list_id]">
@@ -203,7 +239,7 @@
             <left>60</left><top>136</top><width>758</width><height>840</height>
             <viewtype label="List">list</viewtype><scrolltime>100</scrolltime>
             <orientation>vertical</orientation><movement>5</movement><focusposition>4</focusposition>
-            <onleft>9000</onleft><onright>9000</onright><onup>$PARAM[list_id]</onup><ondown>$PARAM[list_id]</ondown>
+            <onleft>9000</onleft><onright>$PARAM[list_id]</onright><onup>$PARAM[list_id]</onup><ondown>$PARAM[list_id]</ondown>
             <itemlayout width="758" height="84">
                 <control type="image"><width>758</width><height>80</height><texture colordiffuse="99101C26">colors/white.png</texture></control>
                 <control type="label"><left>22</left><width>712</width><height>80</height><aligny>center</aligny><font>font27</font><label>$VAR[XboxMediaLabel]</label></control>
@@ -231,22 +267,22 @@
         <!-- Auto-width labels in a right-aligned row end exactly at the margin. -->
         <control type="grouplist">
             <visible>!System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>900</width><height>74</height>
+            <right>70</right><bottom>0</bottom><width>1300</width><height>74</height>
             <orientation>horizontal</orientation><align>right</align>
             <control type="label">
                 <visible>Control.HasFocus($PARAM[wall_id])</visible>
-                <width>auto</width><height>74</height><aligny>center</aligny><font>font25</font>
-                <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
             </control>
             <control type="label">
                 <visible>Control.HasFocus($PARAM[strip_id])</visible>
-                <width>auto</width><height>74</height><aligny>center</aligny><font>font25</font>
-                <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
             </control>
             <control type="label">
                 <visible>Control.HasFocus($PARAM[list_id])</visible>
-                <width>auto</width><height>74</height><aligny>center</aligny><font>font25</font>
-                <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
             </control>
         </control>
         </definition>
