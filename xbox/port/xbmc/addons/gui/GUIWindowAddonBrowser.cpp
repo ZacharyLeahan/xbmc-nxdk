@@ -9,6 +9,7 @@
 #include "GUIWindowAddonBrowser.h"
 
 #ifdef KODI_XODK_APPLICATION
+#include "Apps.h"
 #include "XboxAddons.h"
 #endif
 
@@ -42,6 +43,7 @@
 #include "storage/MediaManager.h"
 #include "threads/IRunnable.h"
 #include "utils/StringUtils.h"
+#include "utils/URIUtils.h"
 #include "utils/Variant.h"
 
 #include <utility>
@@ -106,6 +108,13 @@ bool CGUIWindowAddonBrowser::OnMessage(CGUIMessage& message)
       }
       else if (iControl == CONTROL_CHECK_FOR_UPDATES)
       {
+#ifdef KODI_XODK_APPLICATION
+        if (StringUtils::StartsWith(m_vecItems->GetPath(), "addons://xbox/apps"))
+        {
+          KODI::Xbox::Apps::Check();
+          return true;
+        }
+#endif
         CServiceBroker::GetRepositoryUpdater().CheckForUpdates(true);
         return true;
       }
@@ -417,6 +426,16 @@ bool CGUIWindowAddonBrowser::Update(const std::string& strDirectory,
       m_vecItems->Get(0)->IsParentFolder())
     m_viewControl.SetSelectedItem(1);
 #endif
+  // Name where B goes. Opened straight from elsewhere, it returns there instead.
+  const auto& folder = m_vecItems->GetPath();
+  const bool apps = StringUtils::StartsWith(folder, "addons://xbox/apps/") &&
+                    !URIUtils::PathEquals(folder, "addons://xbox/apps/", true) &&
+                    !URIUtils::PathEquals(folder, m_startDirectory, true);
+  SetProperty("XboxBack", !apps ? "Back"
+                          : StringUtils::StartsWith(folder, "addons://xbox/apps/get/") &&
+                                  folder.size() > 23 ? "Get apps" : "Apps");
+  if (URIUtils::PathEquals(folder, "addons://xbox/apps/", true))
+    m_vecItems->SetLabel(""); // The heading already says Apps.
   m_thumbLoader.Load(*m_vecItems);
 
   return true;

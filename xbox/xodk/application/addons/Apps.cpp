@@ -201,6 +201,7 @@ std::vector<Folder> Scan(const Catalog& list, bool work, bool& waiting)
         Folder folder;
         folder.path = parent + row.cFileName;
         folder.emulators = std::string_view(name) == "Emulators";
+        folder.dashboards = std::string_view(name).substr(0, 4) == "Dash";
         WIN32_FIND_DATA item{};
         auto files = FindFirstFileA((folder.path + "\\*").c_str(), &item);
         if (files == INVALID_HANDLE_VALUE)
@@ -311,13 +312,17 @@ std::map<std::string, const App*> Updates(const std::vector<Folder>& folders)
   return result;
 }
 
+std::string Count(size_t count, const char* one)
+{
+  return std::to_string(count) + " " + one + (count == 1 ? "" : "s");
+}
+
 void ShowCount(size_t count)
 {
   auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
   if (auto* home = windows.GetWindow(WINDOW_HOME))
   {
-    home->SetProperty("XboxAppUpdates", count ? std::to_string(count) + (count == 1 ? " update" : " updates")
-                                              : std::string{});
+    home->SetProperty("XboxAppUpdates", count ? Count(count, "update") : std::string{});
     // The menu draws its labels once. Ask it to pick up the new count.
     CGUIMessage message(GUI_MSG_REFRESH_LIST, WINDOW_HOME, 9000);
     windows.SendThreadMessage(message, WINDOW_HOME);
@@ -634,6 +639,8 @@ void CheckNow()
   }
   else if (updates.empty())
     AddonUI::Notice(title, "Every app Omega recognizes is up to date.");
+  else
+    AddonUI::Notice(title, Count(updates.size(), "update") + " found. Look at the start of All apps.");
 }
 
 void Action(CFileItemList& items, const std::string& key, const std::string& label,
@@ -647,17 +654,6 @@ void Action(CFileItemList& items, const std::string& key, const std::string& lab
   item->SetProperty("Xbox.Status", status);
   item->SetProperty("Xbox.Summary", summary);
   items.Add(item);
-}
-
-std::string Ago()
-{
-  std::lock_guard guard(lock);
-  const auto now = static_cast<int64_t>(std::time(nullptr));
-  if (!checked || now < checked)
-    return "Not checked yet";
-  const auto days = (now - checked) / day;
-  return days ? "Checked " + std::to_string(days) + (days == 1 ? " day ago" : " days ago")
-              : "Checked in the last day";
 }
 
 // Logos the skin already ships for the Games section.
@@ -697,33 +693,66 @@ bool Installed(const App& app, const std::vector<Folder>& folders)
   return std::any_of(folders.begin(), folders.end(), [&](const Folder& f) { return f.app == &app; });
 }
 
-struct Group
+// The same order everywhere: All, Get, then these, as Play does with consoles.
+struct Section
 {
   const char *key, *kind, *label, *icon, *summary;
 };
-constexpr Group groups[] = {
+constexpr Section sections[] = {
+    {"apps", "App", "Apps", "DefaultProgram.png", "Disc ripping, saves, cheats and upkeep."},
+    {"launchers", "Dashboard", "Launchers", "DefaultAddonSkin.png",
+     "Other ways to start your Xbox. Opening or installing one never changes what starts first."},
     {"emulators", "Emulator", "Emulators", "DefaultAddonGame.png",
-     "Play games from older consoles and computers. Listed by system, with one suggestion for each."},
-    {"dashboards", "Dashboard", "Dashboards", "DefaultAddonSkin.png",
-     "Other ways to start your Xbox. Installing one never changes what starts first."},
-    {"tools", "App", "Tools", "DefaultProgram.png", "Disc ripping, saves, cheats and upkeep."}};
+     "Play games from older consoles and computers."}};
+
+const Section* FindSection(const std::string& key)
+{
+  for (const auto& section : sections)
+    if (key == section.key)
+      return &section;
+  return nullptr;
+}
+
+// The first page. Its tiles open like the consoles in Play.
+void Browse(const std::vector<Folder>& folders, CFileItemList& items)
+{
+  items.SetLabel("Apps");
+  const auto add = [&](const std::string& key, const char* label, const char* icon,
+                       const std::string& summary, const char* kind) {
+    size_t total = 0, updates = 0;
+    for (const auto& folder : folders)
+      if (!kind || folder.Kind() == kind)
+      {
+        ++total;
+        updates += folder.status == Status::Update;
+      }
+    Action(items, key, label, icon, std::to_string(total) + " on this Xbox", summary);
+    if (updates)
+      items[items.Size() - 1]->SetProperty("Xbox.Updates", Count(updates, "update"));
+  };
+  add("all/", "All apps", "DefaultAddonsInstalled.png", "Everything here, with updates first.", nullptr);
+  Action(items, "get/", "Get apps", "DefaultAddonsRepo.png", "Browse",
+         "Apps, launchers and emulators Omega can download and unpack for you.");
+  for (const auto& section : sections)
+    add(std::string(section.key) + "/", section.label, section.icon, section.summary, section.kind);
+}
 
 void Groups(const Catalog& list, const std::vector<Folder>& folders, CFileItemList& items)
 {
   items.SetLabel("Get apps");
-  for (const auto& group : groups)
+  for (const auto& section : sections)
   {
     const auto count = std::count_if(list.apps.begin(), list.apps.end(), [&](const App& app) {
-      return app.get && app.kind == group.kind && !Installed(app, folders);
+      return app.get && app.kind == section.kind && !Installed(app, folders);
     });
-    Action(items, std::string("get/") + group.key + "/", group.label, group.icon,
-           count ? std::to_string(count) + " to get" : "All installed", group.summary);
+    Action(items, std::string("get/") + section.key + "/", section.label, section.icon,
+           count ? std::to_string(count) + " to get" : "All installed", section.summary);
   }
 }
 
 void Systems(const Catalog& list, const std::vector<Folder>& folders, CFileItemList& items)
 {
-  items.SetLabel("Get emulators");
+  items.SetLabel("Get apps / Emulators");
   std::set<std::string, sortstringbyname> systems;
   for (const auto& app : list.apps)
     if (app.get && app.Emulator())
@@ -747,12 +776,12 @@ void Systems(const Catalog& list, const std::vector<Folder>& folders, CFileItemL
   }
 }
 
-void Available(const Catalog& list, const std::vector<Folder>& folders, const Group& group,
+void Available(const Catalog& list, const std::vector<Folder>& folders, const Section& section,
                CFileItemList& items)
 {
-  items.SetLabel(std::string("Get ") + (group.kind == std::string_view("App") ? "tools" : "dashboards"));
+  items.SetLabel(std::string("Get apps / ") + section.label);
   for (const auto& app : list.apps)
-    if (app.get && app.kind == group.kind && !Installed(app, folders))
+    if (app.get && app.kind == section.kind && !Installed(app, folders))
       Action(items, "get:" + app.id, app.title, "DefaultProgram.png", app.Latest(),
              "A " + Size(app) + " download from " + app.get->source + ".");
   if (items.IsEmpty())
@@ -775,7 +804,7 @@ void GetForSystem(const Catalog& list, const std::string& system)
   if (choice < 0)
     return;
   if (Installed(*apps[choice], folders))
-    AddonUI::Notice(apps[choice]->title, "It's already on this Xbox. Open it from Apps, Emulators.");
+    AddonUI::Notice(apps[choice]->title, "It's already on this Xbox. Open it from Emulators.");
   else
     Get(*apps[choice], {});
 }
@@ -790,11 +819,17 @@ void Notify(Ready part)
     Background(true);
 }
 
+void Check()
+{
+  CheckNow();
+}
+
 bool List(const std::string& section, CFileItemList& items)
 {
   const bool home = section == "apps/home", get = StringUtils::StartsWith(section, "apps/get"),
-             emulators = section == "apps/emulators";
-  if (!home && !get && !emulators && section != "apps")
+             all = section == "apps/all", browse = section == "apps";
+  const auto* only = section.size() > 5 ? FindSection(section.substr(5)) : nullptr;
+  if (!home && !get && !all && !browse && !only)
     return false;
   const auto list = List();
   bool waiting = false;
@@ -808,32 +843,32 @@ bool List(const std::string& section, CFileItemList& items)
     const auto key = section.substr(std::min<size_t>(section.size(), 9));
     if (key.empty())
       Groups(*list, folders, items);
-    else if (key == groups[0].key)
+    else if (key == "emulators")
       Systems(*list, folders, items);
-    else
-    {
-      const auto group = std::find_if(std::begin(groups), std::end(groups),
-                                      [&](const Group& g) { return key == g.key; });
-      if (group == std::end(groups))
-        return false;
+    else if (const auto* group = FindSection(key))
       Available(*list, folders, *group, items);
-    }
+    else
+      return false;
     return true;
   }
 
   ShowCount(Updates(folders).size());
+  if (browse)
+  {
+    Browse(folders, items);
+    return true;
+  }
   const auto launches = home ? ReadGameLaunchTimes() : std::map<std::string, std::string>{};
   std::map<std::string, int> titles;
   for (const auto& folder : folders)
     ++titles[folder.app ? folder.app->title : FolderName(folder.path)];
   std::vector<std::shared_ptr<CFileItem>> rows;
-  size_t count = 0;
   for (const auto& folder : folders)
   {
-    // Emulators have their own page, except when there is an update to see.
-    const bool emulator = folder.Emulator();
-    count += emulator;
-    if (emulators ? !emulator : emulator && folder.status != Status::Update)
+    // Home already has Play for games, so it only mentions emulators with an update.
+    const auto kind = folder.Kind();
+    const bool emulator = kind == "Emulator";
+    if (only ? kind != only->kind : home && emulator && folder.status != Status::Update)
       continue;
     const auto path = folder.path + "\\" + folder.launcher;
     auto key = folder.path.substr(0, 1) + folder.path.substr(2);
@@ -844,7 +879,7 @@ bool List(const std::string& section, CFileItemList& items)
       label = folder.rank >= 0 ? label + " " + folder.Version() : FolderName(folder.path);
     const auto latest = folder.app ? folder.app->Latest() : std::string{};
     const auto system = folder.app ? folder.app->system : std::string{};
-    if (emulators && !system.empty())
+    if (!home && !system.empty())
       label = system + ": " + label; // First, so a narrow tile still shows it.
     std::string status = "On this Xbox", summary = folder.path, row;
     switch (folder.status)
@@ -900,28 +935,14 @@ bool List(const std::string& section, CFileItemList& items)
       return used > other;
     return StringUtils::CompareNoCase(a->GetLabel(), b->GetLabel()) < 0;
   });
-  // Updates first, then the two actions, then everything else.
-  size_t next = 0;
-  for (; next < rows.size() && rows[next]->HasProperty("Xbox.AppUpdate"); ++next)
-    items.Add(rows[next]);
-  if (emulators)
-  {
-    items.SetLabel("Emulators");
-    Action(items, "get/emulators/", "Get emulators", "DefaultAddonsInstalled.png", "Browse",
-           "Find one for a console or computer you want to play.");
-  }
-  else if (!home)
-  {
-    items.SetLabel("On this Xbox");
-    Action(items, "emulators/", "Emulators", "DefaultAddonGame.png", std::to_string(count) + " on this Xbox",
-           "Open the emulators themselves. Your games are in Games.");
-    Action(items, "get/", "Get apps", "DefaultAddonsInstalled.png", "Browse",
-           "Emulators, dashboards and tools Omega can download and unpack for you.");
-    Action(items, "check", "Check for updates", "DefaultAddonsUpdates.png", Ago(),
-           "Omega also checks by itself about once a day. Nothing is installed until you choose it.");
-  }
-  for (; next < rows.size(); ++next)
-    items.Add(rows[next]);
+  for (const auto& row : rows)
+    items.Add(row);
+  if (home)
+    return true;
+  items.SetLabel(only ? only->label : "All apps");
+  if (items.IsEmpty())
+    Action(items, only ? std::string("get/") + only->key + "/" : "get/", "Get apps",
+           "DefaultAddonsRepo.png", "Browse", "Nothing here yet. See what Omega can download for you.");
   return true;
 }
 
@@ -931,9 +952,7 @@ bool Open(const CFileItem& item)
     return false;
   const auto kind = item.GetProperty("Xbox.App").asString();
   const auto list = List(); // Keeps the app entry alive while a dialog is open.
-  if (kind == "check")
-    CheckNow();
-  else if (kind.rfind("system:", 0) == 0)
+  if (kind.rfind("system:", 0) == 0)
     GetForSystem(*list, kind.substr(7));
   else if (kind.rfind("get:", 0) == 0)
   {

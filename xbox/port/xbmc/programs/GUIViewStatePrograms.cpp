@@ -29,7 +29,12 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
   {
     AddSortMethod(SortByNone, 568, LABEL_MASKS("%K", "", "%L", ""));
     SetSortMethod(SortByNone);
+    // Wall, Filmstrip and List, remembered like the other sections.
     SetViewAsControl(561);
+    LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
+    SetSortMethod(SortByNone);
+    const int id = GetViewAsControl() & 0xffff;
+    SetViewAsControl(id == 564 || id == 565 ? id : 561);
     return;
   }
   // Older profiles may store either a raw ID or a packed type and ID.
@@ -71,7 +76,7 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
 
 void CGUIViewStateWindowPrograms::SaveViewState()
 {
-  auto* defaults = m_items.GetPath() == "xboxgames://preview/" ? nullptr :
+  auto* defaults = m_items.GetPath() == "xboxgames://preview/" || m_items.GetContent() == "gameplatforms" ? nullptr :
                    CViewStateSettings::GetInstance().Get("programs");
   SaveViewToDb(m_items.GetPath(), WINDOW_PROGRAMS, defaults);
 }

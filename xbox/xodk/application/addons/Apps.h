@@ -16,6 +16,8 @@ enum class Ready : unsigned
 };
 // Once both are ready, compare installed apps in the background.
 void Notify(Ready part);
+// Look for newer versions now and say what was found.
+void Check();
 bool List(const std::string& section, CFileItemList& items);
 bool Open(const CFileItem& item);
 void Details(const CFileItem& item);

@@ -188,7 +188,8 @@ struct Folder
 {
   std::string path, launcher; // "E:\\Dash\\Avalaunch", "default.xbe"
   std::vector<File> files;
-  bool emulators{}; // Found in an Emulators folder.
+  bool emulators{};  // Found in an Emulators folder.
+  bool dashboards{}; // Found in Dash or Dashboards.
   // Filled in by Compare. The pointer is valid while its catalog is.
   const App* app{};
   int rank{-1};
@@ -197,7 +198,11 @@ struct Folder
   {
     return app && rank >= 0 ? app->builds[rank].version : std::string{};
   }
-  bool Emulator() const { return emulators || (app && app->Emulator()); }
+  // What the list says it is, or what its place on the drive suggests.
+  std::string Kind() const
+  {
+    return app ? app->kind : emulators ? "Emulator" : dashboards ? "Dashboard" : "App";
+  }
 };
 
 // A ZIP entry's path with every name made to fit an Xbox drive: 42 characters,
