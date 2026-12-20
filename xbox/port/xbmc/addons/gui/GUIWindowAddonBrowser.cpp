@@ -431,7 +431,7 @@ bool CGUIWindowAddonBrowser::Update(const std::string& strDirectory,
   const bool apps = StringUtils::StartsWith(folder, "addons://xbox/apps/") &&
                     !URIUtils::PathEquals(folder, "addons://xbox/apps/", true) &&
                     !URIUtils::PathEquals(folder, m_startDirectory, true);
-  SetProperty("XboxBack", !apps ? "Back"
+  SetProperty("XboxBack", !apps ? GetProperty("XboxBack").asString()
                           : StringUtils::StartsWith(folder, "addons://xbox/apps/get/") &&
                                   folder.size() > 23 ? "Get apps" : "Apps");
   if (URIUtils::PathEquals(folder, "addons://xbox/apps/", true))

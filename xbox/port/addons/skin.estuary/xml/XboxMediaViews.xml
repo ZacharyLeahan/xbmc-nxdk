@@ -2,10 +2,15 @@
 <includes>
     <variable name="XboxBackLabel">
         <value condition="!String.IsEmpty(Window.Property(XboxBack))">[COLOR FFFFD867]B[/COLOR]  $INFO[Window.Property(XboxBack)]</value>
+        <value condition="Window.Previous(home)">[COLOR FFFFD867]B[/COLOR]  $LOCALIZE[10000]</value>
         <value>[COLOR FFFFD867]B[/COLOR]  Back</value>
+    </variable>
+    <variable name="XboxSearchLabel">
+        <value>[COLOR FFFFD867]Start[/COLOR]  Search</value>
     </variable>
     <!-- What A does to the selected item. -->
     <variable name="XboxSelectLabel">
+        <value condition="Window.IsActive(home) + Control.HasFocus(9000)">[COLOR FFFFD867]A[/COLOR]  Open</value>
         <value condition="Window.IsActive(pictures) + !ListItem.IsFolder">[COLOR FFFFD867]A[/COLOR]  View</value>
         <value condition="Window.IsActive(addonbrowser) | ListItem.IsFolder | String.IsEqual(Container.FolderPath,consoles://platforms/get/)">[COLOR FFFFD867]A[/COLOR]  Open</value>
         <value>[COLOR FFFFD867]A[/COLOR]  Play</value>
@@ -260,6 +265,7 @@
         </definition>
     </include>
     <include name="XboxMediaHints">
+        <param name="search">     $VAR[XboxSearchLabel]</param>
         <param name="wall_id">500</param>
         <param name="strip_id">53</param>
         <param name="list_id">50</param>
@@ -272,17 +278,17 @@
             <control type="label">
                 <visible>Control.HasFocus($PARAM[wall_id])</visible>
                 <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
-                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip$PARAM[search]     RS ↔ Size</label>
             </control>
             <control type="label">
                 <visible>Control.HasFocus($PARAM[strip_id])</visible>
                 <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
-                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List$PARAM[search]</label>
             </control>
             <control type="label">
                 <visible>Control.HasFocus($PARAM[list_id])</visible>
                 <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
-                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall$PARAM[search]</label>
             </control>
         </control>
         </definition>

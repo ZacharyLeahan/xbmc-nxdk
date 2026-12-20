@@ -1158,6 +1158,12 @@
 			<include content="TopBar">
 				<param name="breadcrumbs_label" value="" />
 			</include>
+			<!-- The same hint row as every other page. -->
+			<control type="label">
+				<visible>!System.HasActiveModalDialog + [Control.HasFocus(9000) | ControlGroup(2000).HasFocus]</visible>
+				<left>90</left><bottom>0</bottom><width>400</width><height>74</height><aligny>center</aligny>
+				<font>font30</font><label>$VAR[XboxSelectLabel]</label>
+			</control>
 			<control type="group">
 				<depth>DepthBars</depth>
 				<animation effect="slide" end="0,-90" time="300" tween="sine" easing="inout" condition="$EXP[infodialog_active]">conditional</animation>
