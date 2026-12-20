@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<!-- Everything beyond Albums, Artists, Songs and Playlists. -->
+<node order="50" type="folder">
+	<label>More</label>
+	<icon>DefaultFolder.png</icon>
+</node>

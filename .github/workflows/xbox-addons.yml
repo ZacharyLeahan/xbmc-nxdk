@@ -38,5 +38,7 @@ jobs:
           python3 -B xbox/tools/test_journeys.py
           g++ -std=c++17 xbox/tools/test_game_state_files.cpp -lz -o /tmp/test-game-states
           /tmp/test-game-states
+          g++ -std=c++17 xbox/tools/test_joined_artists.cpp -o /tmp/test-joined-artists
+          /tmp/test-joined-artists
       - name: Check emulator launch rules
         run: python3 -B xbox/tools/test_emulator_launch_rules.py

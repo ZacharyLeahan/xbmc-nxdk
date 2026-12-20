@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<!-- Moved to More. The file stays so saved shortcuts keep working. -->
+<node order="70" type="folder" visible="Library.HasContent(Music)" hidden="true">
+	<label>271</label>
+	<icon>DefaultMusicTop100.png</icon>
+</node>

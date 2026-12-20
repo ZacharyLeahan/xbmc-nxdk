@@ -16,7 +16,7 @@ Physical 128 MiB Xbox, 720p Estuary, XODK 0.1.14. An IP KVM sent individual cont
 | Launch an SNES game from Home on Play | A → Down → A → Start → enter `don` and submit → Right ×4 → A | **30** | 9 matches out of 1,102. The fifth opened Donkey Kong Country’s intro. |
 | Get the Tailscale browser QR from Home on Play | Up → Right → A → Down → A → Down ×2 | **7** | The decoded URL matched the agent’s browser_url. |
 | Play Babygirl (2024) from QA Home on Play | Down ×3 → A → Right ×2 → A | **7** | 4 to Watch, 3 from South Park to the movie. Playback advanced. |
-| Start Sinatra’s second track from Home on Watch | Down → A → Right ×2 → A → Right → A → Down ×2 → A | **10** | 2 to Listen, then 8 from Genres to The Best Is Yet to Come. |
+| Start Sinatra’s second track from Home on Watch | Down → A → Right ×2 → A → Right → A → Down ×2 → A | **10** | 2 to Listen, then 8 from Genres to The Best Is Yet to Come. Measured before Listen put Albums first and moved Genres under More. |
 | Try a video scan from Home on Play | Up → Right → A → Right ×2 → A → Down → Right → A | **9** | 6 to Library, 3 to the missing-source message. |
 | Request a music scan from that message | A → Down → A | **3** | Dismissed the prompt, selected Scan for music and saw the request notification. |
 | Find TV artwork from Library on Sources | Down ×2 → Right → Down → A | **5** | The result dialog reported zero additions. A dismissed it. |

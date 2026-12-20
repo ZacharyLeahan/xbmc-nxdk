@@ -214,16 +214,16 @@
             <control type="group">
                 <visible>String.IsEqual(Container.FolderPath,special://profile/phototimeline/) + !ControlGroup(9000).HasFocus</visible>
                 <control type="label">
-                    <visible>Control.HasFocus(563)</visible><right>42</right><width>540</width><height>64</height><bottom>0</bottom>
-                    <align>right</align><aligny>center</aligny><font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
+                    <visible>Control.HasFocus(563)</visible><right>42</right><width>1100</width><height>64</height><bottom>0</bottom>
+                    <align>right</align><aligny>center</aligny><font>font30</font><label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
                 </control>
                 <control type="label">
-                    <visible>Control.HasFocus(53)</visible><right>42</right><width>380</width><height>64</height><bottom>0</bottom>
-                    <align>right</align><aligny>center</aligny><font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  List</label>
+                    <visible>Control.HasFocus(53)</visible><right>42</right><width>1100</width><height>64</height><bottom>0</bottom>
+                    <align>right</align><aligny>center</aligny><font>font30</font><label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
                 </control>
                 <control type="label">
-                    <visible>Control.HasFocus(50)</visible><right>42</right><width>380</width><height>64</height><bottom>0</bottom>
-                    <align>right</align><aligny>center</aligny><font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Wall</label>
+                    <visible>Control.HasFocus(50)</visible><right>42</right><width>1100</width><height>64</height><bottom>0</bottom>
+                    <align>right</align><aligny>center</aligny><font>font30</font><label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
                 </control>
             </control>
             <include>MediaMenuMouseOverlay</include>

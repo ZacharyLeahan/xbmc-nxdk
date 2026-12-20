@@ -65,6 +65,7 @@
                         <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
                         <font>font25</font><scroll>true</scroll><label>$INFO[ListItem.Label]</label>
                     </control>
+                    <include content="XboxFocusFrame"><param name="height" value="582" /></include>
                 </focusedlayout>
             </control>
             <control type="group">
@@ -380,22 +381,28 @@
                     <scroll>false</scroll><label>$INFO[ListItem.Label]</label>
                 </control>
                 <control type="label">
-                    <right>557</right><width>202</width><height>60</height>
+                    <right>687</right><width>202</width><height>60</height>
                     <visible>!Player.HasMedia + !String.IsEqual(Container.FolderPath,consoles://platforms/get/)</visible>
                     <aligny>center</aligny><font>font25</font>
                     <label>[COLOR FFFFD867]Start[/COLOR] Search</label>
                 </control>
                 <control type="label" id="9562">
-                    <left>860</left><width>316</width><height>60</height>
+                    <left>730</left><width>316</width><height>60</height>
                     <aligny>center</aligny><font>font25</font><textcolor>FFB8CAD6</textcolor>
                     <scroll>true</scroll><scrollcontinuous>true</scrollcontinuous>
                     <scrollspeed>60</scrollspeed><scrollsuffix>     •     </scrollsuffix>
                     <label>$INFO[Window.Property(XboxGameOverview)]</label>
                 </control>
                 <control type="label" id="9563">
-                    <right>770</right><width>158</width><height>60</height>
+                    <right>900</right><width>158</width><height>60</height>
                     <align>left</align><aligny>center</aligny><font>font25</font>
                     <label>$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]</label>
+                </control>
+                <control type="label">
+                    <right>557</right><width>124</width><height>60</height>
+                    <visible>!Player.HasMedia</visible>
+                    <aligny>center</aligny><font>font25</font>
+                    <label>$VAR[XboxSelectLabel]</label>
                 </control>
                 <control type="label">
                     <right>370</right><width>184</width><height>60</height>
@@ -437,7 +444,7 @@
 			<!-- The wall has no room for a description, so one line runs along the bottom. -->
 			<control type="label">
 				<visible>Control.HasFocus(561) + !System.HasActiveModalDialog</visible>
-				<left>230</left><bottom>0</bottom><width>1130</width><height>74</height><aligny>center</aligny>
+				<left>230</left><bottom>0</bottom><width>840</width><height>74</height><aligny>center</aligny>
 				<font>font25</font><scroll>true</scroll>
 				<label>$INFO[ListItem.Property(Xbox.Status),[COLOR FF90DDF2],[/COLOR]     ]$INFO[ListItem.Property(Xbox.Summary)]</label>
 			</control>
@@ -559,15 +566,15 @@
 			</control>
 		</control>
         <control type="label">
-                    <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
+                    <centerleft>50%</centerleft><bottom>0</bottom><width>760</width><height>52</height>
                     <align>center</align><aligny>center</aligny><font>font25</font>
-                    <visible>Control.HasFocus(563)</visible><label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
+                    <visible>Control.HasFocus(563)</visible><label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
         </control>
         <control type="label">
-            <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
+            <centerleft>50%</centerleft><bottom>0</bottom><width>760</width><height>52</height>
             <align>center</align><aligny>center</aligny><font>font25</font>
             <visible>Control.HasFocus(50) + Container.Content(games) + !System.HasActiveModalDialog</visible>
-            <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
+            <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
         </control>
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
