@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+    <variable name="XboxBackLabel">
+        <value condition="!String.IsEmpty(Window.Property(XboxBack))">[COLOR FFFFD867]B[/COLOR]  $INFO[Window.Property(XboxBack)]</value>
+        <value>[COLOR FFFFD867]B[/COLOR]  Back</value>
+    </variable>
     <variable name="XboxMediaLabel">
+        <value condition="!String.IsEmpty(ListItem.Property(Xbox.Updates))">$INFO[ListItem.Label]  [COLOR FFFFD867]$INFO[ListItem.Property(Xbox.Updates)][/COLOR]</value>
         <value condition="!String.IsEmpty(ListItem.Property(Xbox.AppUpdate))">[COLOR FFFFD867]Update[/COLOR]  $INFO[ListItem.Label]</value>
         <value condition="Container.Content(songs) + !String.IsEmpty(ListItem.Title)">$INFO[ListItem.TrackNumber,,. ]$INFO[ListItem.Title]</value>
         <value>$INFO[ListItem.Label]</value>
@@ -11,6 +16,7 @@
         <value>$INFO[ListItem.Label]$INFO[ListItem.Artist,     ]$INFO[ListItem.Year,     ]</value>
     </variable>
     <variable name="XboxMediaArt">
+        <value condition="Window.IsActive(programs) + !String.IsEmpty(ListItem.Property(game.platform))">$VAR[XboxGamePickerLogo]</value>
         <value condition="!String.IsEmpty(ListItem.Art(poster))">$INFO[ListItem.Art(poster)]</value>
         <value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
         <value>$INFO[ListItem.Icon]</value>
@@ -112,29 +118,31 @@
     <!-- Apps shares its window with the add-on lists, so it names its own list ID and when these views are available. -->
     <include name="XboxMediaViews">
         <param name="available">true</param>
+        <param name="wall_id">500</param>
+        <param name="strip_id">53</param>
         <param name="list_id">50</param>
         <definition>
-        <control type="panel" id="500">
+        <control type="panel" id="$PARAM[wall_id]">
             <visible>$PARAM[available]</visible>
             <left>60</left><top>136</top><width>1800</width><height>840</height>
             <viewtype label="Wall">icon</viewtype><preloaditems>0</preloaditems><scrolltime>100</scrolltime>
-            <onleft>9000</onleft><onright>500</onright><onup>500</onup><ondown>500</ondown>
+            <onleft>9000</onleft><onright>$PARAM[wall_id]</onright><onup>$PARAM[wall_id]</onup><ondown>$PARAM[wall_id]</ondown>
     <include content="XboxWallPair">
-        <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),small) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Container.Content(episodes)]" />
+        <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),small) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Window.IsActive(programs) | Container.Content(episodes)]" />
         <param name="width" value="200" /><param name="height" value="168" />
         <param name="artwidth" value="188" /><param name="textwidth" value="180" />
         <param name="top" value="124" /><param name="bar" value="38" />
         <param name="font" value="font12" />
     </include>
     <include content="XboxWallPair">
-        <param name="condition" value="!String.IsEqual(Window.Property(XboxMediaSize),small) + !String.IsEqual(Window.Property(XboxMediaSize),large) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Container.Content(episodes)]" />
+        <param name="condition" value="!String.IsEqual(Window.Property(XboxMediaSize),small) + !String.IsEqual(Window.Property(XboxMediaSize),large) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Window.IsActive(programs) | Container.Content(episodes)]" />
         <param name="width" value="300" /><param name="height" value="280" />
         <param name="artwidth" value="288" /><param name="textwidth" value="280" />
         <param name="top" value="222" /><param name="bar" value="52" />
         <param name="font" value="font25" />
     </include>
     <include content="XboxWallPair">
-        <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),large) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Container.Content(episodes)]" />
+        <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),large) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Window.IsActive(programs) | Container.Content(episodes)]" />
         <param name="width" value="450" /><param name="height" value="420" />
         <param name="artwidth" value="438" /><param name="textwidth" value="430" />
         <param name="top" value="362" /><param name="bar" value="52" />
@@ -142,12 +150,12 @@
     </include>
             <include>XboxPosterWalls</include>
         </control>
-        <control type="fixedlist" id="53">
+        <control type="fixedlist" id="$PARAM[strip_id]">
             <visible>$PARAM[available]</visible>
             <left>60</left><top>136</top><width>1800</width><height>840</height>
             <viewtype label="Filmstrip">icon</viewtype><preloaditems>1</preloaditems><scrolltime>100</scrolltime>
             <orientation>horizontal</orientation><movement>0</movement><focusposition>2</focusposition>
-            <onleft>53</onleft><onright>53</onright><onup>9000</onup><ondown>9000</ondown>
+            <onleft>$PARAM[strip_id]</onleft><onright>$PARAM[strip_id]</onright><onup>9000</onup><ondown>9000</ondown>
             <itemlayout width="360" height="840">
                 <control type="image">
                     <top>240</top><left>10</left><width>340</width><height>512</height>
@@ -189,7 +197,7 @@
             </focusedlayout>
         </control>
         <control type="group">
-            <left>60</left><top>136</top><visible>Control.IsVisible(53)</visible>
+            <left>60</left><top>136</top><visible>Control.IsVisible($PARAM[strip_id])</visible>
             <include>XboxStripDetails</include>
         </control>
         <control type="group">
@@ -199,22 +207,30 @@
         </definition>
     </include>
     <include name="XboxMediaHints">
+        <param name="wall_id">500</param>
+        <param name="strip_id">53</param>
         <param name="list_id">50</param>
         <definition>
-        <control type="label">
-            <visible>Control.HasFocus(500) + !System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>540</width><height>74</height><align>right</align><aligny>center</aligny>
-            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
-        </control>
-        <control type="label">
-            <visible>Control.HasFocus(53) + !System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
-            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  List</label>
-        </control>
-        <control type="label">
-            <visible>Control.HasFocus($PARAM[list_id]) + !System.HasActiveModalDialog</visible>
-            <right>70</right><bottom>0</bottom><width>280</width><height>74</height><align>right</align><aligny>center</aligny>
-            <font>font25</font><label>[COLOR FFFFD867]Y[/COLOR]  Wall</label>
+        <!-- Auto-width labels in a right-aligned row end exactly at the margin. -->
+        <control type="grouplist">
+            <visible>!System.HasActiveModalDialog</visible>
+            <right>70</right><bottom>0</bottom><width>900</width><height>74</height>
+            <orientation>horizontal</orientation><align>right</align>
+            <control type="label">
+                <visible>Control.HasFocus($PARAM[wall_id])</visible>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font25</font>
+                <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Filmstrip     RS ↔ Size</label>
+            </control>
+            <control type="label">
+                <visible>Control.HasFocus($PARAM[strip_id])</visible>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font25</font>
+                <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
+            </control>
+            <control type="label">
+                <visible>Control.HasFocus($PARAM[list_id])</visible>
+                <width>auto</width><height>74</height><aligny>center</aligny><font>font25</font>
+                <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
+            </control>
         </control>
         </definition>
     </include>

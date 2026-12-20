@@ -34,6 +34,7 @@
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
 #include "settings/lib/Setting.h"
+#include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "video/GUIViewStateVideo.h"
 #include "video/VideoUtils.h"
@@ -351,6 +352,12 @@ bool CGUIViewState::HideExtensions()
 
 bool CGUIViewState::HideParentDirItems()
 {
+  // B goes up a level in Play, Listen and Apps, so every tile is something to open.
+  const auto& path = m_items.GetPath();
+  if (StringUtils::StartsWith(path, "addons://xbox/apps") || URIUtils::IsProtocol(path, "musicdb") ||
+      StringUtils::StartsWith(path, "library://music") ||
+      StringUtils::StartsWith(path, "special://musicplaylists") || path == "sources://music/")
+    return true;
   return !CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_FILELISTS_SHOWPARENTDIRITEMS);
 }
 
@@ -555,7 +562,9 @@ CGUIViewStateLibrary::CGUIViewStateLibrary(const CFileItemList &items) : CGUIVie
   AddSortMethod(SortByNone, 551, LABEL_MASKS("%F", "%I", "%L", ""));  // Filename, Size | Foldername, empty
   SetSortMethod(SortByNone);
 
-  SetViewAsControl(DEFAULT_VIEW_LIST);
+  // Listen opens on a wall of categories, like Play and Apps.
+  SetViewAsControl(StringUtils::StartsWith(items.GetPath(), "library://music") ? DEFAULT_VIEW_ICONS
+                                                                              : DEFAULT_VIEW_LIST);
 
   LoadViewState(items.GetPath(), CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow());
 }

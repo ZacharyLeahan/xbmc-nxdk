@@ -10,8 +10,11 @@ Use native equivalents or compatible resources until a runtime is verified.
 
 ## Apps and updates
 
-**Home → Apps** lists the dashboards and tools on the Xbox. If you play it, it
-belongs in Play. If you use it, it belongs here. Omega looks one level down in
+**Home → Apps** opens like Play: **All apps**, **Get apps**, then **Apps**,
+**Launchers** (dashboards) and **Emulators**. A tile shows how many are on this Xbox
+and how many have updates. **Y** changes between Wall, Filmstrip and List, and each
+page remembers its own. **B** goes up one level, to the tile you came from. The
+hint at the bottom names that level. Games stay in Play. Omega looks one level down in
 Apps, Applications, Dash, Dashboards and Emulators on E, F and G. The folder holding the
 boot dashboard is left alone.
 
@@ -19,9 +22,11 @@ boot dashboard is left alone.
   get the update. The first time Omega finds one it also shows a notification.
 - **Older version** means a newer copy is already on the Xbox.
 - A build Omega doesn't recognize is never called out of date.
-- **Get apps** offers the ones it can download, as Emulators, Dashboards and Tools. **White** can hide an update.
-- **Emulators** opens the installed ones. They only join the main Apps page when
-  there is an update. **Get apps → Emulators** goes by system and suggests one for
+- **Get apps** offers the ones it can download, in the same three groups. **White** can hide an update.
+- **Check for updates** is in the side menu, to the left.
+- An unlisted program goes by its folder: Launchers for Dash and Dashboards,
+  Emulators for Emulators, otherwise Apps.
+- **Get apps → Emulators** goes by system and suggests one for
   each. Games are never included, and packs that contain them are not listed.
 - A newer emulator goes in its own folder, so games, saves and settings stay with
   the old one. The Games section keeps using the emulator it already starts.

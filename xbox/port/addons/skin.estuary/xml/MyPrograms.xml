@@ -2,7 +2,7 @@
 <window>
 	<defaultcontrol always="true">52</defaultcontrol>
 	<backgroundcolor>background</backgroundcolor>
-	<views>50,52,55,500,562,563,561</views>
+	<views>50,52,55,500,562,563,561,564,565</views>
 	<menucontrol>9000</menucontrol>
 	<controls>
 		<control type="group">
@@ -17,22 +17,12 @@
         </control>
 		<control type="group">
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
-			<control type="panel" id="561">
-                <visible>Container.Content(gameplatforms)</visible>
-                <left>64</left><top>115</top><width>1792</width><height>855</height>
-                <orientation>vertical</orientation><viewtype label="Games">icon</viewtype>
-                <onleft>561</onleft><onright>561</onright><onup>561</onup><ondown>561</ondown>
-                <itemlayout width="448" height="285">
-                    <control type="image"><left>8</left><top>8</top><width>432</width><height>265</height><texture colordiffuse="58233441">colors/white.png</texture></control>
-                    <control type="image"><left>72</left><top>55</top><width>304</width><height>100</height><aspectratio>keep</aspectratio><texture fallback="DefaultAddonGame.png">$VAR[XboxGamePickerLogo]</texture></control>
-                    <control type="label"><left>12</left><top>176</top><width>424</width><height>60</height><align>center</align><aligny>center</aligny><font>font30</font><label>$INFO[ListItem.Label]</label></control>
-                </itemlayout>
-                <focusedlayout width="448" height="285">
-                    <control type="image"><left>8</left><top>8</top><width>432</width><height>265</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
-                    <control type="image"><left>72</left><top>55</top><width>304</width><height>100</height><aspectratio>keep</aspectratio><texture fallback="DefaultAddonGame.png">$VAR[XboxGamePickerLogo]</texture></control>
-                    <control type="label"><left>12</left><top>176</top><width>424</width><height>60</height><align>center</align><aligny>center</aligny><font>font30</font><label>$INFO[ListItem.Label]</label></control>
-                </focusedlayout>
-            </control>
+			<include content="XboxMediaViews">
+				<param name="available" value="Container.Content(gameplatforms)" />
+				<param name="wall_id" value="561" />
+				<param name="strip_id" value="564" />
+				<param name="list_id" value="565" />
+			</include>
             <control type="group">
                 <visible>Control.IsVisible(563)</visible>
                 <control type="image"><top>134</top><width>1920</width><height>215</height><texture colordiffuse="B4101820">colors/white.png</texture></control>
@@ -389,7 +379,7 @@
                     <scroll>false</scroll><label>$INFO[ListItem.Label]</label>
                 </control>
                 <control type="label">
-                    <right>370</right><width>202</width><height>60</height>
+                    <right>557</right><width>202</width><height>60</height>
                     <visible>!Player.HasMedia + !String.IsEqual(Container.FolderPath,consoles://platforms/get/)</visible>
                     <aligny>center</aligny><font>font25</font>
                     <label>[COLOR FFFFD867]Start[/COLOR] Search</label>
@@ -402,9 +392,15 @@
                     <label>$INFO[Window.Property(XboxGameOverview)]</label>
                 </control>
                 <control type="label" id="9563">
-                    <right>583</right><width>158</width><height>60</height>
+                    <right>770</right><width>158</width><height>60</height>
                     <align>left</align><aligny>center</aligny><font>font25</font>
                     <label>$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]</label>
+                </control>
+                <control type="label">
+                    <right>370</right><width>184</width><height>60</height>
+                    <visible>!Player.HasMedia</visible>
+                    <aligny>center</aligny><font>font25</font>
+                    <label>$VAR[XboxBackLabel]</label>
                 </control>
                 <control type="label">
                     <right>183</right><width>184</width><height>60</height>
@@ -437,6 +433,11 @@
                 <font>font30</font><align>center</align><aligny>center</aligny>
                 <label>No more games available to install.</label>
             </control>
+			<include content="XboxMediaHints">
+				<param name="wall_id" value="561" />
+				<param name="strip_id" value="564" />
+				<param name="list_id" value="565" />
+			</include>
 			<include>MediaMenuMouseOverlay</include>
 			<control type="group">
 				<include>MediaMenuCommon</include>
@@ -552,13 +553,13 @@
         <control type="label">
                     <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
                     <align>center</align><aligny>center</aligny><font>font25</font>
-                    <visible>Control.HasFocus(563)</visible><label>[COLOR FFFFD867]Y[/COLOR]  List</label>
+                    <visible>Control.HasFocus(563)</visible><label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
         </control>
         <control type="label">
             <centerleft>50%</centerleft><bottom>0</bottom><width>640</width><height>52</height>
             <align>center</align><aligny>center</aligny><font>font25</font>
             <visible>Control.HasFocus(50) + Container.Content(games) + !System.HasActiveModalDialog</visible>
-            <label>[COLOR FFFFD867]Y[/COLOR]  Wall</label>
+            <label>$VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
         </control>
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>

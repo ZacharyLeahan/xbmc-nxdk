@@ -113,13 +113,17 @@ int main(int argc, char** argv)
              In("E:\\Dash\\LithiumX", {Copy(lithium, newest)})};
   folders[1].emulators = true;
   Compare(list, folders);
-  Expect(folders[0].Emulator() && folders[0].status == Status::Update && folders[0].app->system == "SNES",
+  Expect(folders[0].Kind() == "Emulator" && folders[0].status == Status::Update && folders[0].app->system == "SNES",
          "emulator in Apps");
-  Expect(folders[1].Emulator() && folders[1].status == Status::Unlisted, "unknown emulator");
+  Expect(folders[1].Kind() == "Emulator" && folders[1].status == Status::Unlisted, "unknown emulator");
   std::vector<Folder> named{In("F:\\Emulators\\MAMEoXtras 2026", {changed})};
   Compare(list, named);
   Expect(named[0].status == Status::Unlisted, "MAMEoXtras is not MAMEoX");
-  Expect(!folders[2].Emulator(), "a dashboard is not an emulator");
+  Folder unknown{"E:\\Dash\\Mine", "default.xbe"};
+  Expect(unknown.Kind() == "App", "unknown app");
+  unknown.dashboards = true;
+  Expect(unknown.Kind() == "Dashboard", "unknown launcher goes by its folder");
+  Expect(folders[2].Kind() == "Dashboard", "a dashboard is not an emulator");
   std::set<std::string> offered, suggested;
   for (const auto& app : list.apps)
     if (app.get && app.Emulator())

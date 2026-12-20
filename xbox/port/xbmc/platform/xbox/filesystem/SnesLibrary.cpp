@@ -966,7 +966,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       items.ClearSortState();
     }
 #endif
-    items.SetLabel(picker ? "Platforms" : discovery ? "Get games" : all ? "All games" : platform);
+    items.SetLabel(picker ? "Consoles" : discovery ? "Get games" : all ? "All games" : platform);
     items.SetContent(picker ? "gameplatforms" : "games");
     if (picker)
     {
@@ -975,7 +975,11 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         item->SetLabel(label);
         item->SetLabelPreformatted(true);
         if (system) item->SetProperty("game.platform", label);
-        else item->SetSpecialSort(SortSpecialOnTop);
+        else
+        {
+          item->SetSpecialSort(SortSpecialOnTop);
+          item->SetArt("icon", child == "get" ? "DefaultAddonsRepo.png" : "DefaultAddonGame.png");
+        }
         items.Add(item);
       };
       add("All games", "all", false);

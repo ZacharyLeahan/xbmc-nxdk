@@ -387,6 +387,7 @@ bool CGUIBaseContainer::OnAction(const CAction &action)
   // Remember each media window's size independently of the games setting.
   const bool mixed = m_parentID == WINDOW_HOME + 1111 && GetID() == 510;
   const bool mediaWall = (m_parentID == WINDOW_PICTURES && GetID() == 563) ||
+                         (m_parentID == WINDOW_PROGRAMS && GetID() == 561) || // Consoles
                          ((m_parentID == WINDOW_MUSIC_NAV || m_parentID == WINDOW_VIDEO_NAV ||
                            m_parentID == WINDOW_ADDON_BROWSER) && // Apps
                           GetID() == 500);

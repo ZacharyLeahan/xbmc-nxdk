@@ -421,6 +421,16 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
       EditGameFilters(true);
     return true;
   }
+  if ((view == 561 || view == 564 || view == 565) && GetFocusedControlID() == view &&
+      action.GetButtonCode() == KEY_BUTTON_Y && action.GetID() == ACTION_QUEUE_ITEM)
+  {
+    if (!action.GetHoldTime())
+    {
+      CGUIMessage change(GUI_MSG_CHANGE_VIEW_MODE, GetID(), 0, view == 561 ? 564 : view == 564 ? 565 : 561);
+      OnMessage(change);
+    }
+    return true;
+  }
   if (browsing && action.GetButtonCode() == KEY_BUTTON_Y && action.GetID() == ACTION_QUEUE_ITEM)
   {
     if (!action.GetHoldTime())
@@ -2326,6 +2336,12 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   const auto start = std::chrono::steady_clock::now();
   if (!CGUIMediaWindow::Update(strDirectory, updateFilterPath))
     return false;
+
+  // Name where B goes. Opened straight from elsewhere, it returns there instead.
+  SetProperty("XboxBack", StringUtils::StartsWith(m_vecItems->GetPath(), "consoles://platforms/") &&
+                                  !m_vecItems->IsPath(GameSystemsPath) &&
+                                  !URIUtils::PathEquals(m_vecItems->GetPath(), m_startDirectory, true)
+                              ? "Consoles" : "Back");
 
   if (URIUtils::IsProtocol(strDirectory, "xboxgames") || IsGameCollection(strDirectory))
   {

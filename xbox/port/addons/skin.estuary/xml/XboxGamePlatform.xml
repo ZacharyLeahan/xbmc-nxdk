@@ -117,6 +117,7 @@
     <value condition="String.IsEqual(ListItem.Property(game.platform),Spectrum)">special://skin/extras/platform-marks/sinclair_zxspectrum.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),X68000)">special://skin/extras/platform-marks/sharp_x68000.png</value>
     <value condition="String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder">special://skin/extras/platform-marks/xbox_original.png</value>
+    <value>DefaultAddonGame.png</value>
   </variable>
   <variable name="XboxGameHeaderLabel">
     <value condition="ListItem.Property(game.mamebadge)">$INFO[ListItem.Property(game.launchername)]</value>
