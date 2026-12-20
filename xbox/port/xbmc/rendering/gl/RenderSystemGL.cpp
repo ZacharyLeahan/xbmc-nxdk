@@ -229,8 +229,10 @@ void CRenderSystemGL::PresentRender(bool rendered, bool videoLayer)
 
   PresentRenderImpl(rendered);
 
+  // Nothing changed, so no swap paces this frame. Wait about one refresh: long
+  // enough to free the CPU for loading, short enough for buttons to feel instant.
   if (!rendered)
-    KODI::TIME::Sleep(40ms);
+    KODI::TIME::Sleep(16ms);
 }
 
 void CRenderSystemGL::CaptureStateBlock()

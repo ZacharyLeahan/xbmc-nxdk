@@ -411,7 +411,9 @@ void CAdvancedSettings::Initialize()
 
   m_canWindowed = true;
   m_guiVisualizeDirtyRegions = false;
-  m_guiAlgorithmDirtyRegions = 0;
+  // Redraw the whole screen, but only when something on it changed. Partial
+  // redraws would need the back buffer to keep the previous frame.
+  m_guiAlgorithmDirtyRegions = 3; // DIRTYREGION_SOLVER_FILL_VIEWPORT_ON_CHANGE
   m_guiSmartRedraw = false;
   m_airTunesPort = 36666;
   m_airPlayPort = 36667;

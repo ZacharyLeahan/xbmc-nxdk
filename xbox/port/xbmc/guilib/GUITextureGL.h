@@ -38,6 +38,20 @@ protected:
 private:
   CGUITextureGL(const CGUITextureGL& texture) = default;
 
+  void Flush();
+
+  struct Vertex
+  {
+    float x, y, z;
+    float u, v;
+    float diffuseU, diffuseV;
+  };
+
+  // Shared by every image: only the GUI thread draws, one image at a time.
+  static constexpr int MAX_VERTICES = 36;
+  static Vertex m_vertices[MAX_VERTICES];
+  static int m_vertexCount;
+
   GLubyte m_col[4];
 };
 

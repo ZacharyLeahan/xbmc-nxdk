@@ -31,6 +31,10 @@ void CGUIWindowNXDKVideo::Process(unsigned int time, CDirtyRegionList& dirty)
 {
   MarkDirtyRegion();
   CGUIWindow::Process(time, dirty);
+  // This window draws outside its controls, so its own region would be empty and
+  // the frame would be skipped as unchanged.
+  const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
+  m_renderRegion.SetRect(0, 0, float(gfx.GetWidth()), float(gfx.GetHeight()));
 }
 void CGUIWindowNXDKVideo::Render()
 {
