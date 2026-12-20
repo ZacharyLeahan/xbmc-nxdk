@@ -53,6 +53,14 @@ CGUIViewStateAddonBrowser::CGUIViewStateAddonBrowser(const CFileItemList& items)
   SetViewAsControl(DEFAULT_VIEW_AUTO);
 
   LoadViewState(items.GetPath(), WINDOW_ADDON_BROWSER);
+
+  // Apps has Wall, Filmstrip and List like the other sections. Profiles from
+  // before that remember an add-on view, which opens as Wall.
+  if (StringUtils::StartsWith(items.GetPath(), "addons://xbox/apps"))
+  {
+    const int id = GetViewAsControl() & 0xffff;
+    SetViewAsControl(id == 53 || id == 56 ? id : 500);
+  }
 }
 
 void CGUIViewStateAddonBrowser::SaveViewState()

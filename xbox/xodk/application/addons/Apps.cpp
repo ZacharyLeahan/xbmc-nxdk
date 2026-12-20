@@ -654,6 +654,8 @@ bool List(const std::string& section, CFileItemList& items)
   const auto folders = Scan(*list, false, waiting);
   if (waiting)
     Background(false);
+  if (!home)
+    items.SetContent("apps"); // Chooses the Wall, Filmstrip and List views.
   if (get)
   {
     Available(*list, folders, items);
