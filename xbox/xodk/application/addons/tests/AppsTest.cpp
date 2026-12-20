@@ -116,6 +116,9 @@ int main(int argc, char** argv)
   Expect(folders[0].Emulator() && folders[0].status == Status::Update && folders[0].app->system == "SNES",
          "emulator in Apps");
   Expect(folders[1].Emulator() && folders[1].status == Status::Unlisted, "unknown emulator");
+  std::vector<Folder> named{In("F:\\Emulators\\MAMEoXtras 2026", {changed})};
+  Compare(list, named);
+  Expect(named[0].status == Status::Unlisted, "MAMEoXtras is not MAMEoX");
   Expect(!folders[2].Emulator(), "a dashboard is not an emulator");
   std::set<std::string> offered, suggested;
   for (const auto& app : list.apps)

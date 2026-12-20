@@ -552,9 +552,11 @@ std::string Place(const App& app, const std::string& beside)
   };
   if (!beside.empty() && fits(beside.substr(0, 3)))
     return beside;
-  for (const std::string drive : {"E:\\", "F:\\", "G:\\"})
-    if (fits(drive))
-      return drive + (app.Emulator() ? "Emulators" : app.kind == "Dashboard" ? "Dash" : "Apps");
+  const std::string folder = app.Emulator() ? "Emulators" : app.kind == "Dashboard" ? "Dash" : "Apps";
+  for (const bool existing : {true, false}) // Next to the others before starting a new folder.
+    for (const std::string drive : {"E:\\", "F:\\", "G:\\"})
+      if (Exists(drive + folder) == existing && fits(drive))
+        return drive + folder;
   return {};
 }
 
@@ -722,7 +724,7 @@ void Groups(const Catalog& list, const std::vector<Folder>& folders, CFileItemLi
 void Systems(const Catalog& list, const std::vector<Folder>& folders, CFileItemList& items)
 {
   items.SetLabel("Get emulators");
-  std::set<std::string> systems;
+  std::set<std::string, sortstringbyname> systems;
   for (const auto& app : list.apps)
     if (app.get && app.Emulator())
       systems.insert(app.system);
@@ -843,7 +845,7 @@ bool List(const std::string& section, CFileItemList& items)
     const auto latest = folder.app ? folder.app->Latest() : std::string{};
     const auto system = folder.app ? folder.app->system : std::string{};
     if (emulators && !system.empty())
-      label += " (" + system + ")";
+      label = system + ": " + label; // First, so a narrow tile still shows it.
     std::string status = "On this Xbox", summary = folder.path, row;
     switch (folder.status)
     {

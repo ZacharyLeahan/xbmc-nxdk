@@ -175,7 +175,7 @@ EMULATORS = [
         "apple", *series("kegsx_v", *old(1, 2, 3), 4), ("5", "KegsX_v5.rar"), ("5b", "KegsX_v5b.rar"))),
     emulator("kiemux", "KI-EmuX", "Arcade", ["kiemux"], numbered(
         "arcade/u64-X", ("beta 2", "~KI_EmuXbeta2.rar"), ("beta 2.1", "KI_EmuXbeta2.1.rar"))),
-    emulator("mameox", "MAMEoX", "Arcade", ["mameox"], numbered(
+    emulator("mameox", "MAMEoX", "Arcade", ["mameoxv", "mameox0"], numbered(
         "arcade/MAMEoX", ("0.72.1", "~MAMEoX_v0.72.1b(patched2retail).zip"), ("0.74.1", "~MAMEoX_v0.74.1b_binary.zip"),
         ("0.76.1", "~MAMEoX_v0.76.1b_binary.zip"), ("0.79.1", "~MAMEoX_v0.79.1b_binary.zip"),
         ("0.84 b1", "~MAMEoX_v0.84.b1_binary.zip"), ("0.84 b2", "~MAMEoX_v0.84.b2_binary.zip"),
