@@ -187,7 +187,7 @@ std::vector<Folder> Scan(const Catalog& list, bool work, bool& waiting)
   std::set<std::string> present;
   std::vector<Folder> folders;
   for (char drive : std::string("EFG"))
-    for (const char* name : {"Apps", "Applications", "Dash", "Dashboards"})
+    for (const char* name : {"Apps", "Applications", "Dash", "Dashboards", "Emulators"})
     {
       const auto parent = std::string(1, drive) + ":\\" + name + "\\";
       WIN32_FIND_DATA row{};
@@ -200,6 +200,7 @@ std::vector<Folder> Scan(const Catalog& list, bool work, bool& waiting)
           continue;
         Folder folder;
         folder.path = parent + row.cFileName;
+        folder.emulators = std::string_view(name) == "Emulators";
         WIN32_FIND_DATA item{};
         auto files = FindFirstFileA((folder.path + "\\*").c_str(), &item);
         if (files == INVALID_HANDLE_VALUE)
@@ -208,7 +209,9 @@ std::vector<Folder> Scan(const Catalog& list, bool work, bool& waiting)
         {
           const std::string file(item.cFileName);
           if ((item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || item.nFileSizeHigh ||
-              !StringUtils::EndsWithNoCase(file, ".xbe") || folder.files.size() == 16)
+              !StringUtils::EndsWithNoCase(file, ".xbe") ||
+              // Arcade packs hold a program per machine. The one that starts them always counts.
+              (folder.files.size() >= 16 && !StringUtils::EqualsNoCase(file, "default.xbe")))
             continue;
           const auto path = folder.path + "\\" + file;
           Seen s{static_cast<int64_t>(item.nFileSizeLow),
@@ -422,6 +425,52 @@ bool Same(const std::string& path, const std::string& sha256)
 
 // Download, check and unpack into a new folder. The folder appears in one
 // step at the end, so a cancel, bad download or power cut leaves Apps as it was.
+// Emulators were often zipped on a PC with notes named for whole game titles.
+// Those names are tidied to fit the drive rather than refusing the download.
+// Games that came in the download are left out, but their folder is still made.
+bool Unpack(zip::Reader& reader, const std::vector<std::string>& skip, const std::string& files,
+            const zip::ProgressFunction& progress)
+{
+  const auto& entries = reader.ListEntries();
+  if (skip.empty() &&
+      std::all_of(entries.begin(), entries.end(),
+                  [](const zip::Entry& entry) { return DrivePath(entry.path) == entry.path; }))
+  {
+    zip::ExtractReport report;
+    return reader.ExtractAll(files.c_str(), &report, progress) == zip::Result::SUCCESS;
+  }
+  zip::Progress done;
+  for (const auto& entry : entries)
+    done.bytesTotal += entry.size;
+  std::set<std::string> written;
+  for (const auto& entry : entries)
+  {
+    const auto path = DrivePath(entry.path);
+    if (path.empty())
+      return false;
+    for (size_t slash = path.find('/'); slash != std::string::npos; slash = path.find('/', slash + 1))
+    {
+      auto folder = files + "\\" + path.substr(0, slash);
+      std::replace(folder.begin(), folder.end(), '/', '\\');
+      if (!CreateDirectoryA(folder.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return false;
+    }
+    if (path.back() == '/' || Skipped(skip, entry.path))
+      continue;
+    auto lower = path;
+    StringUtils::ToLower(lower);
+    auto destination = files + "\\" + path;
+    std::replace(destination.begin(), destination.end(), '/', '\\');
+    if (!written.insert(lower).second ||
+        reader.ExtractEntry(entry.path, destination.c_str()) != zip::Result::SUCCESS)
+      return false;
+    done.bytesDone += entry.size;
+    if (!progress(done))
+      return false;
+  }
+  return true;
+}
+
 void Install(const App& app, const std::string& target, const std::atomic<bool>& cancel,
              std::atomic<int>& percent)
 {
@@ -468,19 +517,18 @@ void Install(const App& app, const std::string& target, const std::atomic<bool>&
   }
 
   zip::Reader reader;
-  zip::ExtractReport report;
   if (zip::Reader::OpenFile(package.c_str(), &reader) != zip::Result::SUCCESS)
     throw std::runtime_error("The download could not be opened. Nothing was changed.");
   stage.Folder("files");
-  const auto unpacked = reader.ExtractAll(files.c_str(), &report, [&](const zip::Progress& p) {
+  const bool unpacked = Unpack(reader, get.skip, files, [&](const zip::Progress& p) {
     percent = 70 + (p.bytesTotal ? static_cast<int>(29 * p.bytesDone / p.bytesTotal) : 0);
     return !cancel;
   });
   if (cancel)
     return;
-  if (unpacked != zip::Result::SUCCESS)
+  if (!unpacked)
     throw std::runtime_error("The download could not be unpacked. Nothing was changed.");
-  const auto folder = files + "\\" + get.root;
+  const auto folder = get.root.empty() ? files : files + "\\" + get.root;
   if (!Same(folder + "\\" + get.launcher, get.launcherSha256) ||
       (!StringUtils::EqualsNoCase(get.launcher, "default.xbe") &&
        !MoveFileA((folder + "\\" + get.launcher).c_str(), (folder + "\\default.xbe").c_str())))
@@ -504,9 +552,11 @@ std::string Place(const App& app, const std::string& beside)
   };
   if (!beside.empty() && fits(beside.substr(0, 3)))
     return beside;
-  for (const std::string drive : {"E:\\", "F:\\", "G:\\"})
-    if (fits(drive))
-      return drive + (app.kind == "Dashboard" ? "Dash" : "Apps");
+  const std::string folder = app.Emulator() ? "Emulators" : app.kind == "Dashboard" ? "Dash" : "Apps";
+  for (const bool existing : {true, false}) // Next to the others before starting a new folder.
+    for (const std::string drive : {"E:\\", "F:\\", "G:\\"})
+      if (Exists(drive + folder) == existing && fits(drive))
+        return drive + folder;
   return {};
 }
 
@@ -610,28 +660,124 @@ std::string Ago()
               : "Checked in the last day";
 }
 
-void Available(const Catalog& list, const std::vector<Folder>& folders, CFileItemList& items)
+// Logos the skin already ships for the Games section.
+std::string Logo(const std::string& system)
+{
+  static const std::map<std::string, const char*> logos{
+      {"Amstrad CPC", "amstrad_cpc"}, {"Arcade", "arcade_bold"}, {"Atari 2600", "atari_2600"},
+      {"Atari ST", "atari_st"}, {"ColecoVision", "coleco_vision_flat"}, {"Commodore 64", "commodore_64"},
+      {"Amiga", "commodore_amiga"}, {"DOS", "ms-dos"}, {"MSX", "msx"}, {"PC Engine", "nec_pcengine"},
+      {"Nintendo 64", "nintendo_64"}, {"Game Boy Advance", "nintendo_gameboy_advance_flat_alt"},
+      {"NES", "nintendo_nes_alt2"}, {"SNES", "nintendo_snes"}, {"PlayStation", "playstation_flat"},
+      {"Sega CD", "sega_cd"}, {"Genesis", "sega_genesis"}, {"Master System", "sega_master_system"},
+      {"Sharp X68000", "sharp_x68000"}, {"ZX Spectrum", "sinclair_zxspectrum"},
+      {"Neo Geo Pocket", "snk_neogeo_pocket"}};
+  const auto it = logos.find(system);
+  return it == logos.end() ? "DefaultAddonGame.png"
+                           : std::string("special://skin/extras/platforms/") + it->second + ".png";
+}
+
+// The suggested emulator first.
+std::vector<const App*> ForSystem(const Catalog& list, const std::string& system)
+{
+  std::vector<const App*> result;
+  for (const auto& app : list.apps)
+    if (app.get && app.Emulator() && app.system == system)
+      result.insert(app.pick ? result.begin() : result.end(), &app);
+  return result;
+}
+
+std::string Size(const App& app)
+{
+  return std::to_string(std::max(1u, app.get->bytes / 1000000)) + " MB";
+}
+
+bool Installed(const App& app, const std::vector<Folder>& folders)
+{
+  return std::any_of(folders.begin(), folders.end(), [&](const Folder& f) { return f.app == &app; });
+}
+
+struct Group
+{
+  const char *key, *kind, *label, *icon, *summary;
+};
+constexpr Group groups[] = {
+    {"emulators", "Emulator", "Emulators", "DefaultAddonGame.png",
+     "Play games from older consoles and computers. Listed by system, with one suggestion for each."},
+    {"dashboards", "Dashboard", "Dashboards", "DefaultAddonSkin.png",
+     "Other ways to start your Xbox. Installing one never changes what starts first."},
+    {"tools", "App", "Tools", "DefaultProgram.png", "Disc ripping, saves, cheats and upkeep."}};
+
+void Groups(const Catalog& list, const std::vector<Folder>& folders, CFileItemList& items)
 {
   items.SetLabel("Get apps");
-  for (const auto& app : list.apps)
+  for (const auto& group : groups)
   {
-    if (!app.get || std::any_of(folders.begin(), folders.end(),
-                                [&](const Folder& f) { return f.app == &app; }))
-      continue;
-    auto item = std::make_shared<CFileItem>(root + ("get/" + app.id), false);
-    item->SetLabel(app.title);
-    item->SetLabelPreformatted(true);
-    item->SetArt("icon", "DefaultProgram.png");
-    item->SetProperty("Xbox.App", "get:" + app.id);
-    item->SetProperty("Xbox.Status", app.kind + " · " + app.Latest());
-    item->SetProperty("Xbox.RowStatus", app.Latest());
-    item->SetProperty("Xbox.Summary", "A " + std::to_string(std::max(1u, app.get->bytes / 1000000)) +
-                                          " MB download from " + app.get->source + ".");
-    items.Add(item);
+    const auto count = std::count_if(list.apps.begin(), list.apps.end(), [&](const App& app) {
+      return app.get && app.kind == group.kind && !Installed(app, folders);
+    });
+    Action(items, std::string("get/") + group.key + "/", group.label, group.icon,
+           count ? std::to_string(count) + " to get" : "All installed", group.summary);
   }
+}
+
+void Systems(const Catalog& list, const std::vector<Folder>& folders, CFileItemList& items)
+{
+  items.SetLabel("Get emulators");
+  std::set<std::string, sortstringbyname> systems;
+  for (const auto& app : list.apps)
+    if (app.get && app.Emulator())
+      systems.insert(app.system);
+  for (const auto& system : systems)
+  {
+    std::string choices, have;
+    const auto apps = ForSystem(list, system);
+    for (const auto* app : apps)
+    {
+      const bool installed = Installed(*app, folders);
+      choices += app->title + " " + app->Latest() + (installed ? ", installed" : ", " + Size(*app)) +
+                 (apps.size() > 1 && app->pick ? " (suggested)\n" : "\n");
+      if (installed)
+        have += (have.empty() ? "" : ", ") + app->title;
+    }
+    Action(items, "system:" + system, system, Logo(system),
+           have.empty() ? std::to_string(apps.size()) + (apps.size() == 1 ? " emulator" : " emulators")
+                        : "You have " + have,
+           choices + "\nGames are not included.");
+  }
+}
+
+void Available(const Catalog& list, const std::vector<Folder>& folders, const Group& group,
+               CFileItemList& items)
+{
+  items.SetLabel(std::string("Get ") + (group.kind == std::string_view("App") ? "tools" : "dashboards"));
+  for (const auto& app : list.apps)
+    if (app.get && app.kind == group.kind && !Installed(app, folders))
+      Action(items, "get:" + app.id, app.title, "DefaultProgram.png", app.Latest(),
+             "A " + Size(app) + " download from " + app.get->source + ".");
   if (items.IsEmpty())
     Action(items, "none", "Nothing new to get", "DefaultProgram.png", "All installed",
-           "Every app Omega can download is already on this Xbox.");
+           "Everything Omega can download here is already on this Xbox.");
+}
+
+// One emulator per system is usually enough, so say which and show the others.
+void GetForSystem(const Catalog& list, const std::string& system)
+{
+  bool waiting = false;
+  const auto folders = Scan(list, false, waiting);
+  const auto apps = ForSystem(list, system);
+  std::vector<std::string> rows;
+  for (const auto* app : apps)
+    rows.push_back(app->title + " " + app->Latest() +
+                   (Installed(*app, folders) ? "  •  Installed" : "  •  " + Size(*app)) +
+                   (apps.size() > 1 && app->pick ? "  •  Suggested" : ""));
+  const int choice = AddonUI::Choose("Get an emulator for " + system, rows);
+  if (choice < 0)
+    return;
+  if (Installed(*apps[choice], folders))
+    AddonUI::Notice(apps[choice]->title, "It's already on this Xbox. Open it from Apps, Emulators.");
+  else
+    Get(*apps[choice], {});
 }
 } // namespace
 
@@ -646,8 +792,9 @@ void Notify(Ready part)
 
 bool List(const std::string& section, CFileItemList& items)
 {
-  const bool home = section == "apps/home", get = section == "apps/get";
-  if (!home && !get && section != "apps")
+  const bool home = section == "apps/home", get = StringUtils::StartsWith(section, "apps/get"),
+             emulators = section == "apps/emulators";
+  if (!home && !get && !emulators && section != "apps")
     return false;
   const auto list = List();
   bool waiting = false;
@@ -658,7 +805,19 @@ bool List(const std::string& section, CFileItemList& items)
     items.SetContent("apps"); // Chooses the Wall, Filmstrip and List views.
   if (get)
   {
-    Available(*list, folders, items);
+    const auto key = section.substr(std::min<size_t>(section.size(), 9));
+    if (key.empty())
+      Groups(*list, folders, items);
+    else if (key == groups[0].key)
+      Systems(*list, folders, items);
+    else
+    {
+      const auto group = std::find_if(std::begin(groups), std::end(groups),
+                                      [&](const Group& g) { return key == g.key; });
+      if (group == std::end(groups))
+        return false;
+      Available(*list, folders, *group, items);
+    }
     return true;
   }
 
@@ -668,8 +827,14 @@ bool List(const std::string& section, CFileItemList& items)
   for (const auto& folder : folders)
     ++titles[folder.app ? folder.app->title : FolderName(folder.path)];
   std::vector<std::shared_ptr<CFileItem>> rows;
+  size_t count = 0;
   for (const auto& folder : folders)
   {
+    // Emulators have their own page, except when there is an update to see.
+    const bool emulator = folder.Emulator();
+    count += emulator;
+    if (emulators ? !emulator : emulator && folder.status != Status::Update)
+      continue;
     const auto path = folder.path + "\\" + folder.launcher;
     auto key = folder.path.substr(0, 1) + folder.path.substr(2);
     std::replace(key.begin(), key.end(), '\\', '/');
@@ -678,6 +843,9 @@ bool List(const std::string& section, CFileItemList& items)
     if (titles[label] > 1)
       label = folder.rank >= 0 ? label + " " + folder.Version() : FolderName(folder.path);
     const auto latest = folder.app ? folder.app->Latest() : std::string{};
+    const auto system = folder.app ? folder.app->system : std::string{};
+    if (emulators && !system.empty())
+      label = system + ": " + label; // First, so a narrow tile still shows it.
     std::string status = "On this Xbox", summary = folder.path, row;
     switch (folder.status)
     {
@@ -710,7 +878,7 @@ bool List(const std::string& section, CFileItemList& items)
       const auto it = seen.find(path);
       icon = it != seen.end() && it->second.icon;
     }
-    item->SetArt("icon", icon ? path : "DefaultProgram.png");
+    item->SetArt("icon", icon ? path : emulator ? Logo(system) : "DefaultProgram.png");
     item->SetProperty("Xbox.App", "open");
     item->SetProperty("Xbox.Launcher", path);
     item->SetProperty("Xbox.Status", status);
@@ -736,11 +904,19 @@ bool List(const std::string& section, CFileItemList& items)
   size_t next = 0;
   for (; next < rows.size() && rows[next]->HasProperty("Xbox.AppUpdate"); ++next)
     items.Add(rows[next]);
-  if (!home)
+  if (emulators)
+  {
+    items.SetLabel("Emulators");
+    Action(items, "get/emulators/", "Get emulators", "DefaultAddonsInstalled.png", "Browse",
+           "Find one for a console or computer you want to play.");
+  }
+  else if (!home)
   {
     items.SetLabel("On this Xbox");
+    Action(items, "emulators/", "Emulators", "DefaultAddonGame.png", std::to_string(count) + " on this Xbox",
+           "Open the emulators themselves. Your games are in Games.");
     Action(items, "get/", "Get apps", "DefaultAddonsInstalled.png", "Browse",
-           "Dashboards and tools Omega can download and unpack for you.");
+           "Emulators, dashboards and tools Omega can download and unpack for you.");
     Action(items, "check", "Check for updates", "DefaultAddonsUpdates.png", Ago(),
            "Omega also checks by itself about once a day. Nothing is installed until you choose it.");
   }
@@ -757,6 +933,8 @@ bool Open(const CFileItem& item)
   const auto list = List(); // Keeps the app entry alive while a dialog is open.
   if (kind == "check")
     CheckNow();
+  else if (kind.rfind("system:", 0) == 0)
+    GetForSystem(*list, kind.substr(7));
   else if (kind.rfind("get:", 0) == 0)
   {
     if (const auto* app = list->Find(kind.substr(4)); app && app->get)
@@ -772,7 +950,9 @@ bool Open(const CFileItem& item)
       return true;
     }
     const auto choice = AddonUI::Choose(
-        item.GetLabel(), {"Open", (app->get ? "Update to " : "About version ") + app->Latest()});
+        item.GetLabel(), {"Open", !app->get        ? "About version " + app->Latest()
+                                  : app->Emulator() ? "Get " + app->Latest() + " in a new folder"
+                                                    : "Update to " + app->Latest()});
     if (choice == 0)
       CXBOXUtil::LaunchExecutable(path);
     else if (choice == 1 && app->get)

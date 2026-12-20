@@ -11,6 +11,7 @@ State lives in --work, so a rerun only opens new or changed files.
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -26,6 +27,7 @@ API = "https://api.skept.nl/v1/skeps/ogxbox/archive"
 ROOT = "xbins_xbox_mirror/Console Based Applications/apps"
 ARCHIVES = {".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".iso", ".exe", ".r00", ".001"}
 MAX_UNPACKED = 4 << 30
+SOURCE = re.compile(r"(^|[/_ .-])(src|source|sources)([/_ .\d-]|$)", re.I)  # Nothing to run in these.
 pause = 1.5
 
 
@@ -147,13 +149,15 @@ def inspect(path, name):
     return found, errors
 
 
-def fetch(work, limit, skip):
+def fetch(work, limit, skip, only):
     files = load(work / "listing.json", {})["files"]
     out_file = work / "contents.json"
     out = load(out_file, {})
     wanted = [(p, f) for p, f in files.items()
               if (Path(p).suffix.lower() in ARCHIVES | {".xbe"}) and f["bytes"] <= limit
               and p[len(ROOT) + 1:].split("/")[0] not in skip
+              and (not only or p[len(ROOT) + 1:].startswith(tuple(only)))
+              and not SOURCE.search(p[len(ROOT):])
               and out.get(p, {}).get("updated") != f["updated"]]
     wanted.sort(key=lambda item: item[1]["bytes"])  # most coverage soonest
     print(len(wanted), "files", sum(f["bytes"] for _, f in wanted) >> 20, "MB", flush=True)
@@ -205,6 +209,7 @@ if __name__ == "__main__":
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--limit-mb", type=int, default=400)
     ap.add_argument("--skip", action="append", default=[], help="top-level folder, e.g. emulators")
+    ap.add_argument("--only", action="append", default=[], help="path prefix, e.g. emulators/nes/")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--extra", type=Path, help="JSON list of releases from other official sources")
     a = ap.parse_args()
@@ -212,6 +217,6 @@ if __name__ == "__main__":
     if a.command == "list":
         walk(a.work)
     elif a.command == "fetch":
-        fetch(a.work, a.limit_mb << 20, a.skip)
+        fetch(a.work, a.limit_mb << 20, a.skip, a.only)
     else:
         build(a.work, a.out, a.extra)
