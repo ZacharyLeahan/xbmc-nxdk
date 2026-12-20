@@ -345,19 +345,19 @@
 				<control type="group">
 					<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
 					<include content="TopBar">
-						<param name="breadcrumbs_label" value="Xbox" />
+						<param name="breadcrumbs_label" value="$LOCALIZE[208]" />
 					</include>
 				</control>
 				<control type="group">
 					<visible>!String.StartsWith(Container.FolderPath,xboxgames://) + !String.StartsWith(Container.FolderPath,consoles://)</visible>
 					<include content="TopBar">
-						<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
+						<param name="breadcrumbs_label" value="$LOCALIZE[39814]" />
 					</include>
 				</control>
 				<control type="group">
                     <visible>String.StartsWith(Container.FolderPath,consoles://)</visible>
                     <include content="TopBar">
-                        <param name="breadcrumbs_label" value="Games" />
+                        <param name="breadcrumbs_label" value="$LOCALIZE[208]" />
                         <param name="sublabel" value="$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]" />
                     </include>
                 </control>
@@ -449,6 +449,7 @@
 				<label>$INFO[ListItem.Property(Xbox.Status),[COLOR FF90DDF2],[/COLOR]     ]$INFO[ListItem.Property(Xbox.Summary)]</label>
 			</control>
 			<include content="XboxMediaHints">
+				<param name="search" value="" />
 				<param name="wall_id" value="561" />
 				<param name="strip_id" value="564" />
 				<param name="list_id" value="565" />
@@ -566,15 +567,15 @@
 			</control>
 		</control>
         <control type="label">
-                    <centerleft>50%</centerleft><bottom>0</bottom><width>760</width><height>52</height>
+                    <centerleft>50%</centerleft><bottom>0</bottom><width>1000</width><height>52</height>
                     <align>center</align><aligny>center</aligny><font>font25</font>
-                    <visible>Control.HasFocus(563)</visible><label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List</label>
+                    <visible>Control.HasFocus(563)</visible><label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  List     $VAR[XboxSearchLabel]</label>
         </control>
         <control type="label">
-            <centerleft>50%</centerleft><bottom>0</bottom><width>760</width><height>52</height>
+            <centerleft>50%</centerleft><bottom>0</bottom><width>1000</width><height>52</height>
             <align>center</align><aligny>center</aligny><font>font25</font>
             <visible>Control.HasFocus(50) + Container.Content(games) + !System.HasActiveModalDialog</visible>
-            <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall</label>
+            <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall     $VAR[XboxSearchLabel]</label>
         </control>
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>

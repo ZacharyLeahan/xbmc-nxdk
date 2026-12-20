@@ -3144,8 +3144,6 @@ xbmc/weather/WeatherManager.cpp
 xbmc/weather/WeatherManager.h
 xbmc/windowing/WindowSystemFactory.cpp
 xbmc/windowing/WindowSystemFactory.h
-xbmc/windows/GUIMediaWindow.cpp
-xbmc/windows/GUIMediaWindow.h
 xbmc/windows/GUIWindowDebugInfo.h
 xbmc/windows/GUIWindowFileManager.h
 xbmc/windows/GUIWindowHome.cpp

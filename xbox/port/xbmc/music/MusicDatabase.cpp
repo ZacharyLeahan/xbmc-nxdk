@@ -5522,6 +5522,49 @@ void FoldJoinedArtists(CMusicDatabase& db)
   db.CommitTransaction();
   CLog::Log(LOGINFO, "Grouped {} joined artist credits under their lead artists", credits.size());
 }
+
+void MergeSingles(CMusicDatabase& db)
+{
+  // Untitled singles by the same single artist show as one "Singles" entry, not one per credit.
+  const auto groups = StringUtils::Split(
+      db.GetSingleValue("SELECT group_concat(ids, ';') FROM (SELECT group_concat(al.idAlbum) AS ids "
+                        "FROM album al JOIN album_artist aa ON aa.idAlbum = al.idAlbum "
+                        "WHERE al.strAlbum = '' AND al.strReleaseType = 'single' AND "
+                        "COALESCE(al.strMusicBrainzAlbumID, '') = '' AND "
+                        "(SELECT COUNT(*) FROM album_artist x WHERE x.idAlbum = al.idAlbum) = 1 "
+                        "GROUP BY aa.idArtist HAVING COUNT(*) > 1)"),
+      ";");
+  if (groups.empty())
+    return;
+
+  db.BeginTransaction();
+  bool ok = true;
+  for (const auto& group : groups)
+  {
+    const auto ids = StringUtils::Split(group, ",");
+    if (ids.size() < 2)
+      continue;
+    const int keep = std::atoi(ids.front().c_str());
+    for (size_t i = 1; i < ids.size() && ok; ++i)
+    {
+      const int other = std::atoi(ids[i].c_str());
+      // Move the songs first: deleting an album also deletes its songs.
+      ok = db.ExecuteQuery(db.PrepareSQL("UPDATE song SET idAlbum=%i WHERE idAlbum=%i", keep, other)) &&
+           db.ExecuteQuery(db.PrepareSQL("INSERT OR IGNORE INTO album_source (idSource, idAlbum) "
+                                         "SELECT idSource, %i FROM album_source WHERE idAlbum=%i",
+                                         keep, other)) &&
+           db.ExecuteQuery(db.PrepareSQL("DELETE FROM album WHERE idAlbum=%i", other));
+    }
+  }
+  if (!ok)
+  {
+    db.RollbackTransaction();
+    CLog::Log(LOGERROR, "Could not group untitled singles");
+    return;
+  }
+  db.CommitTransaction();
+  CLog::Log(LOGINFO, "Grouped untitled singles for {} artists", groups.size());
+}
 } // namespace
 
 bool CMusicDatabase::GetArtistsNav(const std::string& strBaseDir,
@@ -5565,6 +5608,7 @@ bool CMusicDatabase::GetArtistsNav(const std::string& strBaseDir,
       if (const auto scanned = GetLibraryLastUpdated(); scanned != foldedScan)
       {
         FoldJoinedArtists(*this);
+        MergeSingles(*this); // After the fold, so credits that now share an artist merge too.
         foldedScan = scanned;
       }
     }

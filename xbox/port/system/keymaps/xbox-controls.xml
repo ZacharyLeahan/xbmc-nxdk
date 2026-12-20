@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Loaded after gamepad.xml. One meaning per button: A opens or plays, B goes back,
+     Y changes the view, Start searches the list, White shows more options,
+     Black shows details. -->
+<keymap>
+  <global>
+    <gamepad>
+      <!-- A click while tilting the right stick to resize must not open the power menu,
+           and the left stick must not take screenshots. The power menu is on Home. -->
+      <leftthumbbutton>noop</leftthumbbutton>
+      <rightthumbbutton>noop</rightthumbbutton>
+    </gamepad>
+  </global>
+  <Visualisation>
+    <gamepad>
+      <!-- B leaves the visualizer and the song keeps playing. -->
+      <B>Back</B>
+    </gamepad>
+  </Visualisation>
+  <!-- Black shows details everywhere, as in Play. It never deletes. -->
+  <Music>
+    <gamepad><start>Filter</start><black>Info</black></gamepad>
+  </Music>
+  <Videos>
+    <gamepad><start>Filter</start><black>Info</black></gamepad>
+  </Videos>
+  <AddonBrowser>
+    <gamepad><start>Filter</start></gamepad>
+  </AddonBrowser>
+</keymap>

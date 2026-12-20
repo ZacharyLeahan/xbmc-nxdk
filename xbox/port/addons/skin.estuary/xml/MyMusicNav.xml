@@ -10,7 +10,7 @@
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
 			<include>XboxMediaViews</include>
 			<include content="TopBar">
-				<param name="breadcrumbs_label" value="$LOCALIZE[2]" />
+				<param name="breadcrumbs_label" value="$LOCALIZE[39664]" />
 			</include>
 			<include content="BottomBar">
 				<param name="info_visible" value="true" />

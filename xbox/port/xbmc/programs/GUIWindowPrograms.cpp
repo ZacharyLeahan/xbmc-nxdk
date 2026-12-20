@@ -2350,7 +2350,7 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   SetProperty("XboxBack", StringUtils::StartsWith(m_vecItems->GetPath(), "consoles://platforms/") &&
                                   !m_vecItems->IsPath(GameSystemsPath) &&
                                   !URIUtils::PathEquals(m_vecItems->GetPath(), m_startDirectory, true)
-                              ? "Consoles" : "Back");
+                              ? "Consoles" : GetProperty("XboxBack").asString());
 
   if (URIUtils::IsProtocol(strDirectory, "xboxgames") || IsGameCollection(strDirectory))
   {
