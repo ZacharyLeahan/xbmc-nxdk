@@ -19,6 +19,7 @@
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
 			<include content="XboxMediaViews">
 				<param name="available" value="Container.Content(gameplatforms)" />
+				<param name="preview" value="yes" />
 				<param name="wall_id" value="561" />
 				<param name="strip_id" value="564" />
 				<param name="list_id" value="565" />
@@ -433,6 +434,13 @@
                 <font>font30</font><align>center</align><aligny>center</aligny>
                 <label>No more games available to install.</label>
             </control>
+			<!-- The wall has no room for a description, so one line runs along the bottom. -->
+			<control type="label">
+				<visible>Control.HasFocus(561) + !System.HasActiveModalDialog</visible>
+				<left>230</left><bottom>0</bottom><width>1130</width><height>74</height><aligny>center</aligny>
+				<font>font25</font><scroll>true</scroll>
+				<label>$INFO[ListItem.Property(Xbox.Status),[COLOR FF90DDF2],[/COLOR]     ]$INFO[ListItem.Property(Xbox.Summary)]</label>
+			</control>
 			<include content="XboxMediaHints">
 				<param name="wall_id" value="561" />
 				<param name="strip_id" value="564" />

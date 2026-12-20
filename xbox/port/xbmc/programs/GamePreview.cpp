@@ -17,6 +17,7 @@
 #include "guilib/GUITexture.h"
 #include "guilib/Texture.h"
 #include "utils/StringUtils.h"
+#include "filesystem/SpecialProtocol.h"
 #include "utils/URIUtils.h"
 #include "windowing/WinSystem.h"
 #include "windowing/GraphicContext.h"
@@ -46,6 +47,8 @@ std::vector<std::string> Candidates(const CFileItem& item)
       paths.push_back(std::move(path));
   };
   auto indexed = [&](const std::string& game, const std::string& trailer) {
+    if (StringUtils::StartsWith(trailer, "special://"))
+      return add(CSpecialProtocol::TranslatePath(trailer));
     const auto dir = URIUtils::GetDirectory(game);
     if (!trailer.empty())
       add(URIUtils::IsDOSPath(trailer) ? trailer : URIUtils::AddFileToFolder(dir, trailer));
@@ -240,6 +243,7 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate, bool smallTile, 
     Clear();
     if (!item) return;
     m_path = item->GetPath();
+    m_backing = !item->m_bIsFolder;
     m_since = Clock::now();
   }
   if (m_frames && m_frames->ended)
@@ -530,7 +534,8 @@ bool CGamePreview::Draw(const std::string& path, const CRect& bounds)
     return CRect(gfx.ScaleFinalXCoord(r.x1,r.y1), gfx.ScaleFinalYCoord(r.x1,r.y1),
                  gfx.ScaleFinalXCoord(r.x2,r.y2), gfx.ScaleFinalYCoord(r.x2,r.y2));
   };
-  CGUITexture::DrawQuad(screen(bounds), 0xff000000);
+  if (m_backing)
+    CGUITexture::DrawQuad(screen(bounds), 0xff000000);
   CGUITexture::DrawQuad(screen(CRect(x,y,x+w,y+h)), 0xffffffff, m_texture.get(), &uv);
   return true;
 }

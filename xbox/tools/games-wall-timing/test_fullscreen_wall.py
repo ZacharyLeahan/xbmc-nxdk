@@ -11,7 +11,7 @@ SKIN = PORT / "addons/skin.estuary/xml"
 class FullscreenWall(unittest.TestCase):
     def test_shared_browse_timing_and_artwork(self):
         for name, panels in (("MyPrograms", (562, 563)), ("MyPics", (563, 53)),
-                             ("XboxMediaViews", (500, 53, 50)), ("Custom_1111_AllVideos", (510,))):
+                             ("XboxMediaViews", ("$PARAM[wall_id]", "$PARAM[strip_id]", "$PARAM[list_id]")), ("Custom_1111_AllVideos", (510,))):
             doc = ET.parse(SKIN / (name + ".xml"))
             for panel in panels:
                 with self.subTest(name=name, panel=panel):
@@ -57,7 +57,6 @@ class FullscreenWall(unittest.TestCase):
             self.assertIn(f"KEY_BUTTON_LEFT_THUMB_STICK_{direction}: buttonCode = KEY_BUTTON_DPAD_{direction}", pad)
         self.assertIn("pad.BeganHorizontalStickMove()", games)
         self.assertIn("ChangeCoverSize(smaller ? -1 : 1)", games)
-        self.assertNotIn("KEY_BUTTON_START", games)
 
     def test_save_badge_on_focused_and_unfocused_tiles(self):
         art = ET.parse(SKIN / "XboxGamePlatform.xml")

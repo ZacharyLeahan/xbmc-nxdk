@@ -426,6 +426,9 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
   {
     if (!action.GetHoldTime())
     {
+#ifdef KODI_XBOX_FFMPEG
+      m_preview.Clear(); // Let the new view's logos load before the ad starts again.
+#endif
       CGUIMessage change(GUI_MSG_CHANGE_VIEW_MODE, GetID(), 0, view == 561 ? 564 : view == 564 ? 565 : 561);
       OnMessage(change);
     }
@@ -483,6 +486,8 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
 const std::string& CGUIWindowPrograms::PreviewPath() const
 {
+  if (m_vecItems->GetContent() == "gameplatforms")
+    return m_preview.Path();
   return m_gameplayOrder.empty() ? m_overviewPath :
          m_gameplayOrder[m_gameplayPosition]->GetPath();
 }
@@ -759,9 +764,13 @@ void CGUIWindowPrograms::FrameMove()
   }
   const int focused = m_viewControl.GetSelectedItem();
   const int control = m_viewControl.GetCurrentControl();
-  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50) && GetFocusedControlID() == control &&
+  const bool consoles = (control == 561 || control == 564 || control == 565) &&
+                        m_vecItems->GetContent() == "gameplatforms" && focused >= 0 &&
+                        focused < m_vecItems->Size() && (*m_vecItems)[focused]->HasProperty("game.preview");
+  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50 || consoles) &&
+                      GetFocusedControlID() == control &&
                       !CServiceBroker::GetPeripherals().IsTriggerDown() &&
-                      IsGameCollection(m_vecItems->GetPath()) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
+                      (consoles || IsGameCollection(m_vecItems->GetPath())) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
                       !wm.HasModalDialog(false) && focused >= 0 && focused < m_vecItems->Size();
   bool smallTile = false;
   if (previewFocused && control == 562)
