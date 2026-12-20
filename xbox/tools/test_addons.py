@@ -66,7 +66,7 @@ def apps():
     published = json.loads((folder / "apps.json").read_text("utf-8"))
     snapshot = json.loads((folder / "xbins-snapshot.json").read_text("utf-8"))
     assert published == build_app_list(snapshot, published["revision"]), "Run tools/build_app_list.py"
-    assert (folder / "apps.json").stat().st_size <= 64 * 1024
+    assert (folder / "apps.json").stat().st_size <= 128 * 1024
     source = (APP / "addons/Apps.cpp").read_text("utf-8")
     assert "refs/heads/main/xbox/catalog/apps.json" in source
     print(f"App list matches its snapshot ({len(published['apps'])} apps).")

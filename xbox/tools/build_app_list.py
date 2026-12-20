@@ -114,6 +114,209 @@ APPS = [
     dict(id="versiondetector", title="Xbox Version Detector", kind="App", names=["xboxversiondetector"], builds=xbins(
         "utilities/Xbox Version Detector", ("1.0", "Xbox-Version-Detector.rar"))),
 ]
+def numbered(folder, *rows, old="_old/"):
+    """Emulator releases. Rows of (version, file), oldest first. A file in Xbins' old folder starts with "~"."""
+    return xbins("emulators/" + folder, *[
+        (version, tuple(n.replace("~", old) for n in (names if isinstance(names, tuple) else (names,))))
+        for version, names in rows])
+
+
+def series(stem, *versions):
+    """The usual case: ~stem1.zip, ~stem2.zip and so on."""
+    return [(str(v).strip("~"), ("~" if str(v).startswith("~") else "") + stem + str(v).strip("~") + ".zip") for v in versions]
+
+
+def emulator(id, title, system, names, builds, **extra):
+    return dict(id=id, title=title, kind="Emulator", system=system, names=names, builds=builds, **extra)
+
+
+def old(*versions):
+    return [f"~{v}" for v in versions]
+
+
+# Recognized by contents, so names only matter for builds nobody has listed.
+# Packs that include games are left out, whoever made them.
+EMULATORS = [
+    emulator("adamx", "AdamX", "ColecoVision", ["adamx", "colecovision"], numbered(
+        "Colecovision/AdamX", *series("adamx_v", *old(1, 2, 3, 4)), ("6", "AdamX_v6.zip"), ("7", "AdamX_v7.zip")), pick=True),
+    emulator("arnoldx", "ArnoldX", "Amstrad CPC", ["arnoldx"], numbered(
+        "amstrad_cpc/arnoldx", *series("arnoldx_v", *old(1, 2, 3), 5), ("6", "ArnoldX_v6.zip")), pick=True),
+    emulator("atari7800x", "Atari7800X", "Atari 7800", ["atari7800"], numbered(
+        "atari7800", *series("atari7800x_v", *old(1, 2, 3, 4), 6), ("7", "Atari7800x_v7.zip")), pick=True),
+    emulator("atarixlbox", "AtariXLBox", "Atari 5200 and XL", ["atarixlbox", "atari5200"], numbered(
+        "atari800_5200", *series("atarixlbox_v", *old(1, 2, 3, 4, 5, 6)), ("9", "Atarixlbox-v9.zip")), pick=True),
+    emulator("blissx", "BlissX", "Intellivision", ["blissx", "intellivision"], numbered(
+        "intellivision/bliss", ("1", "~bliss_xbox_v1.zip"), *series("blissx_v", *old(2, 3, 4, 5, 6, 7), 10),
+        ("11", "Blissx_v11.zip")), pick=True),
+    emulator("bluemsxbox", "BlueMSXBox", "MSX", ["bluemsx"], numbered(
+        "msx/bluemsxbox", *series("bluemsxbox_v", *old(1, 2, 3, 4)), *series("Bluemsxbox_v", *old(5, 6)),
+        ("8", "bluemsxbox_v8.zip"), ("9", "Bluemsxbox_v9.zip")), pick=True),
+    emulator("bochs", "Bochs", "PC", ["bochs"], numbered("x86/bochs", ("1", "bochs_xbox_v1.rar"))),
+    emulator("chip8x", "Chip8X", "CHIP-8", ["chip8x"], numbered(
+        "CHIP8", *series("chip8x_v", *old(1, 2, 3), 4), ("6", "Chip8x_v06.zip")), pick=True),
+    emulator("classic99x", "Classic99X", "TI-99", ["classic99"], numbered(
+        "TI99", *series("classic99x_v", *old(1)), *series("Classic99X_v", 2, 3, 4)), pick=True),
+    emulator("cpx3", "CPX3", "Arcade", ["cpx3"], numbered("CPS3/CPX3", ("1", "~CPX3_v1.zip"), ("10a", "CPX3_v10a.zip"))),
+    emulator("daphnex", "DaphneX", "Laserdisc arcade", ["daphne"], numbered(
+        "Daphne", ("0.91", "~DaphneX.v.0.91.XBINS-DEV/DaphneX_0.91.zip"), ("0.92", "~DaphneX.v.0.92.XBINS-DEV/daphneX_0_92.zip"),
+        ("0.92b", "~DaphneX.v.0.92b.XBINS-DEV/daphneX_0_92b.zip"), ("0.93", "~DaphneX.v.0.93.XBINS-DEV/DaphneX_0_93.zip"),
+        ("0.94", "~DaphneX.v.0.94.XBINS-DEV/DaphneX_V0_94.zip"), ("0.95", "~DaphneX.v.0.95.XBINS-DEV/DaphneX_0_95.zip"),
+        ("0.96", "DaphneX.v.0.96.XBINS-DEV/DaphneX_0_96.zip")), pick=True),
+    emulator("didntxspectrum", "DidntXSpectrum", "ZX Spectrum", ["didntxspectrum"], numbered(
+        "spectrum/DidntXSpectrum", *series("didntxspectrum_v", 1, 2, 3), ("6", "DidntXSpectrum_v6.zip")), pick=True),
+    emulator("dosxbox", "DOSXbox", "DOS", ["dosxbox"], numbered(
+        "x86/dosxbox", *series("dosxbox_v", *old(1, 2, 3), 5, 6, 7, 8, 9, 10, 11, 12, 13)), pick=True),
+    emulator("fceultrax", "FCEUltraX", "NES", ["fceultra"], numbered(
+        "nes/fceu", *series("fceu_nes_xbox_v", *old(1, 2)), *series("fceultra_v", *old(*range(3, 17)), 17))),
+    emulator("finalburnconsoles", "Final Burn Consoles", "Several consoles", ["finalburnconsoles"], numbered(
+        "Final Burn Consoles", ("1.0", "Final Burn Consoles 1.0.rar"), ("1.1", "Final Burn Consoles 1.0 to 1.1.rar"),
+        ("1.2", "Final Burn Consoles 1.0 to 1.2.rar"))),
+    emulator("kegsx", "KegsX", "Apple IIGS", ["kegsx"], numbered(
+        "apple", *series("kegsx_v", *old(1, 2, 3), 4), ("5", "KegsX_v5.rar"), ("5b", "KegsX_v5b.rar"))),
+    emulator("kiemux", "KI-EmuX", "Arcade", ["kiemux"], numbered(
+        "arcade/u64-X", ("beta 2", "~KI_EmuXbeta2.rar"), ("beta 2.1", "KI_EmuXbeta2.1.rar"))),
+    emulator("mameox", "MAMEoX", "Arcade", ["mameox"], numbered(
+        "arcade/MAMEoX", ("0.72.1", "~MAMEoX_v0.72.1b(patched2retail).zip"), ("0.74.1", "~MAMEoX_v0.74.1b_binary.zip"),
+        ("0.76.1", "~MAMEoX_v0.76.1b_binary.zip"), ("0.79.1", "~MAMEoX_v0.79.1b_binary.zip"),
+        ("0.84 b1", "~MAMEoX_v0.84.b1_binary.zip"), ("0.84 b2", "~MAMEoX_v0.84.b2_binary.zip"),
+        ("0.84 b3", ("MAMEoX_v0.84.b3_binary.zip", "MAMEoX_v0.84.b3_updated.zip"))), pick=True),
+    emulator("mednafenxlynx", "MednafenX Lynx", "Atari Lynx", ["mednafenxlynx", "mednafenlynx"], numbered(
+        "lynx/mednafenx_lynx", *series("mednafenx_lynx_v", *old(1, 2, 3, 4)),
+        ("5", ("~mednafenx_lynx_v5.zip", "~mednafenx_lynx_v5_fixed_xbe.zip")), *series("Mednafenx_Lynx_v", 7, 8)), pick=True),
+    emulator("mednafenxnes", "MednafenX NES", "NES", ["mednafenxnes", "mednafennes"], numbered(
+        "nes/mednafenx_nes", *series("mednafenx_nes_v", *old(1, 2, 3, 4, 5, 6, 7, 8)),
+        ("9", ("~mednafenx_nes_v9.zip", "~mednafenx_nes_v9_fixed.zip")), ("15", "mednafenx_nes_v15.zip"),
+        ("16", "MednafenX_Nes_v16.zip")), pick=True),
+    emulator("mednafenxpce", "MednafenX PCE", "PC Engine", ["mednafenxpce", "mednafenpce"], numbered(
+        "pce-tg16/mednafenx_pce", *series("mednafenx_pce_v", *old(1, 2, 3), 4),
+        ("6b15", "Mednafenx_pce_v6b15.zip"), ("6b16", "Mednafenx_pce_v6b16.zip"), ("8", "Mednafenx_pce_v8.zip")), pick=True),
+    emulator("mekax", "MekaX", "Master System", ["mekax", "mastersystem"], numbered(
+        "sms/MekaX", ("1", "~mekax_v1.zip"), ("2", "mekax_v2.zip"), ("4", "MekaX-v4.zip")), pick=True),
+    emulator("messtrex", "MessTrex", "Vectrex", ["messtrex"], numbered(
+        "vectrex/MessTrex", ("4", "MessTrex_v4.zip")), pick=True),
+    emulator("neogenesis", "NeoGenesis", "Genesis", ["neogenesis"], numbered(
+        "genesis/neogenesis", *series("neogenesis_v", *old(*range(1, 24)), 25), ("26", "Neogenesis_v26.zip")), pick=True),
+    emulator("neogensplusgx", "NeoGensPlusGX", "Sega CD", ["neogensplusgx"], numbered(
+        "genesis/NeoGensPlusGX", ("2", "NeoGensPlusGX_v2.zip")), pick=True),
+    emulator("neopopx", "NeoPopX", "Neo Geo Pocket", ["neopopx"], numbered(
+        "ngp/neopopx_xport", ("1", "~neopop_ngpc_xbox_v1.zip"), *series("neopopx_v", *old(2, 3, 4), 5),
+        ("7", "Neopopx_v7.zip")), pick=True),
+    emulator("nestopiax", "NestopiaX", "NES", ["nestopiax"], numbered(
+        "nes/NestopiaX", ("1.2", "NestopiaX 1.2.zip"), ("1.3", "NestopiaX 1.3.zip"))),
+    emulator("odysseyx", "OdysseyX", "Odyssey 2", ["odysseyx", "odyssey2"], numbered(
+        "odyssey/odysseyx", *series("odysseyx_v", *old(1), 2), ("4", "Odysseyx_v4.zip")), pick=True),
+    emulator("pcsxbox", "PCSXbox", "PlayStation", ["pcsxbox"], numbered(
+        "psx/pcsxbox", ("1", "~pcsxbox__v1.zip"), ("2", "~pcsxbox_v2_xbe_only.zip"), ("3", "~pcsxbox_v3_xbe_only.zip"),
+        *series("pcsxbox_v", *old(*range(4, 21))),
+        ("21", ("PcsXbox V21b4 (Redux).zip", "PcsXbox V21 (Redux).zip")), ("22b25", "PcsXbox V22b25.zip"),
+        ("25", "PcsXbox V25.zip")), pick=True),
+    emulator("pokemonminix", "PokemonMiniX", "Pokemon Mini", ["pokemonmini"], numbered(
+        "PokemonMini", *series("pokemonminix_v", *old(1), 2), ("4", "Pokemonminix_v4.zip")), pick=True),
+    emulator("retroarch", "RetroArch", "Several consoles", ["retroarch"], numbered(
+        "RetroArch", *[(v, f"~retroarch-xbox1-v{v}.zip") for v in ("0.9.7", "0.9.8", "0.9.8.4", "0.9.9", "1.0.0.1", "1.0.0.2")],
+        ("1.7.1", "~RetroArch-1.7.1.zip"), ("1.7.2", "RetroArch-1.7.2.zip"), old="old/"), pick=True),
+    emulator("sarienx", "SarienX", "Sierra adventures", ["sarienx"], numbered("sierra", ("1", "SarienX.rar"))),
+    emulator("snes9xbox", "Snes9xBox", "SNES", ["snes9x"], numbered(
+        "snes/Snes9XBox", *series("snes9xbox_v", *old(1, 2)), ("3", "~Snes9xbox_V3.zip"), ("4", "Snes9xbox_V4.zip"),
+        ("6b08", "Snes9xbox_v6b08.zip"), ("6", "Snes9xbox_V6.zip")), pick=True),
+    emulator("softvmux", "SoftVMUX", "Dreamcast VMU", ["softvmux"], numbered(
+        "VMU", *series("softvmux_v", *old(1), 2, 3), ("4", "Softvmux_v4.zip")), pick=True),
+    emulator("supervisionx", "SuperVisionX", "Watara Supervision", ["supervisionx"], numbered(
+        "SuperVision", *series("supervisionx_v", *old(1, 2), 3, 4), ("5", "Supervisionx_v5.zip")), pick=True),
+    emulator("surreal64", "Surreal64 CE", "Nintendo 64", ["surreal64"], numbered(
+        "N64/Surreal64/Surreal64_CE", ("B5.3", "~Surreal64_XXX_CE_B5.3.zip"), ("B5.31", "~Surreal64_XXX_CE_B5.31.zip"),
+        ("B5.4", "~Surreal64_XXX_CE_B5.4.rar"), ("B5.5", "~Surreal64 CE B5.5.7z"), ("B5.51", "~Surreal64 CE B5.51.7z"),
+        ("B6.0", "Surreal64CE B6.0.7z"))),
+    emulator("vice20x", "Vice20X", "VIC-20", ["vice20"], numbered(
+        "vic20", *series("vice20x_v", *old(1, 2, 3, 4), 5, 6), ("7", "Vice20x_v7.zip")), pick=True),
+    emulator("vice64x", "Vice64X", "Commodore 64", ["vice64"], numbered(
+        "c64/vice64x", *series("vice64x_v", *old(1, 2)), ("3", ("~vice64x_v3.zip", "~vice64x_v3_xbe_only.zip")),
+        *series("vice64x_v", *old(4, 5, 6, 7), 8), ("15", "Vice64X_v15.zip")), pick=True),
+    emulator("vicepetx", "VicePETX", "Commodore PET", ["vicepet"], numbered(
+        "PET", *series("vicepetx_v", *old(1, 2, 3), 4, 5), ("7", "Vicepetx_v7.zip")), pick=True),
+    emulator("virtualboyx", "VirtualBoyX", "Virtual Boy", ["virtualboyx"], numbered(
+        "Virtual Boy", *series("virtualboyx_v", *old(1), 2, 3), ("4", "Virtualboyx_v4.zip")), pick=True),
+    emulator("winstonx", "WinSTonX", "Atari ST", ["winstonx"], numbered(
+        "atari_st/winstonx", *series("winston_xbox_v", *old(1, 2)), *series("winstonx_v", *old(3, 4, 5, 6, 7), 9),
+        ("9b06", "WinstonX_v9b06.zip")), pick=True),
+    emulator("winuaex", "WinUAEX", "Amiga", ["winuaex"], numbered(
+        "amiga/winuaex", *series("winuaex_v", *old(*range(1, 13), 14, 15, 16), 17, 18)), pick=True),
+    emulator("wonderswanx", "WonderSwanX", "WonderSwan", ["wonderswanx"], numbered(
+        "wonderswan/wonderswanx", *series("wonderswanx_v", *old(1, 2, 3), 4, 5), ("6", "Wonderswanx_v6.zip")), pick=True),
+    emulator("x68000x", "X68000X", "Sharp X68000", ["x68000x"], numbered(
+        "x68000/x68000x", *series("x68000x_v", *old(1, 2, 3), 4, 5), ("7", "X68000X_v7.zip"), old="old_/"), pick=True),
+    emulator("xboyadvance", "XBoyAdvance", "Game Boy Advance", ["xboyadvance", "gameboyadvanceemulator"], numbered(
+        "gba/Xboyadvance", *series("xboyadvance_v", *old(*range(1, 23)), 24), ("26", "Xboyadvance_v26.zip")), pick=True),
+    emulator("xmac", "XMac", "Macintosh", ["xmac"], numbered(
+        "mac plus", ("beta 1", "~xmacb1.rar"), ("beta 2", "xmacb2.rar"))),
+    emulator("xneoraine", "XNeoRaine", "Neo Geo CD", ["xneoraine"], numbered("xNeoRaine", ("1", "xNeoRaine.rar"))),
+    emulator("xraine", "XRaine", "Arcade", ["xraine"], numbered("arcade/xRaine", ("1", "xRaine.rar"))),
+    emulator("xthom", "XThom", "Thomson TO7", ["xthom"], numbered("thomson to7-70", ("beta 0.2", "xthombeta0_2.rar"))),
+    emulator("xvectrex", "XVectrex", "Vectrex", ["xvectrex"], numbered("vectrex/Xvectrex", ("beta 1", "XVectrexb1.rar"))),
+    emulator("xzx81", "XZX81", "Sinclair ZX81", ["xzx81"], numbered(
+        "zx81/Xzx81", ("beta 1", "~Xzx81b1.rar"), ("beta 2", "Xzx81b2.rar"))),
+    emulator("yabause", "Yabause CE", "Saturn", ["yabause"], numbered(
+        "Sega Saturn", ("A1.0", "Yabause_CE_PUBLIC_A1.0.7z"))),
+    emulator("z26x", "Z26X", "Atari 2600", ["z26x"], numbered(
+        "2600/z26", ("1", "~z26_atari2600_xbox_v1.zip"), *series("z26x_v", *old(2, 3, 4, 5), 7), ("8", "Z26x_v8.zip")), pick=True),
+    emulator("zsnexbox", "ZsnexBox", "SNES", ["zsnexbox"], numbered(
+        "snes/ZsnexBox", *[(v, f"~ZsnexBox {v}.zip") for v in ("2.5", "2.6", "2.7", "2.8", "2.9", "2.92", "2.97", "2.98")],
+        ("2.99", "~ZsnexBox 2.99.rar"), ("3.3", "~ZsnexBox 3.3.7z"), ("3.4", "~ZsnexBox 3.4.7z"),
+        ("3.5", "~ZsnexBox 3.5.7z"), ("3.6", "~ZsnexBox 3.5 to 3.6 upgrade.7z"), ("3.7", "ZsnexBox 3.7.rar"))),
+    emulator("3dox", "3DOx", "3DO", ["3dox"], numbered(
+        "3do", ("0.699", "3dox.alpha.0.699.zip"), ("0.702", "3dox.alpha.0.702.zip")), pick=True),
+]
+
+def download(space, launcher="default.xbe", **extra):
+    return dict(source="Xbins", launcher=launcher, space=space, **extra)
+
+
+# Releases Omega can unpack: ZIPs whose folder, launcher, size and file names were
+# checked. Space is the ZIP plus every file in 16 KB steps. Games inside are skipped.
+EMULATOR_GETS = {
+    "adamx": download(53362688),
+    "arnoldx": download(52707328),
+    "atari7800x": download(56459264),
+    "atarixlbox": download(112017408),
+    "blissx": download(91848704),
+    "bluemsxbox": download(71286784),
+    "chip8x": download(61898752),
+    "classic99x": download(52445184),
+    "cpx3": download(3145728),
+    "daphnex": download(15433728, launcher="daphne_xbox.xbe"),
+    "didntxspectrum": download(74842112),
+    "dosxbox": download(5865472),
+    "fceultrax": download(10256384),
+    "mameox": download(52871168, root="MAMEoX_v0.84.b3_Lightgun"),
+    "mednafenxlynx": download(61915136),
+    "mednafenxnes": download(75022336),
+    "mednafenxpce": download(85999616),
+    "mekax": download(74186752),
+    "messtrex": download(54345728, skip=["roms/"]),
+    "neogenesis": download(119652352),
+    "neogensplusgx": download(127008768),
+    "neopopx": download(40976384),
+    "nestopiax": download(164626432, root="NestopiaX 1.3"),
+    "odysseyx": download(89260032),
+    "pcsxbox": download(90046464),
+    "pokemonminix": download(65241088),
+    "retroarch": download(154959872),
+    "snes9xbox": download(100745216),
+    "softvmux": download(73203712, skip=["vmuroms/PACMAN.VMS", "vmuroms/TETRIS.VMS"]),
+    "supervisionx": download(91815936),
+    "vice20x": download(56573952),
+    "vice64x": download(246185984, skip=["gamebase/games/", "gamebase/music/"]),
+    "vicepetx": download(56885248, skip=["petgames/petgms02.zip"]),
+    "virtualboyx": download(53854208),
+    "winstonx": download(39518208),
+    "winuaex": download(117309440),
+    "wonderswanx": download(108331008),
+    "x68000x": download(51118080),
+    "xboyadvance": download(110919680),
+    "z26x": download(72040448, skip=["a26roms/advnture.bin"]),
+    "3dox": download(1622016, root="3dox"),
+}
+
 # Bundled helpers that other apps ship too. They never identify an app.
 HELPERS = {"migrate-clean.xbe", "updater.xbe"}
 
@@ -127,12 +330,15 @@ def prints(xbes):
 def build(snapshot, revision):
     files = {row["path"]: row for row in snapshot["files"]}
     result, owners = [], {}
-    for spec in APPS:
+    for spec in APPS + EMULATORS:
         builds, latest = [], None
         for version, names in spec["builds"]:
             rows = [files[name] for name in names]
             latest = dict(rows[-1], url=XBINS.format_map(rows[-1]) if rows[-1].get("id") else "")
-            builds.append([version, prints([x for row in rows for x in row["xbes"]])])
+            xbes = [x for row in rows for x in row["xbes"]]
+            if spec["kind"] == "Emulator":  # These share cores and tools. Only the file that starts them counts.
+                xbes = [x for x in xbes if x["file"].rsplit("/", 1)[-1].lower() == "default.xbe"] or xbes
+            builds.append([version, prints(xbes)])
         for row in snapshot["other_sources"]:  # Listed oldest first by the snapshot.
             if row["app"] == spec.get("maker"):
                 latest = row
@@ -146,13 +352,13 @@ def build(snapshot, revision):
                     raise ValueError(f"{spec['id']} {version} and {owner[0]} share a launcher")
                 if owner[1] != rank:
                     rows.remove(row)
-        entry = {key: spec[key] for key in ("id", "title", "kind", "names")}
+        entry = {key: spec[key] for key in ("id", "title", "kind", "system", "pick", "names") if key in spec}
         entry["builds"] = [row for row in builds if row[1]]
         if entry["builds"][-1][0] != builds[-1][0]:
             raise ValueError(f"{spec['id']} has no launcher for its latest release")
-        if "get" in spec:
-            get = spec["get"]
-            path = f"{get['root']}/{get['launcher']}"
+        get = spec.get("get") or EMULATOR_GETS.get(spec["id"])
+        if get:
+            path = "/".join(part for part in (get.get("root"), get["launcher"]) if part)
             launcher = next(x for x in latest["xbes"] if x["file"] == path)
             if not latest["url"].startswith("https://") or not latest["sha256"]:
                 raise ValueError(f"{spec['id']} has no verified download")

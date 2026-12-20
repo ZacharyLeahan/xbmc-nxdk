@@ -7,6 +7,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -15,7 +16,7 @@
 // Xbox. Free of Kodi and Xbox calls so the host tests run the shipped logic.
 namespace KODI::Xbox::Apps
 {
-constexpr size_t listLimit = 64 * 1024;
+constexpr size_t listLimit = 128 * 1024;
 
 struct Fingerprint
 {
@@ -28,16 +29,20 @@ struct Build
 };
 struct Download
 {
-  std::string source, root, launcher, url, sha256, launcherSha256;
-  uint32_t bytes{}, space{}; // Space holds the ZIP and everything in it.
+  std::string source, root, launcher, url, sha256, launcherSha256; // No root: files at the top of the ZIP.
+  std::vector<std::string> skip; // Bundled games that are left out: a file, or a folder ending in "/".
+  uint32_t bytes{}, space{};     // Space holds the ZIP and everything in it.
 };
 struct App
 {
   std::string id, title, kind;
+  std::string system; // What an emulator plays, such as "SNES". Empty for the rest.
+  bool pick{};        // The one to suggest for its system.
   std::vector<std::string> names; // Normalized folder-name prefixes.
   std::vector<Build> builds;      // Oldest first.
   std::optional<Download> get;
   const std::string& Latest() const { return builds.back().version; }
+  bool Emulator() const { return !system.empty(); }
 };
 struct Catalog
 {
@@ -114,6 +119,10 @@ inline Catalog Parse(const std::string& body)
     check(app.id == Normalize(app.id) && ids.insert(app.id).second);
     app.title = name(row.at("title"));
     app.kind = text(row.at("kind"), 16);
+    if (row.contains("system"))
+      app.system = name(row.at("system"));
+    check(app.Emulator() == (app.kind == "Emulator"));
+    app.pick = row.value("pick", false);
     for (const auto& value : row.at("names"))
     {
       app.names.push_back(text(value, 42));
@@ -139,7 +148,11 @@ inline Catalog Parse(const std::string& body)
       const auto& value = row.at("get");
       Download get;
       get.source = text(value.at("source"), 24);
-      get.root = name(value.at("root"));
+      if (value.contains("root"))
+        get.root = name(value.at("root"));
+      for (const auto& row : value.value("skip", nlohmann::json::array()))
+        get.skip.push_back(text(row, 96));
+      check(get.skip.size() <= 16);
       get.launcher = name(value.at("launcher"));
       get.url = text(value.at("url"), 256);
       check(get.url.rfind("https://", 0) == 0);
@@ -175,6 +188,7 @@ struct Folder
 {
   std::string path, launcher; // "E:\\Dash\\Avalaunch", "default.xbe"
   std::vector<File> files;
+  bool emulators{}; // Found in an Emulators folder.
   // Filled in by Compare. The pointer is valid while its catalog is.
   const App* app{};
   int rank{-1};
@@ -183,7 +197,46 @@ struct Folder
   {
     return app && rank >= 0 ? app->builds[rank].version : std::string{};
   }
+  bool Emulator() const { return emulators || (app && app->Emulator()); }
 };
+
+// A ZIP entry's path with every name made to fit an Xbox drive: 42 characters,
+// and none the kernel refuses. Empty if the path tries to leave its folder.
+inline std::string DrivePath(const std::string& path)
+{
+  std::string result;
+  for (size_t start = 0; start < path.size();)
+  {
+    const size_t slash = std::min(path.find('/', start), path.size());
+    auto part = path.substr(start, slash - start);
+    if (part.empty() || part == "." || part == ".." || part.find('\\') != std::string::npos)
+      return {};
+    for (auto& c : part)
+      if (static_cast<unsigned char>(c) < 32 || static_cast<unsigned char>(c) > 126 ||
+          std::string_view("\"*+,:;<=>?|").find(c) != std::string_view::npos)
+        c = '_';
+    if (part.size() > 42)
+    {
+      const auto dot = part.rfind('.');
+      const auto extension =
+          dot != std::string::npos && part.size() - dot <= 5 ? part.substr(dot) : std::string{};
+      part = part.substr(0, 42 - extension.size()) + extension;
+    }
+    result += part;
+    if (slash < path.size())
+      result += '/';
+    start = slash + 1;
+  }
+  return result;
+}
+
+inline bool Skipped(const std::vector<std::string>& skip, const std::string& path)
+{
+  return std::any_of(skip.begin(), skip.end(), [&](const std::string& row) {
+    return row.back() == '/' ? path.size() > row.size() && path.compare(0, row.size(), row) == 0
+                             : path == row;
+  });
+}
 
 inline std::string FolderName(const std::string& path)
 {

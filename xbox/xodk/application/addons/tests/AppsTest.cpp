@@ -107,6 +107,33 @@ int main(int argc, char** argv)
          "stub launcher");
   Expect(folders[1].status == Status::Unlisted, "a bundled tool does not rename the app");
 
+  // Emulators are told apart from apps by the list, or by the folder they sit in.
+  const auto& snes = *list.Find("snes9xbox");
+  folders = {In("F:\\Apps\\Snes", {Copy(snes, 0)}), In("F:\\Emulators\\My Pack", {changed}),
+             In("E:\\Dash\\LithiumX", {Copy(lithium, newest)})};
+  folders[1].emulators = true;
+  Compare(list, folders);
+  Expect(folders[0].Emulator() && folders[0].status == Status::Update && folders[0].app->system == "SNES",
+         "emulator in Apps");
+  Expect(folders[1].Emulator() && folders[1].status == Status::Unlisted, "unknown emulator");
+  Expect(!folders[2].Emulator(), "a dashboard is not an emulator");
+  std::set<std::string> offered, suggested;
+  for (const auto& app : list.apps)
+    if (app.get && app.Emulator())
+    {
+      offered.insert(app.system);
+      Expect(!app.pick || suggested.insert(app.system).second, "one suggestion per system");
+    }
+  Expect(offered.size() > 20 && offered == suggested, "every system offered has a suggestion");
+
+  Expect(DrivePath("Synopsis/Arkanoid II [128k].txt") == "Synopsis/Arkanoid II [128k].txt", "a name that fits");
+  Expect(DrivePath("a/Where in the world is Carmen SandiegoSandiego.txt") ==
+             "a/Where in the world is Carmen SandiegoS.txt", "a long name keeps its ending");
+  Expect(DrivePath("roms/Ant, The+1.bin") == "roms/Ant_ The_1.bin", "characters the drive refuses");
+  Expect(Skipped({"roms/"}, "roms/a.bin") && !Skipped({"roms/"}, "roms/") && !Skipped({"roms/"}, "roms2/a.bin") &&
+             Skipped({"a/b.bin"}, "a/b.bin") && !Skipped({"a/b.bin"}, "a/b.bin2"), "bundled games");
+  Expect(DrivePath("../default.xbe").empty() && DrivePath("/a").empty() && DrivePath("a\\b").empty(), "leaving the folder");
+
   const File a{"a.xbe", 0, 0, false}, b{"b.xbe", 0, 0, false}, start{"Default.xbe", 0, 0, false};
   Expect(PickLauncher(std::vector<File>{a, b}).empty(), "ambiguous folder is not listed");
   Expect(PickLauncher(std::vector<File>{a}) == "a.xbe", "lone launcher");
@@ -121,6 +148,8 @@ int main(int argc, char** argv)
   Expect(Refused(Edit(body, "\"title\":\"LithiumX\"", "\"title\":\"..\\\\..\\\\C\"")), "path in a title");
   Expect(Refused(Edit(body, "\"title\":\"LithiumX\"", "\"title\":\"\\u0001\"")), "control character");
   Expect(Refused(Edit(body, "\"id\":\"lithiumx\"", "\"id\":\"avalaunch\"")), "duplicate app");
+  Expect(Refused(Edit(body, "\"system\":\"SNES\"", "\"system\":\"..\\\\..\"")), "path in a system");
+  Expect(Refused(Edit(body, "\"system\":\"SNES\",", "")), "emulator without a system");
   Expect(Refused(Edit(body, "\"sha256\":\"9ab1", "\"sha256\":\"ZZZZ")), "bad checksum");
 
   if (!failures)

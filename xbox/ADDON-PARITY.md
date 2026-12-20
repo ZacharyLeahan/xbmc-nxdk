@@ -12,14 +12,19 @@ Use native equivalents or compatible resources until a runtime is verified.
 
 **Home → Apps** lists the dashboards and tools on the Xbox. If you play it, it
 belongs in Play. If you use it, it belongs here. Omega looks one level down in
-Apps, Applications, Dash and Dashboards on E, F and G. The folder holding the
+Apps, Applications, Dash, Dashboards and Emulators on E, F and G. The folder holding the
 boot dashboard is left alone.
 
 - **Update to 0.75.0** means a known older release. Press **A** to open the app or
   get the update. The first time Omega finds one it also shows a notification.
 - **Older version** means a newer copy is already on the Xbox.
 - A build Omega doesn't recognize is never called out of date.
-- **Get apps** offers the ones it can download. **White** can hide an update.
+- **Get apps** offers the ones it can download, as Emulators, Dashboards and Tools. **White** can hide an update.
+- **Emulators** opens the installed ones. They only join the main Apps page when
+  there is an update. **Get apps → Emulators** goes by system and suggests one for
+  each. Games are never included, and packs that contain them are not listed.
+- A newer emulator goes in its own folder, so games, saves and settings stay with
+  the old one. The Games section keeps using the emulator it already starts.
 
 An update downloads over HTTPS, must match a pinned SHA-256 and is unpacked into a
 new folder named after its version. It appears in one step at the end. Nothing is
