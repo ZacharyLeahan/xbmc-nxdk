@@ -1531,7 +1531,10 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       // use a bordered texture if we have <bordersize> or <bordertexture> specified.
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
       // List layouts create their children with parent ID zero. The skin opts in per image.
-      if ((parentID == WINDOW_PROGRAMS || insideContainer) && pControlNode->FirstChildElement("gamepreview"))
+      // Shared views pass "no" in the sections that have no clips.
+      std::string gamePreview;
+      if ((parentID == WINDOW_PROGRAMS || insideContainer) &&
+          XMLUtils::GetString(pControlNode, "gamepreview", gamePreview) && gamePreview != "no")
         control = new CGameCoverImage(parentID, id, posX, posY, width, height, texture);
       else
 #endif

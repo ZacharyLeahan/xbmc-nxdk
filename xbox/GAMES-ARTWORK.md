@@ -32,6 +32,18 @@ The summary counts games, readable thumbnails, directly playable previews, previ
 
 Automatic matching searches each platform’s `videos` and `boxart` folders under installed XBMC-Emustation media packs on E, F and G. The audit also follows recognized system folders referenced by the current catalog for relocated packs. Omega stores accepted clip and cover choices in the profile’s `Database/GamePreviewChoices.db`. The single-game **Find missing preview** action also lets you browse to a local clip manually.
 
+## Play a startup sequence or TV ad for a console
+
+**Play → Consoles** describes each system. It can also play a clip on the selected tile,
+such as the console's startup sequence followed by a TV ad. Put one MP4 per console in
+`console-intros` inside the active profile, named after the tile: `Xbox.mp4`,
+`Super Nintendo.mp4`, `Nintendo (NES).mp4`. A console without a clip keeps its logo.
+
+Omega doesn't include any clips because they belong to their owners. H.264 at 320x240
+(or 360x202 for widescreen), 25 frames per second and about 450 kbit/s, with stereo AAC,
+plays smoothly and takes roughly 2 MB per minute of video. The clips follow the same
+preview and preview sound settings as games.
+
 ## Prepare or audit a library
 
 Run the tools from a PC with Python 3. Image preparation and verification also require Pillow. FTP tools prompt for the password or read it from the XBOX_FTP_PASSWORD environment variable.

@@ -41,7 +41,10 @@
         </control>
     </include>
     <include name="XboxListDetails">
+        <param name="preview">no</param>
+        <definition>
         <control type="image">
+            <gamepreview>$PARAM[preview]</gamepreview>
             <left>810</left><width>990</width><height>478</height><aspectratio>keep</aspectratio>
             <texture background="true">$VAR[XboxMediaArt]</texture>
         </control>
@@ -53,10 +56,14 @@
             <left>810</left><top>566</top><width>990</width><height>270</height><font>font27</font>
             <label>$VAR[XboxMediaDetails]</label><autoscroll delay="6500" time="3000" repeat="8000">true</autoscroll>
         </control>
+        </definition>
     </include>
 
     <include name="XboxWallTile">
+        <param name="preview">no</param>
+        <definition>
         <control type="image">
+            <gamepreview>$PARAM[preview]</gamepreview>
             <top>0</top><left>6</left><width>$PARAM[artwidth]</width><height>$PARAM[top]</height>
             <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
         </control>
@@ -69,8 +76,11 @@
             <align>center</align><aligny>center</aligny><font>$PARAM[font]</font><scroll>$PARAM[scroll]</scroll>
             <label>$VAR[XboxMediaLabel]</label>
         </control>
+        </definition>
     </include>
     <include name="XboxWallPair">
+        <param name="preview">no</param>
+        <definition>
         <itemlayout width="$PARAM[width]" height="$PARAM[height]" condition="$PARAM[condition]">
             <include content="XboxWallTile">
                 <param name="highlight" value="99101C26"/><param name="scroll" value="false"/>
@@ -84,6 +94,7 @@
         <focusedlayout width="$PARAM[width]" height="$PARAM[height]" condition="$PARAM[condition]">
             <include content="XboxWallTile">
                 <param name="highlight" value="button_focus"/><param name="scroll" value="true"/>
+                <param name="preview" value="$PARAM[preview]"/>
                 <param name="artwidth" value="$PARAM[artwidth]"/>
                 <param name="textwidth" value="$PARAM[textwidth]"/>
                 <param name="top" value="$PARAM[top]"/>
@@ -91,6 +102,7 @@
                 <param name="font" value="$PARAM[font]"/>
             </include>
         </focusedlayout>
+        </definition>
     </include>
     <include name="XboxPosterWalls">
     <include content="XboxWallPair">
@@ -118,6 +130,7 @@
     <!-- Apps shares its window with the add-on lists, so it names its own list ID and when these views are available. -->
     <include name="XboxMediaViews">
         <param name="available">true</param>
+        <param name="preview">no</param>
         <param name="wall_id">500</param>
         <param name="strip_id">53</param>
         <param name="list_id">50</param>
@@ -129,6 +142,7 @@
             <onleft>9000</onleft><onright>$PARAM[wall_id]</onright><onup>$PARAM[wall_id]</onup><ondown>$PARAM[wall_id]</ondown>
     <include content="XboxWallPair">
         <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),small) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Window.IsActive(programs) | Container.Content(episodes)]" />
+        <param name="preview" value="$PARAM[preview]" />
         <param name="width" value="200" /><param name="height" value="168" />
         <param name="artwidth" value="188" /><param name="textwidth" value="180" />
         <param name="top" value="124" /><param name="bar" value="38" />
@@ -136,6 +150,7 @@
     </include>
     <include content="XboxWallPair">
         <param name="condition" value="!String.IsEqual(Window.Property(XboxMediaSize),small) + !String.IsEqual(Window.Property(XboxMediaSize),large) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Window.IsActive(programs) | Container.Content(episodes)]" />
+        <param name="preview" value="$PARAM[preview]" />
         <param name="width" value="300" /><param name="height" value="280" />
         <param name="artwidth" value="288" /><param name="textwidth" value="280" />
         <param name="top" value="222" /><param name="bar" value="52" />
@@ -143,6 +158,7 @@
     </include>
     <include content="XboxWallPair">
         <param name="condition" value="String.IsEqual(Window.Property(XboxMediaSize),large) + [Window.IsActive(music) | Window.IsActive(addonbrowser) | Window.IsActive(programs) | Container.Content(episodes)]" />
+        <param name="preview" value="$PARAM[preview]" />
         <param name="width" value="450" /><param name="height" value="420" />
         <param name="artwidth" value="438" /><param name="textwidth" value="430" />
         <param name="top" value="362" /><param name="bar" value="52" />
@@ -170,6 +186,7 @@
             </itemlayout>
             <focusedlayout width="360" height="840">
                 <control type="image">
+                    <gamepreview>$PARAM[preview]</gamepreview>
                     <top>240</top><left>10</left><width>340</width><height>512</height>
                     <aspectratio>keep</aspectratio><texture background="true">$VAR[XboxMediaArt]</texture>
                 </control>
@@ -202,7 +219,7 @@
         </control>
         <control type="group">
             <left>60</left><top>136</top><visible>Control.IsVisible($PARAM[list_id])</visible>
-            <include>XboxListDetails</include>
+            <include content="XboxListDetails"><param name="preview" value="$PARAM[preview]" /></include>
         </control>
         </definition>
     </include>

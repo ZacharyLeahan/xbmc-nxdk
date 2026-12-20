@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SnesLibrary.h"
+
+#include "ConsoleIntros.h"
 #include "GameWallIndex.h"
 
 #include "guilib/WindowIDs.h"
@@ -974,7 +976,11 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         auto item = std::make_shared<CFileItem>(GameSystemsPath + child + "/", true);
         item->SetLabel(label);
         item->SetLabelPreformatted(true);
-        if (system) item->SetProperty("game.platform", label);
+        if (system)
+        {
+          item->SetProperty("game.platform", label);
+          AddConsoleIntro(*item, label);
+        }
         else
         {
           item->SetSpecialSort(SortSpecialOnTop);

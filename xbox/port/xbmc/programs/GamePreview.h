@@ -29,6 +29,7 @@ public:
     return m_frames && !m_frames->ended && path == m_path ? m_frames->serial.load() : 0;
   }
   void Clear();
+  const std::string& Path() const { return m_path; }
   static std::vector<std::string> CandidatePaths(const CFileItem& item);
   static bool Thumbnail(const std::string& path, const std::string& target);
   static bool CanDecode(const std::string& path);
@@ -53,6 +54,7 @@ private:
   SDL_AudioStream* m_audio{};
   std::vector<float> m_samples;
   std::string m_path;
+  bool m_backing{true}; // Black bars cover the art behind a game, not a console.
   std::chrono::steady_clock::time_point m_since;
   std::shared_ptr<Frames> m_frames;
   std::unique_ptr<CTexture> m_texture;
