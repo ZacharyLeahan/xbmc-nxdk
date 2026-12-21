@@ -9,6 +9,32 @@
 #include "GUIWindowManager.h"
 #ifdef KODI_XODK_APPLICATION
 #include "platform/xbox/filesystem/SnesLibrary.h"
+
+#include <chrono>
+
+namespace
+{
+// How long a window takes to open, as the user sees it: from the request to the first drawn frame showing it with
+// no busy dialog, and the busiest GUI loop (Process plus Render) in the two seconds after, which is how long input
+// can wait while artwork loads. Gaps between drawn frames are not used: Omega skips drawing a still screen.
+// One log line per open.
+struct OpenTimer
+{
+  using Clock = std::chrono::steady_clock;
+  int window{-1};
+  std::string path;
+  Clock::time_point start, shown;
+  Clock::duration process{};
+  double longestMs{0};
+  bool isShown{false};
+};
+OpenTimer openTimer;
+
+double Milliseconds(OpenTimer::Clock::duration d)
+{
+  return std::chrono::duration<double, std::milli>(d).count();
+}
+} // namespace
 #endif
 
 #include "GUIAudioManager.h"
@@ -718,6 +744,14 @@ void CGUIWindowManager::ActivateWindow_Internal(int iWindowID, const std::vector
 
   // debug
   CLog::Log(LOGDEBUG, "Activating window ID: {}", iWindowID);
+#ifdef KODI_XODK_APPLICATION
+  {
+    openTimer = {};
+    openTimer.window = iWindowID;
+    openTimer.path = params.empty() ? "" : params[0];
+    openTimer.start = OpenTimer::Clock::now();
+  }
+#endif
 
   // make sure we check mediasources from home
   if (GetActiveWindow() == WINDOW_HOME)
@@ -1118,6 +1152,20 @@ void CGUIWindowManager::Process(unsigned int currentTime)
   std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
 
   m_dirtyregions.clear();
+#ifdef KODI_XODK_APPLICATION
+  struct ProcessTime
+  {
+    OpenTimer::Clock::time_point begin = OpenTimer::Clock::now();
+    ProcessTime()
+    {
+      // A loop that drew nothing ends here.
+      if (openTimer.isShown)
+        openTimer.longestMs = std::max(openTimer.longestMs, Milliseconds(openTimer.process));
+      openTimer.process = {};
+    }
+    ~ProcessTime() { openTimer.process = OpenTimer::Clock::now() - begin; }
+  } processTime;
+#endif
 
   CGUIWindow* pWindow = GetWindow(GetActiveWindow());
   if (pWindow)
@@ -1199,6 +1247,9 @@ bool CGUIWindowManager::Render()
   CSingleExit lock(CServiceBroker::GetWinSystem()->GetGfxContext());
 
   CDirtyRegionList dirtyRegions = m_tracker.GetDirtyRegions();
+#ifdef KODI_XODK_APPLICATION
+  const auto renderStart = OpenTimer::Clock::now();
+#endif
 
   bool hasRendered = false;
   // If we visualize the regions we will always render the entire viewport
@@ -1239,6 +1290,21 @@ bool CGUIWindowManager::Render()
       CGUITexture::DrawQuad(i, 0x4c00ff00);
   }
 
+#ifdef KODI_XODK_APPLICATION
+  if (openTimer.window >= 0)
+  {
+    const auto now = OpenTimer::Clock::now();
+    if (openTimer.isShown)
+      openTimer.longestMs =
+          std::max(openTimer.longestMs, Milliseconds(openTimer.process + (now - renderStart)));
+    else if (hasRendered && GetActiveWindow() == openTimer.window && !IsWindowActive(WINDOW_DIALOG_BUSY))
+    {
+      openTimer.isShown = true;
+      openTimer.shown = now;
+    }
+    openTimer.process = {};
+  }
+#endif
   return hasRendered;
 }
 
@@ -1284,6 +1350,14 @@ void CGUIWindowManager::FrameMove()
   const int activeWindow = GetActiveWindow();
 #ifdef KODI_XODK_APPLICATION
   CheckHomeGameCollection(activeWindow);
+  if (openTimer.window >= 0 && openTimer.isShown &&
+      OpenTimer::Clock::now() - openTimer.shown > std::chrono::seconds(2))
+  {
+    CLog::Log(LOGNOTICE, "Window {} {} opened in {:.0f} ms, busiest GUI loop in the next 2 s {:.0f} ms",
+              openTimer.window, openTimer.path, Milliseconds(openTimer.shown - openTimer.start),
+              openTimer.longestMs);
+    openTimer.window = -1;
+  }
 #endif
   CGUIWindow* pWindow = GetWindow(activeWindow);
   if (pWindow)
@@ -1717,16 +1791,14 @@ void CGUIWindowManager::CloseWindowSync(CGUIWindow *window, int nextWindowID /*=
 
   bool skipFade = false;
 #ifdef KODI_XODK_APPLICATION
-  // Hand the first frame straight to Photos instead of spending 300 ms
-  // rendering an empty Home background after the selection.
-  if (window->GetID() == WINDOW_HOME)
+  // Hand the first frame straight to the next window. Waiting for the old
+  // window's fade-out added 100-150 ms to every open and every Back; the
+  // background stays in place and the new window still fades in.
+  skipFade = true;
+  if (window->GetID() == WINDOW_HOME && nextWindowID != WINDOW_PICTURES)
   {
-    skipFade = nextWindowID == WINDOW_PICTURES;
-    if (!skipFade)
-    {
-      if (auto* pictures = GetWindow<CGUIWindowPictures>(WINDOW_PICTURES))
-        pictures->PrimeTimeline(false);
-    }
+    if (auto* pictures = GetWindow<CGUIWindowPictures>(WINDOW_PICTURES))
+      pictures->PrimeTimeline(false);
   }
 #endif
   window->Close(skipFade, nextWindowID);
