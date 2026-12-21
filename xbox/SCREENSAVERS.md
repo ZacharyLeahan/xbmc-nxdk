@@ -14,6 +14,25 @@ Choose **Settings → Player → Music → Visualisation → Stereo levels**, th
 
 To play an album, open an M3U playlist containing one MP3 path per line. The entries can point to files on the Xbox or to MP3 URLs on a LAN HTTP server that supplies the file length and supports byte ranges. Playback advances to the next track when the current one finishes.
 
+### Now playing controls
+
+A hint row at the bottom of Now playing names the buttons. It shows for four seconds when the screen opens and after any button, then fades so the picture stays clean. While the song details are up it sits above the progress bar.
+
+| Button | Action |
+|---|---|
+| A | Pause or play |
+| B or Back | Return to browsing. The song keeps playing. |
+| Y | Change the look: the selected visualisation (MilkDrop or Stereo levels), the album art with the title, or a blank screen. Omega remembers the choice. |
+| Left / Right | Previous or next song |
+| Up / Down | Previous or next MilkDrop preset |
+| White | Open the MilkDrop presets as a filmstrip of thumbnails |
+| Black | Song details |
+| Right stick up / down | Volume |
+
+In the filmstrip, Left and Right move between presets and the visualisation behind the strip switches to the highlighted one. A keeps it. B returns to the preset that was playing and to automatic changes if they were on. The first tile, **Shuffle**, turns automatic changes back on. The thumbnails were captured on a 128 MiB Xbox while an upbeat MP3 played, so a dark thumbnail usually means the preset reacts strongly to the music. [Thumbnails](port/addons/visualization.xbox.projectm/thumbs)
+
+When music is playing and the Xbox is left alone for the screensaver wait time, Omega opens Now playing in the chosen look instead of a screensaver. This happens even with **Disable screensaver when playing audio** on, which still keeps the screensaver itself off. A screensaver mode of **None** turns both off.
+
 **Stereo levels** is built into the Xbox player. The port reads MP3 files with dr_mp3 and sends stereo PCM to SDL. The meters use the same samples delivered to the audio device. [Xbox decoder](port/xbmc/cores/XboxMusic.cpp) · [Credits](LICENSE-CREDITS.md#local-music-playback)
 
 ### Physical music visualisation checks
@@ -61,7 +80,7 @@ The 14,536 presets in projectM’s Cream of the Crop, MilkDrop original and clas
 
 ## Classic MilkDrop memory regression
 
-In Listen, select **MilkDrop (classic)** under the music player’s visualisation setting. Open Now playing while a song plays. Back returns to the browser and leaves the song playing. The engine receives stereo PCM and loads every preset in the add-on’s presets folder. Next and Previous step through them by name, Y lists them, and the timed change every 25 seconds picks one at random.
+In Listen, select **MilkDrop (classic)** under the music player’s visualisation setting. Open Now playing while a song plays. Back returns to the browser and leaves the song playing. The engine receives stereo PCM and loads every preset in the add-on’s presets folder. Next and Previous step through them by name, White shows them as a filmstrip, and the timed change every 25 seconds picks one at random.
 
 Three visits to Now playing in 128 MiB xemu exposed a leak. Free memory at Home fell to 66,711,552, 58,658,816 and 50,601,984 bytes. Removing an unused preset-transition matcher and releasing the engine’s transition resources changed those three readings to 74,653,696 bytes each. In 64 MiB xemu, the three readings were 8,462,336 bytes each. Both guests played a generated WMA soundtrack during the test. The waveform changed on pause and resumed with playback.
 

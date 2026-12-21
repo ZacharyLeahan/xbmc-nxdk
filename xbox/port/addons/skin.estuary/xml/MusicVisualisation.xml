@@ -7,7 +7,7 @@
 		<control type="group">
 			<depth>DepthBackground</depth>
 			<include>FullScreenDimensions</include>
-			<visible>!Skin.HasSetting(hide_background_fanart)</visible>
+			<visible>!Skin.HasSetting(hide_background_fanart) + !String.IsEqual(Window(Visualisation).Property(XboxLook),blank)</visible>
 			<animation effect="zoom" start="105" end="130" center="auto" time="10000" tween="sine" easing="inout" pulse="true" condition="Skin.HasSetting(animate_background_fanart)">Conditional</animation>
 			<animation effect="slide" start="-30,-30" end="30,30" time="6000" tween="sine" easing="inout" pulse="true" condition="Skin.HasSetting(animate_background_fanart)">Conditional</animation>
 			<control type="image">
@@ -29,8 +29,36 @@
 			</control>
 		</control>
 		<control type="group">
-			<visible>!Visualisation.Enabled + [[String.IsEmpty(Player.Art(fanart)) + String.IsEmpty(Window(Visualisation).Property(ArtistSlideshow.Image))] | Skin.HasSetting(hide_background_fanart)]</visible>
+			<visible>!String.IsEqual(Window(Visualisation).Property(XboxLook),blank) + [!Visualisation.Enabled | String.IsEqual(Window(Visualisation).Property(XboxLook),art)] + [[String.IsEmpty(Player.Art(fanart)) + String.IsEmpty(Window(Visualisation).Property(ArtistSlideshow.Image))] | Skin.HasSetting(hide_background_fanart)]</visible>
 			<include>ColoredBackgroundImages</include>
+		</control>
+		<!-- Y changes the look. Blank keeps the screen dark while the music plays. -->
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture colordiffuse="FF000000">colors/white.png</texture>
+			<visible>String.IsEqual(Window(Visualisation).Property(XboxLook),blank)</visible>
+		</control>
+		<control type="group">
+			<visible>String.IsEqual(Window(Visualisation).Property(XboxLook),art)</visible>
+			<animation effect="fade" time="300">VisibleChange</animation>
+			<control type="image">
+				<left>720</left><top>90</top><width>480</width><height>480</height>
+				<aspectratio>keep</aspectratio><fadetime>300</fadetime>
+				<texture background="true" fallback="DefaultAlbumCover.png">$INFO[MusicPlayer.Cover]</texture>
+			</control>
+			<control type="group">
+				<visible>![Player.ShowInfo | Window.IsActive(musicosd)]</visible>
+				<control type="label">
+					<left>160</left><top>610</top><width>1600</width><height>60</height>
+					<align>center</align><aligny>center</aligny><font>font45</font><shadowcolor>black</shadowcolor>
+					<label>[B]$INFO[Player.Title][/B]</label>
+				</control>
+				<control type="label">
+					<left>160</left><top>675</top><width>1600</width><height>50</height>
+					<align>center</align><aligny>center</aligny><font>font37</font><shadowcolor>black</shadowcolor>
+					<label>$INFO[MusicPlayer.Artist]$INFO[MusicPlayer.Album,  ·  ,]</label>
+				</control>
+			</control>
 		</control>
 		<control type="image" id="9010">
 			<left>320</left><top>418</top><width>1</width><height>48</height>
@@ -41,7 +69,7 @@
 			<texture colordiffuse="FF58ADDF">colors/white.png</texture>
 		</control>
 		<control type="group">
-			<visible>[Player.ShowInfo | Window.IsActive(musicosd)] + !MusicPlayer.Content(livetv)</visible>
+			<visible>[Player.ShowInfo | Window.IsActive(musicosd)] + !MusicPlayer.Content(livetv) + !String.IsEqual(Window(Visualisation).Property(XboxPresetStrip),true)</visible>
 			<height>460</height>
 			<include>OpenClose_Left</include>
 			<include>Visible_Left</include>
@@ -142,20 +170,75 @@
 					<width>1450</width>
 					<height>40</height>
 					<aligny>center</aligny>
-					<label>Y  Presets    ·    A  Pause    ·    B  Stop    ·    Back  Browse</label>
-					<shadowcolor>black</shadowcolor>
-					<visible>String.IsEqual(Window(Visualisation).Property(XboxMilkDrop),true) + !Integer.IsGreater(Playlist.Length(music),1)</visible>
-				</control>
-				<control type="label">
-					<top>210</top>
-					<width>1450</width>
-					<height>40</height>
-					<aligny>center</aligny>
 					<label>$VAR[OSDNextLabelVar]</label>
 					<shadowcolor>black</shadowcolor>
 					<scroll>true</scroll>
 					<visible>Integer.IsGreater(Playlist.Length(music),1)</visible>
 				</control>
+			</control>
+		</control>
+		<!-- White: MilkDrop presets as a filmstrip. The visualizer behind it
+		     previews the highlighted preset. -->
+		<control type="group">
+			<visible>String.IsEqual(Window(Visualisation).Property(XboxPresetStrip),true)</visible>
+			<animation effect="fade" time="200">VisibleChange</animation>
+			<control type="image">
+				<left>0</left><top>660</top><width>1920</width><height>420</height>
+				<texture colordiffuse="E00C1218">colors/white.png</texture>
+			</control>
+			<control type="label">
+				<left>70</left><top>676</top><width>1780</width><height>56</height><aligny>center</aligny>
+				<font>font37</font><shadowcolor>black</shadowcolor>
+				<label>[B]MilkDrop[/B]   $INFO[Container(60).ListItem.Label]   [COLOR grey]$INFO[Container(60).ListItem.Label2][/COLOR]</label>
+			</control>
+			<control type="fixedlist" id="60">
+				<left>0</left><top>744</top><width>1920</width><height>256</height>
+				<orientation>horizontal</orientation>
+				<focusposition>2</focusposition><movement>2</movement>
+				<scrolltime tween="cubic" easing="out">180</scrolltime>
+				<itemlayout width="384" height="256">
+					<control type="image">
+						<left>32</left><top>16</top><width>320</width><height>180</height>
+						<aspectratio>scale</aspectratio><colordiffuse>A0FFFFFF</colordiffuse>
+						<texture background="true" fallback="DefaultAddonVisualization.png">$INFO[ListItem.Art(thumb)]</texture>
+					</control>
+					<control type="label">
+						<left>32</left><top>202</top><width>320</width><height>40</height>
+						<align>center</align><aligny>center</aligny><font>font27</font><textcolor>grey</textcolor>
+						<label>$INFO[ListItem.Label]</label>
+					</control>
+				</itemlayout>
+				<focusedlayout width="384" height="256">
+					<control type="image">
+						<left>24</left><top>8</top><width>336</width><height>196</height>
+						<texture colordiffuse="FFFFD867">colors/white.png</texture>
+					</control>
+					<control type="image">
+						<left>30</left><top>14</top><width>324</width><height>184</height>
+						<aspectratio>scale</aspectratio>
+						<texture background="true" fallback="DefaultAddonVisualization.png">$INFO[ListItem.Art(thumb)]</texture>
+					</control>
+					<control type="label">
+						<left>32</left><top>206</top><width>320</width><height>40</height>
+						<align>center</align><aligny>center</aligny><font>font27</font><textcolor>white</textcolor>
+						<label>$INFO[ListItem.Label]</label>
+					</control>
+				</focusedlayout>
+			</control>
+		</control>
+		<!-- The same hint row as other pages. It shows for a few seconds when the
+		     window opens and after any button. -->
+		<control type="grouplist">
+			<visible>[String.IsEqual(Window(Visualisation).Property(XboxHints),true) | String.IsEqual(Window(Visualisation).Property(XboxPresetStrip),true)] + !System.HasActiveModalDialog</visible>
+			<animation effect="fade" time="300">VisibleChange</animation>
+			<!-- Sit above the progress bar while the song details show. -->
+			<animation effect="slide" end="0,-122" time="200" condition="[Player.ShowInfo | Window.IsActive(musicosd)] + !String.IsEqual(Window(Visualisation).Property(XboxPresetStrip),true)">Conditional</animation>
+			<right>70</right><bottom>0</bottom><width>1780</width><height>74</height>
+			<orientation>horizontal</orientation><align>right</align>
+			<control type="label">
+				<width>auto</width><height>74</height><aligny>center</aligny>
+				<font>font30</font><shadowcolor>black</shadowcolor>
+				<label>$VAR[XboxVisualizerHints]</label>
 			</control>
 		</control>
 	</controls>

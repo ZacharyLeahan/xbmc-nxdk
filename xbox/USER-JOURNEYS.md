@@ -105,6 +105,8 @@ The same gesture should answer the same question in every collection. Use a game
 
 **Wall** shows the most artwork. **Filmstrip** keeps neighboring items visible below the details. **List** emphasizes names. Move with the D-pad or left stick. Release the right stick (RS) between sizes. Small → Medium → Large costs two tilts. During playback in Play, use View options → Cover size.
 
+The left stick does what the D-pad does on every screen and repeats faster the further it is tilted. Photo zoom and screen calibration keep it for panning. Tilt the right stick up or down for volume. Left and right on the right stick seek during playback, resize walls, and in a sorted list jump to the previous or next letter, one letter per tilt. Clicking either stick does nothing outside games.
+
 **Consistency check** — Highlight an item halfway through each collection. Press Y three times. The same item should still be selected. Check for a readable title, sharp artwork, sensible missing-art fallback and no size hint outside Wall. Record any delay separately from the three presses.
 
 ## Games

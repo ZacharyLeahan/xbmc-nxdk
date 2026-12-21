@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Loaded after gamepad.xml. One meaning per button: A opens or plays, B goes back,
      Y changes the view, Start searches the list, White shows more options,
-     Black shows details. -->
+     Black shows details. The left stick works as the D-pad on every screen (see
+     Peripherals.cpp). The right stick turns the volume up and down; left and
+     right seek in playback, resize walls, and jump by letter in lists. -->
 <keymap>
   <global>
     <gamepad>
@@ -13,8 +15,19 @@
   </global>
   <Visualisation>
     <gamepad>
-      <!-- B leaves the visualizer and the song keeps playing. -->
+      <!-- B and Back leave the visualizer and the song keeps playing. Y changes
+           the look: visualizer, album art, blank. Left and Right change song,
+           Up and Down change the MilkDrop preset, White lists the presets and
+           Black shows the song details. -->
       <B>Back</B>
+      <back>Back</back>
+      <Y>Queue</Y>
+      <white>ContextMenu</white>
+      <black>Info</black>
+      <dpadleft>SkipPrevious</dpadleft>
+      <dpadright>SkipNext</dpadright>
+      <dpadup>PreviousPreset</dpadup>
+      <dpaddown>NextPreset</dpaddown>
     </gamepad>
   </Visualisation>
   <!-- Black shows details everywhere, as in Play. It never deletes. -->

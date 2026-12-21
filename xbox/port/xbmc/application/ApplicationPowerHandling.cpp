@@ -283,7 +283,14 @@ void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
            CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
                CSettings::SETTING_SCREENSAVER_DISABLEFORAUDIO))
   {
+#ifdef KODI_XODK_APPLICATION
+    // The screensaver stays off, but going idle elsewhere still opens Now
+    // Playing (see ActivateScreenSaver).
+    if (CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_VISUALISATION)
+      haveIdleActivity = true;
+#else
     haveIdleActivity = true;
+#endif
   }
 
   // Has the screen saver window become active?
@@ -346,6 +353,24 @@ void CApplicationPowerHandling::ActivateScreenSaver(bool forceType /*= false */)
       CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_LOGIN_SCREEN ? 1 : 0;
 
   m_screensaverIdInUse = settings->GetString(CSettings::SETTING_SCREENSAVER_MODE);
+
+#ifdef KODI_XODK_APPLICATION
+  // While music plays, going idle opens Now Playing in the listener's chosen
+  // look (visualizer, album art or blank), which has its own controls. Any
+  // button then works there instead of only waking the screen.
+  if (!forceType && !m_screensaverIdInUse.empty() && appPlayer && appPlayer->IsPlayingAudio() &&
+      !appPlayer->IsPlayingVideo())
+  {
+    auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+    if (wm.GetActiveWindow() != WINDOW_LOGIN_SCREEN)
+    {
+      m_screensaverIdInUse = "visualization";
+      if (wm.GetActiveWindow() != WINDOW_VISUALISATION && !wm.HasModalDialog(false))
+        wm.ActivateWindow(WINDOW_VISUALISATION);
+      return;
+    }
+  }
+#endif
 
   if (!forceType)
   {

@@ -420,7 +420,7 @@ msgid "Browse gameplay"
 msgstr ""
 
 msgctxt "#39468"
-msgid "Left / Right  Browse     A  Play     Y  Show in Games     B  Back"
+msgid "[COLOR FFFFD867]← →[/COLOR]  Browse     [COLOR FFFFD867]A[/COLOR]  Play     [COLOR FFFFD867]Y[/COLOR]  Show in Games     [COLOR FFFFD867]B[/COLOR]  Back"
 msgstr ""
 
 msgctxt "#39469"

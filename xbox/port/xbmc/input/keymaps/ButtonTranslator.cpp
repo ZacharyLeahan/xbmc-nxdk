@@ -93,12 +93,11 @@ bool CButtonTranslator::Load()
       }
 
 #ifdef KODI_XODK_APPLICATION
-      // Supply XID defaults before device and user overrides. The classic
-      // projectM renderer has no binary add-on preset dialog.
+      // Supply XID defaults before device and user overrides. Y changes the
+      // look (xbox-controls.xml); White lists the classic projectM presets.
       if (dir == DIRS_TO_CHECK.front())
       {
         auto& visual = m_translatorMap[WINDOW_VISUALISATION];
-        MapAction(KEY_BUTTON_Y, "ShowPreset", visual);
         MapAction(KEY_BUTTON_BACK, "Back", visual);
       }
 #endif

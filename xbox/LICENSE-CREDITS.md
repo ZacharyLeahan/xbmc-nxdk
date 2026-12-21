@@ -77,7 +77,7 @@ The XODK application links projectM 2.0.0 from revision `51d5e1720b83b77e2ca9d57
 
 Besides Circles, Orbits and Stereo lines, the package ships 39 community MilkDrop presets. They come from the projectM team’s [Cream of the Crop](https://github.com/projectM-visualizer/presets-cream-of-the-crop/tree/0180df21f5e0bd39b9060cc5de420ed2f1f9e509) collection, curated by ISOSCELES, and its [MilkDrop original](https://github.com/projectM-visualizer/presets-milkdrop-original/tree/e03b83e3338d8f1ed6cbcf908c719f249ef24288) pack. The file names carry each author’s name, shortened to fit the Xbox’s 42-character limit and without the characters FATX refuses, such as + and the comma. The projectM team notes that MilkDrop presets were almost never released under a license, and treats them as public domain after two decades of free redistribution. It asks preset authors to contact the team about removals. [Collection license note](https://github.com/projectM-visualizer/presets-cream-of-the-crop/blob/0180df21f5e0bd39b9060cc5de420ed2f1f9e509/LICENSE.md)
 
-Each preset was picked from the shader-free presets in those packs, which the Xbox renderer can draw. On the 128 MiB Xbox, each one drew at least 23 frames a second while music played.
+The thumbs folder holds a 320×180 screenshot of each preset, taken from this port running on a 128 MiB Xbox. The preset filmstrip in Now playing shows them. Each preset was picked from the shader-free presets in those packs, which the Xbox renderer can draw. On the 128 MiB Xbox, each one drew at least 23 frames a second while music played.
 
 | Xbox name | Collection | Original file |
 |---|---|---|
