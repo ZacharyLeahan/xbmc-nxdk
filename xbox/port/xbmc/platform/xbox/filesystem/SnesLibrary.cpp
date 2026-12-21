@@ -37,6 +37,7 @@
 #include <windows.h>
 #include <algorithm>
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <set>
 #include <utility>
@@ -601,6 +602,122 @@ void AddIndexedEmulators(GameMap& games, const History& history, bool recent, co
   }
 }
 
+// OpenBOR packs install each fan game as its own program in <drive>:\OpenBOR\<folder>,
+// with the game's PAK in Paks. The pack's launcher keeps a proper name, a cover and a
+// clip for each game in Launcher\- Dragon Media\<name>. Most of those names match the
+// folder; for the rest, the launcher's shortcut program ends with the game's path.
+std::string OpenBorKey(const std::string& name)
+{
+  std::string key;
+  for (unsigned char c : name)
+    if (std::isalnum(c)) key += static_cast<char>(std::tolower(c));
+  return key;
+}
+
+std::string OpenBorTitle(std::string name)
+{
+  if (StringUtils::StartsWithNoCase(name, "XBOX_XBOR_")) name.erase(0, 10);
+  std::string title;
+  for (size_t i = 0; i < name.size(); ++i)
+  {
+    const unsigned char c = name[i], before = i ? name[i - 1] : ' ';
+    if (i && ((std::isupper(c) && std::islower(before)) || (std::isdigit(c) && std::isalpha(before))))
+      title += ' ';
+    title += c == '_' ? ' ' : static_cast<char>(c);
+  }
+  return title;
+}
+
+std::string OpenBorShortcutTarget(const std::string& shortcut)
+{
+  std::unique_ptr<FILE, decltype(&fclose)> file(fopen(shortcut.c_str(), "rb"), fclose);
+  if (!file || fseek(file.get(), 0, SEEK_END) != 0) return {};
+  const long size = ftell(file.get());
+  if (size <= 0 || size > 256 * 1024) return {};
+  const long start = std::max(0L, size - 32768L);
+  std::string tail(static_cast<size_t>(size - start), '\0');
+  if (fseek(file.get(), start, SEEK_SET) != 0) return {};
+  tail.resize(fread(&tail[0], 1, tail.size(), file.get()));
+  StringUtils::ToLower(tail);
+  const auto folder = tail.find(":\\openbor\\");
+  if (folder == std::string::npos || folder == 0) return {};
+  const auto end = tail.find(".xbe", folder);
+  return end == std::string::npos ? std::string() : tail.substr(folder - 1, end + 4 - (folder - 1));
+}
+
+bool IsFolder(const std::string& path)
+{
+  const auto attributes = GetFileAttributesA(path.c_str());
+  return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool IsFile(const std::string& path)
+{
+  const auto attributes = GetFileAttributesA(path.c_str());
+  return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+void AddOpenBorGames(GameMap& games, const History& history, bool recent,
+                     const std::set<std::string>& installed, char drive)
+{
+  struct Game
+  {
+    std::string path, title, art, preview;
+  };
+  const std::string root = std::string(1, drive) + ":\\OpenBOR\\";
+  std::map<std::string, Game> found;
+  std::map<std::string, std::string> byName;
+  WIN32_FIND_DATA entry{};
+  auto search = FindFirstFileA((root + "*").c_str(), &entry);
+  if (search == INVALID_HANDLE_VALUE) return;
+  do
+  {
+    if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || entry.cFileName[0] == '.') continue;
+    const std::string folder = entry.cFileName;
+    const auto path = root + folder + "\\default.xbe";
+    if (!IsFolder(root + folder + "\\Paks") || !IsFile(path)) continue;
+    const auto key = StringUtils::ToLower(path);
+    found[key] = {path, OpenBorTitle(folder), {}, {}};
+    byName[OpenBorKey(OpenBorTitle(folder))] = key;
+  } while (FindNextFileA(search, &entry));
+  FindClose(search);
+  if (found.empty()) return;
+
+  const auto media = root + "Launcher\\- Dragon Media\\";
+  search = FindFirstFileA((media + "*").c_str(), &entry);
+  if (search != INVALID_HANDLE_VALUE)
+  {
+    do
+    {
+      if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || entry.cFileName[0] == '.') continue;
+      const std::string name = entry.cFileName;
+      const auto dir = media + name + "\\";
+      const auto named = byName.find(OpenBorKey(name));
+      const auto game = found.find(named != byName.end() ? named->second
+                                                         : OpenBorShortcutTarget(dir + "default.xbe"));
+      if (game == found.end()) continue;
+      game->second.title = name;
+      if (IsFile(dir + "FolderArt.jpg")) game->second.art = dir + "FolderArt.jpg";
+      if (IsFile(dir + "FolderArt.xmv")) game->second.preview = dir + "FolderArt.xmv";
+    } while (FindNextFileA(search, &entry));
+    FindClose(search);
+  }
+
+  for (const auto& [key, game] : found)
+  {
+    if (installed.count(key) || (recent && !history.count(key))) continue;
+    auto item = std::make_shared<CFileItem>(game.path, false);
+    item->SetLabel(game.title);
+    item->SetLabelPreformatted(true);
+    if (!game.art.empty())
+      for (const char* type : {"icon", "thumb", "poster", "boxfront"}) item->SetArt(type, game.art);
+    else
+      item->SetArt("icon", "DefaultProgram.png");
+    if (!game.preview.empty()) item->SetProperty("game.preview", game.preview);
+    AddVersion(games, TitleKey("OpenBOR", game.title), item, "OpenBOR", "Xbox native", history);
+  }
+}
+
 // Home and Programs ask for two views of the same installation list. Keep a
 // one-use snapshot only on consoles with space to prepare the full wall.
 std::mutex wallMutex;
@@ -876,6 +993,25 @@ std::string WallIndexGeneration(bool& ignoreArticles)
     struct __stat64 st{};
     if (XFILE::CFile::Stat(path, &st) == 0)
       generation += StringUtils::Format("|{}:{}:{}", path, st.st_size, st.st_mtime);
+  }
+  // The drive doesn't date a folder when something is added inside it, so list
+  // the OpenBOR game folders themselves: about 200 names, read in well under a second.
+  for (char drive : {'E','F','G'})
+  {
+    const std::string root = std::string(1, drive) + ":\\OpenBOR\\";
+    WIN32_FIND_DATA entry{};
+    auto search = FindFirstFileA((root + "*").c_str(), &entry);
+    if (search == INVALID_HANDLE_VALUE) continue;
+    size_t folders = 0, names = 0;
+    do
+      if (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+      {
+        ++folders;
+        names = names * 31 + std::hash<std::string>()(entry.cFileName);
+      }
+    while (FindNextFileA(search, &entry));
+    FindClose(search);
+    generation += StringUtils::Format("|{}:{}:{:x}", root, folders, names);
   }
   ignoreArticles = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
       CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING);
@@ -1302,6 +1438,9 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       } while (FindNextFileA(search, &entry));
       FindClose(search);
     }
+    if (wanted.empty() || wanted == "OpenBOR")
+      for (char drive : {'E','F','G'})
+        AddOpenBorGames(games, history, previewOnly, installed, drive);
 #ifdef KODI_XODK_APPLICATION
     CFileItemList standalone;
     KODI::Xbox::NativePorts::AddStandalone(standalone, candidates);

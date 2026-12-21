@@ -44,6 +44,18 @@ Omega doesn't include any clips because they belong to their owners. H.264 at 32
 plays smoothly and takes roughly 2 MB per minute of video. The clips follow the same
 preview and preview sound settings as games.
 
+## OpenBOR games
+
+Play lists OpenBOR games under their own **OpenBOR** console. No catalog file is needed. Omega looks in `E:\OpenBOR`, `F:\OpenBOR` and `G:\OpenBOR` for game folders that hold a `default.xbe` and a `Paks` folder, which is how the common Xbox OpenBOR packs install each game. Each one launches as its own Xbox program, so its own menu's **Quit** returns to the dashboard.
+
+If the pack's launcher is in `OpenBOR\Launcher`, Omega takes each game's name, cover and gameplay clip from `Launcher\- Dragon Media\<name>` (`FolderArt.jpg` and `FolderArt.xmv`). Most of those names match a game folder. Otherwise, Omega reads the launcher's shortcut program in that folder, which ends with the game's path. A game without a launcher entry is named after its folder, so `XBOX_XBOR_BareKnuckle3YesterdayOM` becomes "Bare Knuckle 3 Yesterday OM".
+
+The Xbox drive doesn't change a folder's date when a game is added inside it, so Omega compares the list of OpenBOR game folders instead. After you add or remove a game, Play rebuilds its list in the background the next time Omega starts.
+
+On a 128 MiB Xbox with a 208-game pack on F:, all 208 games appeared with their covers, the first clip played on the wall, and Crisis Evil 2 started from Play. Rebuilding the Play index took 51 seconds in the background.
+
+XMugen packs are not listed. Each one boots a small Linux system from a fixed `E:`, `F:` or `G:\mugen` folder and needs a shared swap file, so a pack copied anywhere else does not start.
+
 ## Prepare or audit a library
 
 Run the tools from a PC with Python 3. Image preparation and verification also require Pillow. FTP tools prompt for the password or read it from the XBOX_FTP_PASSWORD environment variable.
