@@ -75,6 +75,10 @@ constexpr ConsoleIntro consoleIntros[] = {
      "It brought home video games back in America after the crash. Super Mario Bros., The Legend of "
      "Zelda and Metroid all began here or on its Japanese twin, the Famicom. About 62 million were "
      "sold."},
+    {"OpenBOR", "Senile Team and fans · 2004",
+     "Beats of Rage began as a free Streets of Rage tribute, and its open-source engine became a kit "
+     "for side-scrolling brawlers. Fans have used it to build hundreds of games starring heroes from "
+     "comics, films and arcade classics. Each one here runs as its own Xbox program."},
     {"PC Engine", "NEC and Hudson · 1987",
      "Tiny, quick and a hit in Japan, with games on cards the size of a credit card. America knew it "
      "as the TurboGrafx-16. Bonk and a superb R-Type lead a library full of great shooters."},
