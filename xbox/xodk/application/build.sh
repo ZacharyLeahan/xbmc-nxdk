@@ -3,6 +3,7 @@ set -euo pipefail
 xbox=$(cd "$(dirname "$0")/../.." && pwd)
 : "${XODK_SDK:?Set XODK_SDK to the installed XODK 0.1.15-BETA SDK}"
 : "${XODK_SOURCE:?Set XODK_SOURCE to XODK v0.1.15-BETA sources with third_party/lwip initialized}"
+"$xbox/xodk/patch-sdk.sh"
 src=$(python3 "$xbox/prepare.py")
 out="$xbox/build/omega-xodk"
 prefix=${FFMPEG_PREFIX:-"$xbox/build/xodk-ffmpeg"}
