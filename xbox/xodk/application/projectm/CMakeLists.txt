@@ -77,7 +77,7 @@ target_include_directories(xbox_classic_visualizer SYSTEM PRIVATE "${pm}" "${pm}
 target_compile_definitions(xbox_classic_visualizer PRIVATE USE_GLES1 DISABLE_NATIVE_PRESETS SOIL_GLES1 SOIL_NO_EGL
   SYSCONFDIR="." opendir=xbox_pm_opendir readdir=xbox_pm_readdir closedir=xbox_pm_closedir
   glGenerateMipmapOES=xbox_pm_generate_mipmap)
-target_compile_options(xbox_classic_visualizer PRIVATE -Os -UWIN32 -Wno-deprecated-declarations
+target_compile_options(xbox_classic_visualizer PRIVATE -O2 -UWIN32 -Wno-deprecated-declarations
   "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include stdio.h -include dirent.h -include GL/gl.h -include cmath>"
   "$<$<COMPILE_LANGUAGE:CXX>:-DprojectM_isnan=std::isnan>"
   "$<$<COMPILE_LANGUAGE:CXX>:-DprojectM_fmax=std::fmax>"

@@ -42,13 +42,61 @@
 +	float ratio);
 --- a/Renderer/FBO.cpp
 +++ b/Renderer/FBO.cpp
-@@ -162 +162 @@
+@@ -35,0 +36,7 @@ RenderTarget::~RenderTarget() {
++#ifdef XODK
++	if (useFBO)
++	{
++		glDeleteTextures(1, &this->textureID[1]);
++		glDeleteFramebuffersEXT(1, &this->textureID[2]);
++	}
++#endif
+@@ -95,0 +103,39 @@ RenderTarget::RenderTarget(int texsize, int width, int height) : useFBO(false) {
++#ifdef XODK
++   // Draw each frame straight into a texture and swap two of them. Reading the
++   // framebuffer back with glCopyTexSubImage2D goes through the CPU on XODK and
++   // took most of each frame.
++   {
++     this->texsize = nearestPower2(texsize, SCALE_MINIFY);
++     glGenTextures(2, this->textureID);
++     glGenFramebuffersEXT(1, &this->textureID[2]);
++     GLenum status = GL_FRAMEBUFFER_COMPLETE_EXT;
++     for (int i = 0; i < 2; ++i)
++     {
++       glBindTexture(GL_TEXTURE_2D, this->textureID[i]);
++       glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++       glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++       glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, this->texsize, this->texsize, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
++       glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, this->textureID[2]);
++       glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, this->textureID[i], 0);
++       const GLenum check = glCheckFramebufferStatusEXT(GL_FRAMEBUFFER_EXT);
++       if (check != GL_FRAMEBUFFER_COMPLETE_EXT)
++         status = check;
++       else
++       {
++         glClearColor(0, 0, 0, 0);
++         glClear(GL_COLOR_BUFFER_BIT);
++       }
++     }
++     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
++     if (status == GL_FRAMEBUFFER_COMPLETE_EXT)
++     {
++       this->useFBO = 1;
++       return;
++     }
++     glDeleteFramebuffersEXT(1, &this->textureID[2]);
++     glDeleteTextures(2, this->textureID);
++     this->textureID[2] = 0;
++     this->texsize = texsize;
++   }
++#endif
++
+@@ -162 +208 @@ RenderTarget::RenderTarget(int texsize, int width, int height) : useFBO(false) {
 -    this->texsize = nearestPower2( mindim, SCALE_MINIFY );
 +    this->texsize = nearestPower2(mindim < 256 ? mindim : 256, SCALE_MINIFY);
-@@ -190 +190 @@
+@@ -190 +236 @@ RenderTarget::RenderTarget(int texsize, int width, int height) : useFBO(false) {
 -    this->texsize = nearestPower2( mindim, SCALE_MINIFY );
 +    this->texsize = nearestPower2(mindim < 256 ? mindim : 256, SCALE_MINIFY);
-@@ -195,9 +195 @@
+@@ -195,9 +241 @@ RenderTarget::RenderTarget(int texsize, int width, int height) : useFBO(false) {
 -    /* Create the texture that will be bound to the render this */
 -    /*
 -
@@ -59,6 +107,27 @@
 -    */
 -
 +    glDeleteTextures(1, &textureID[0]);
+@@ -228,0 +267,12 @@ void RenderTarget::lock() {
++#ifdef XODK
++  if (this->useFBO)
++  {
++    // textureID[1] keeps the last frame for the warp; draw the new one into textureID[0].
++    const GLuint last = this->textureID[0];
++    this->textureID[0] = this->textureID[1];
++    this->textureID[1] = last;
++    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, this->textureID[2]);
++    glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, this->textureID[0], 0);
++    return;
++  }
++#endif
+@@ -239,0 +290,7 @@ void RenderTarget::unlock() {
++#ifdef XODK
++  if (this->useFBO)
++  {
++    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
++    return;
++  }
++#endif
 --- a/Renderer/TextureManager.cpp
 +++ b/Renderer/TextureManager.cpp
 @@ -49,2 +49 @@
