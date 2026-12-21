@@ -28,6 +28,7 @@
 
 #include <math.h>
 #include <algorithm>
+#include <cstdlib>
 
 #ifndef XODK
 #include <SDL.h>
@@ -677,6 +678,13 @@ uint32_t CJoystick::TranslateButton()
     }
   }
   return 0;
+}
+
+float CJoystick::GetAxisTilt() const
+{
+  if (m_AxisIdx < 0) return 0.0f;
+  const auto& axis = m_Axes[m_AxisIdx];
+  return std::clamp(std::abs(axis.val - axis.rest) / 32767.0f, 0.0f, 1.0f);
 }
 
 uint8_t CJoystick::GetTriggerPressure() const

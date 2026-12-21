@@ -218,13 +218,13 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     sampleLock.unlock();
   }
 #endif
-  // Use the same repeat and focus handling as a physical D-pad. Leave
-  // playback, dialogs and the right stick on their normal keymaps.
+  // The left stick is a second D-pad on every screen, with the same focus
+  // handling. Photos and screen calibration keep it for panning.
   const auto originalButton = buttonCode;
   if (buttonCode && CServiceBroker::GetGUI())
   {
-    auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
-    if (wm.GetActiveWindow() == WINDOW_PROGRAMS && !wm.HasModalDialog(false))
+    const int id = CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow();
+    if (id != WINDOW_SLIDESHOW && id != WINDOW_SCREEN_CALIBRATION && id != WINDOW_FULLSCREEN_GAME)
     {
       switch (buttonCode)
       {
@@ -236,7 +236,11 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     }
   }
 
-  const auto direction = buttonCode != originalButton ? buttonCode : 0;
+  // Held stick moves repeat at a steady pace: volume on the right stick, and
+  // the left stick faster the further it is tilted.
+  const bool volume = buttonCode == KEY_BUTTON_RIGHT_THUMB_STICK_UP ||
+                      buttonCode == KEY_BUTTON_RIGHT_THUMB_STICK_DOWN;
+  const auto direction = buttonCode != originalButton || volume ? buttonCode : 0;
   if (direction)
   {
     const auto now = CTimeUtils::GetFrameTime();
@@ -246,7 +250,8 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     else
     {
       m_navigationTime = now;
-      m_navigationDelay = repeat ? 100 : 500;
+      const float tilt = m_joystick.GetAxisTilt();
+      m_navigationDelay = !repeat ? 400u : volume ? 90u : static_cast<unsigned>(220 - 160 * tilt);
     }
   }
   m_navigationStick = direction;

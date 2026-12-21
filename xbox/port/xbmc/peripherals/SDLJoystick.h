@@ -90,6 +90,8 @@ public:
 
   uint32_t TranslateButton();
   uint8_t GetTriggerPressure() const;
+  // How far the most-moved stick is tilted, from 0 to 1.
+  float GetAxisTilt() const;
 
 private:
   bool IsButtonActive() const { return m_ButtonIdx != -1; }

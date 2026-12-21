@@ -414,6 +414,25 @@ bool CGUIBaseContainer::OnAction(const CAction &action)
     }
   }
 
+  // Elsewhere in the browsers, flick the right stick left or right to jump to
+  // the previous or next letter of a sorted collection.
+  const bool browser = m_parentID == WINDOW_PROGRAMS || m_parentID == WINDOW_PICTURES ||
+                       m_parentID == WINDOW_MUSIC_NAV || m_parentID == WINDOW_VIDEO_NAV ||
+                       m_parentID == WINDOW_ADDON_BROWSER || m_parentID == WINDOW_HOME + 1111;
+  if (browser && HasFocus() && m_letterOffsets.size() > 1 &&
+      (action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT ||
+       action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT))
+  {
+    if (CServiceBroker::GetPeripherals().BeganHorizontalStickMove())
+    {
+      if (action.GetButtonCode() == KEY_BUTTON_RIGHT_THUMB_STICK_LEFT)
+        OnPrevLetter();
+      else
+        OnNextLetter();
+    }
+    return true;
+  }
+
   // Only consume Y on the collection itself. Menus, playlists and playback
   // retain their mappings. Native media windows own selection and view state.
   if ((((m_parentID == WINDOW_VIDEO_NAV || m_parentID == WINDOW_MUSIC_NAV) &&
