@@ -400,6 +400,18 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
 #endif
     if (!firstRequest && !registered)
       return true;
+#ifdef KODI_XODK_APPLICATION
+    // Never decode a cover on the GUI thread. One JPEG cover took 26-160 ms
+    // there, mostly reading it from the hard disk, and opening All games
+    // spent 250-700 ms decoding its first page before it answered the pad.
+    // The loader fills the covers in while the GUI waits for the next frame.
+    if (gui)
+    {
+      if (!registered)
+        QueueImage(path, false);
+      return true;
+    }
+#endif
     lock.unlock();
     CImageLoader loader(path, false);
     loader.DoWork();
