@@ -36,10 +36,14 @@ using WallFilters = std::array<std::vector<std::string>, GameWallFields::FIELD_C
 class GameWallIndex
 {
 public:
-  explicit GameWallIndex(bool ignoreArticles);
+  // file names the index's database in the profile. The library keeps two
+  // copies so a rebuild never blocks the copy the GUI is reading.
+  GameWallIndex(bool ignoreArticles, const std::string& file);
   ~GameWallIndex();
   GameWallIndex(const GameWallIndex&) = delete;
   bool Current(const std::string& generation);
+  // The stamp of the last complete build, or empty if none finished.
+  std::string Stamp();
   void Begin();
   void Finish(const std::string& generation);
   CFileItemPtr Find(const std::string& key);

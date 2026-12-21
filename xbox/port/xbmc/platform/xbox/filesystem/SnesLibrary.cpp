@@ -29,6 +29,8 @@
 #include "utils/URIUtils.h"
 #include "utils/log.h"
 #include "platform/xbox/XboxMemoryBudget.h"
+#include "application/Application.h"
+#include "utils/JobManager.h"
 #include <mutex>
 #include <chrono>
 #include "utils/XBMCTinyXML.h"
@@ -696,6 +698,14 @@ void LeaveGameCollection(bool returningHome)
 
 void CheckHomeGameCollection(int activeWindow)
 {
+  // Check the Games index once Home first appears, so a library that changed
+  // since the last boot is rebuilt before the player opens Play.
+  static bool indexChecked = false;
+  if (!indexChecked && activeWindow == WINDOW_HOME && UsePagedGameWall())
+  {
+    indexChecked = true;
+    RefreshWallIndexInBackground();
+  }
   if (!collectionOnHome.load(std::memory_order_relaxed))
     return;
   if (activeWindow == WINDOW_PROGRAMS)
@@ -791,12 +801,73 @@ bool UsePagedGameWall()
   return true;
 }
 
-std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(
-    bool buildIfMissing, const std::function<bool()>& onRecord)
+namespace
 {
-  static std::mutex buildMutex;
-  std::lock_guard lock(buildMutex);
-  auto generation = CXboxGamesDirectory::CacheContext(true);
+// Two copies of the index. The GUI reads the current one while a rebuild
+// writes the other, then the choice flips. The choice file survives reboots.
+constexpr const char* WallIndexFiles[2] = {"play-library-v1.db", "play-library-v1b.db"};
+constexpr char WallIndexChoice[] = "special://profile/play-library-current.txt";
+std::mutex wallIndexFileMutex;
+int wallIndexFile = -1;
+std::atomic<bool> wallIndexRefreshing{false};
+
+int CurrentWallIndexFile()
+{
+  std::lock_guard lock(wallIndexFileMutex);
+  if (wallIndexFile < 0)
+  {
+    char choice = 'a';
+    XFILE::CFile file;
+    if (file.Open(WallIndexChoice))
+    {
+      if (file.Read(&choice, 1) != 1)
+        choice = 'a';
+      file.Close();
+    }
+    wallIndexFile = choice == 'b' ? 1 : 0;
+  }
+  return wallIndexFile;
+}
+
+void UseWallIndexFile(int index)
+{
+  {
+    std::lock_guard lock(wallIndexFileMutex);
+    wallIndexFile = index;
+  }
+  XFILE::CFile file;
+  if (file.OpenForWrite(WallIndexChoice, true))
+  {
+    file.Write(index ? "b" : "a", 1);
+    file.Close();
+  }
+}
+
+// Name what changed since the last build, so a rebuild in the log has a cause.
+void LogWallIndexChange(const std::string& before, const std::string& after)
+{
+  if (before.empty())
+  {
+    CLog::Log(LOGNOTICE, "Games index: no complete index yet");
+    return;
+  }
+  const auto parts = [](const std::string& text) {
+    std::set<std::string> out;
+    for (const auto& line : StringUtils::Split(text, "\n"))
+      for (const auto& part : StringUtils::Split(line, "|"))
+        out.insert(part);
+    return out;
+  };
+  const auto old = parts(before);
+  int shown = 0;
+  for (const auto& part : parts(after))
+    if (!old.count(part) && shown++ < 4)
+      CLog::Log(LOGNOTICE, "Games index changed: {}", part);
+}
+
+std::string WallIndexGeneration(bool& ignoreArticles)
+{
+  auto generation = XFILE::CXboxGamesDirectory::CacheContext(true);
   for (const char* path : {"special://profile/emulators.tsv", "special://profile/cartridge-art.tsv",
                            "special://profile/game-previews.tsv", "special://profile/game-ports.xml",
                            "special://database/XboxGameMetadata.db", "special://database/MyPrograms1.db",
@@ -806,24 +877,89 @@ std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(
     if (XFILE::CFile::Stat(path, &st) == 0)
       generation += StringUtils::Format("|{}:{}:{}", path, st.st_size, st.st_mtime);
   }
-  const bool ignoreArticles = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+  ignoreArticles = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
       CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING);
   generation += ignoreArticles ? "|articles:" + g_langInfo.GetEnglishLanguageName() : "|titles";
 #ifdef KODI_XODK_APPLICATION
   generation += KODI::Xbox::NativePorts::LibraryContext();
 #endif
-  auto db = std::make_unique<GameWallIndex>(ignoreArticles);
-  if (!db->Current(generation))
+  return generation;
+}
+} // namespace
+
+void RefreshWallIndexInBackground()
+{
+  if (wallIndexRefreshing.exchange(true))
+    return;
+  // A dedicated low-priority worker, so the long build never holds one of the
+  // few workers that load covers and thumbnails.
+  CServiceBroker::GetJobManager()->Submit(
+      [] {
+        try
+        {
+          XFILE::CConsoleDirectory().BuildWallIndex([] { return !g_application.IsStopping(); });
+        }
+        catch (const std::exception& e)
+        {
+          CLog::Log(LOGWARNING, "Games index refresh stopped: {}", e.what());
+        }
+        wallIndexRefreshing = false;
+      },
+      CJob::PRIORITY_DEDICATED);
+}
+
+std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::OpenWallIndex(
+    bool buildIfMissing, const std::function<bool()>& onRecord)
+{
+  bool ignoreArticles = false;
+  const auto generation = WallIndexGeneration(ignoreArticles);
+  auto db = std::make_unique<GameWallIndex>(ignoreArticles, WallIndexFiles[CurrentWallIndexFile()]);
+  const auto stamp = db->Stamp();
+  if (stamp == generation)
+    return db;
+  // Never make Play wait for a rebuild. A changed game folder or settings
+  // file used to rebuild the whole index first, which took 46 s on a large
+  // library. Show the last complete index and build the new one behind it.
+  if (!stamp.empty() && !onRecord)
   {
-    if (!buildIfMissing) return {};
-    CLog::Log(LOGNOTICE, "Building the paged Games index");
-    db->Begin();
-    CFileItemList unused;
-    if (!ReadDirectory(CURL("consoles://library/"), unused, {}, db.get(), onRecord))
-      throw std::runtime_error("Cannot index the Games library");
-    db->Finish(generation);
-    CLog::Log(LOGNOTICE, "Paged Games index ready");
+    RefreshWallIndexInBackground();
+    return db;
   }
+  if (!buildIfMissing)
+    return {};
+  db.reset();
+  return BuildWallIndex(onRecord);
+}
+
+std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::BuildWallIndex(
+    const std::function<bool()>& onRecord)
+{
+  static std::mutex buildMutex;
+  std::lock_guard lock(buildMutex);
+  bool ignoreArticles = false;
+  const auto generation = WallIndexGeneration(ignoreArticles);
+  const int current = CurrentWallIndexFile();
+  std::string previous;
+  {
+    auto db = std::make_unique<GameWallIndex>(ignoreArticles, WallIndexFiles[current]);
+    previous = db->Stamp();
+    if (previous == generation)
+      return db;
+  }
+  LogWallIndexChange(previous, generation);
+  const auto start = std::chrono::steady_clock::now();
+  const int next = 1 - current;
+  auto db = std::make_unique<GameWallIndex>(ignoreArticles, WallIndexFiles[next]);
+  CLog::Log(LOGNOTICE, "Building the paged Games index");
+  db->Begin();
+  CFileItemList unused;
+  if (!ReadDirectory(CURL("consoles://library/"), unused, {}, db.get(), onRecord))
+    throw std::runtime_error("Cannot index the Games library");
+  db->Finish(generation);
+  UseWallIndexFile(next);
+  CLog::Log(LOGNOTICE, "Paged Games index ready in {} ms",
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - start).count());
   return db;
 }
 
