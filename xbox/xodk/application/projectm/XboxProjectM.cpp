@@ -2,9 +2,40 @@
 #include "XboxProjectM.h"
 #include "projectM.hpp"
 #include <algorithm>
+#include <cctype>
+#include <xodk/runtime/memory.hpp>
 
 namespace
 {
+// Every .milk file in the folder, by name without case. The stock three are
+// always present (the window checks them), so the list is never empty.
+std::vector<std::string> PresetNames(const std::string& directory)
+{
+  std::vector<std::string> names;
+  if (DIR* dir = opendir(directory.c_str()))
+  {
+    while (const dirent* entry = readdir(dir))
+    {
+      const std::string file = entry->d_name;
+      if (file.size() > 5)
+      {
+        std::string ext = file.substr(file.size() - 5);
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
+        if (ext == ".milk")
+          names.push_back(file.substr(0, file.size() - 5));
+      }
+    }
+    closedir(dir);
+  }
+  const auto lower = [](std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+  };
+  std::sort(names.begin(), names.end(),
+            [&](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
+  return names;
+}
+
 projectM::Settings Settings(int width, int height, const std::string& directory)
 {
   projectM::Settings settings{};
@@ -14,8 +45,11 @@ projectM::Settings Settings(int width, int height, const std::string& directory)
   settings.meshX = 24;
   settings.meshY = 18;
   settings.fps = 30;
-  settings.textureSize = 256;
-  settings.presetDuration = 35;
+  // The frame lives in two textures. 512 is sharper on a TV and costs 2 MB;
+  // keep 256 (0.5 MB) on a stock 64 MB console.
+  settings.textureSize = xodk::runtime::memory::GetTotalMemoryBytes() > (96u << 20) ? 512 : 256;
+  settings.presetDuration = 25;
+  settings.shuffleEnabled = true; // Timed changes pick at random; Next and Previous still step in order.
   settings.smoothPresetDuration = 2;
   settings.beatSensitivity = 1.0f;
   settings.aspectCorrection = true;
@@ -35,10 +69,10 @@ public:
       engine.addPresetURL(presetPath, presetName, {3, 3});
       names.push_back(presetName);
     }
-    for (const auto* name : {"Circles", "Orbits", "Stereo lines"})
+    for (const auto& name : PresetNames(directory))
     {
       engine.addPresetURL(directory + "\\" + name + ".milk", name, {3, 3});
-      names.emplace_back(name);
+      names.push_back(name);
     }
     engine.selectPreset(0, true);
   }

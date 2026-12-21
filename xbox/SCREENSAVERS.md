@@ -6,7 +6,7 @@ The **Gameplay previews** screensaver keeps clip audio muted even when Games wal
 
 ## Idle screensavers and music
 
-Omega calls the idle setting **Screensaver mode**. For music playback, its English (UK) interface uses **Visualisation** and **Switch to visualisation on playback**. [Omega interface strings](../addons/resource.language.en_gb/resources/strings.po) Omega has a separate **Disable screensaver when playing audio** setting. Active video playback inhibits idle activation. MilkDrop and MilkDrop 2 are music visualizations. The XODK package includes three classic MilkDrop presets through projectM. MilkDrop 2 shader presets remain outside this implementation. [Omega power handling](port/xbmc/application/ApplicationPowerHandling.cpp) · [Kodi screensaver settings](https://kodi.wiki/view/Settings/Interface/Screensaver) · [MilkDrop](https://github.com/xbmc/visualization.milkdrop) · [MilkDrop 2](https://github.com/xbmc/visualization.milkdrop2)
+Omega calls the idle setting **Screensaver mode**. For music playback, its English (UK) interface uses **Visualisation** and **Switch to visualisation on playback**. [Omega interface strings](../addons/resource.language.en_gb/resources/strings.po) Omega has a separate **Disable screensaver when playing audio** setting. Active video playback inhibits idle activation. MilkDrop and MilkDrop 2 are music visualizations. The XODK package includes 42 classic MilkDrop presets through projectM: three authored for this port and 39 community presets. MilkDrop 2 and MilkDrop 3 shader presets remain outside this implementation, because the NV2A has no programmable pixel shaders for them. [Omega power handling](port/xbmc/application/ApplicationPowerHandling.cpp) · [Kodi screensaver settings](https://kodi.wiki/view/Settings/Interface/Screensaver) · [MilkDrop](https://github.com/xbmc/visualization.milkdrop) · [MilkDrop 2](https://github.com/xbmc/visualization.milkdrop2)
 
 ### Play an MP3 with Stereo levels
 
@@ -49,9 +49,19 @@ On a physical original Xbox, the screensaver picker exposed Gameplay previews an
 
 ShaderToy requires an executable fragment-shader pipeline. The Xbox effects window currently draws a software-generated surface. The remaining 20 effects in the reviewed Really Slick collection have no Xbox adaptation in this build. [ShaderToy renderer](https://github.com/xbmc/screensaver.shadertoy/blob/354af77253fa0aa93fa61e267c9c736900b20147/src/main.cpp) · [Really Slick source inventory](https://github.com/xbmc/screensavers.rsxs/tree/293dccf853a9d9e2c765440c9e78b088561033aa/src)
 
+## Classic MilkDrop frame rate
+
+Each MilkDrop frame warps the previous frame. projectM’s fallback path drew the frame on screen and copied it into a texture with `glCopyTexSubImage2D`. On XODK that copy reads the framebuffer back through the CPU and decodes each pixel. On the 128 MiB Xbox, a 6-second profile of the music screen found that the copy took about 94% of each frame. The engine needed about 270 ms a frame, so the music screen showed 3 to 4 frames a second.
+
+The Xbox build now draws each frame into one of two textures through a framebuffer object and swaps them, so nothing is read back. The same presets then drew at 30 to 60 frames a second. The textures are 512 pixels square on a 128 MiB console, and 256 on a stock 64 MiB console to save 1.5 MB. The engine also builds at `-O2` instead of `-Os`, which made the heaviest presets 5 to 30% faster. The music screen logs each preset’s frame rate over its first four seconds as `MilkDrop preset "…" drew … frames a second`.
+
+### Choosing the preset pack
+
+The 14,536 presets in projectM’s Cream of the Crop, MilkDrop original and classic packs were reduced to 2,000 unique presets without pixel shaders or textured shapes. 374 of them, across every Cream of the Crop category and the original pack, were captured on the 128 MiB Xbox while an album played. A shortlist of 74 was checked again with the faster build. The 39 kept drew between 23 and 60 frames a second, with 20 of them at 60. Very dark, washed-out and near-duplicate presets were left out, as were a few fluid presets that ran at 12 to 19 frames a second. [Preset credits](LICENSE-CREDITS.md#milkdrop-preset-pack)
+
 ## Classic MilkDrop memory regression
 
-In Listen, select **MilkDrop (classic)** under the music player’s visualisation setting. Open Now playing while a song plays. Back returns to the browser and leaves the song playing. The engine receives stereo PCM and ships Circles, Orbits and Stereo lines.
+In Listen, select **MilkDrop (classic)** under the music player’s visualisation setting. Open Now playing while a song plays. Back returns to the browser and leaves the song playing. The engine receives stereo PCM and loads every preset in the add-on’s presets folder. Next and Previous step through them by name, Y lists them, and the timed change every 25 seconds picks one at random.
 
 Three visits to Now playing in 128 MiB xemu exposed a leak. Free memory at Home fell to 66,711,552, 58,658,816 and 50,601,984 bytes. Removing an unused preset-transition matcher and releasing the engine’s transition resources changed those three readings to 74,653,696 bytes each. In 64 MiB xemu, the three readings were 8,462,336 bytes each. Both guests played a generated WMA soundtrack during the test. The waveform changed on pause and resumed with playback.
 

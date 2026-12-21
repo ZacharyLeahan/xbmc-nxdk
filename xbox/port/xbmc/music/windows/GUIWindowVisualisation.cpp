@@ -15,6 +15,7 @@
 #include "AddonUI.h"
 #include "filesystem/File.h"
 #include <stdexcept>
+#include <chrono>
 #include "filesystem/SpecialProtocol.h"
 #include "windowing/GraphicContext.h"
 #include "windowing/WinSystem.h"
@@ -303,6 +304,7 @@ void CGUIWindowVisualisation::OnDeinitWindow(int nextWindow)
   SetProperty("XboxMilkDrop", "");
   m_classicSelected = m_startClassic = false;
   m_projectM.reset();
+  m_rateIndex = ~0u;
   CGUIWindow::OnDeinitWindow(nextWindow);
 }
 
@@ -313,6 +315,30 @@ void CGUIWindowVisualisation::Process(unsigned int currentTime, CDirtyRegionList
   // the frame would be skipped as unchanged.
   const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
   m_renderRegion.SetRect(0, 0, float(gfx.GetWidth()), float(gfx.GetHeight()));
+}
+
+void CGUIWindowVisualisation::LogPresetRate()
+{
+  const unsigned index = m_projectM->Selected();
+  const unsigned now = static_cast<unsigned>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch()).count());
+  if (index != m_rateIndex)
+  {
+    m_rateIndex = index;
+    m_rateFrames = 0;
+    m_rateEngineMs = 0;
+    m_rateStart = now;
+    m_rateLogged = false;
+    return;
+  }
+  ++m_rateFrames;
+  const auto& names = m_projectM->Presets();
+  if (!m_rateLogged && now - m_rateStart >= 4000 && index < names.size())
+  {
+    CLog::Log(LOGNOTICE, "MilkDrop preset \"{}\" drew {:.1f} frames a second, engine {:.0f} ms a frame",
+              names[index], m_rateFrames * 1000.0 / (now - m_rateStart), m_rateEngineMs / m_rateFrames);
+    m_rateLogged = true;
+  }
 }
 
 void CGUIWindowVisualisation::Render()
@@ -340,7 +366,10 @@ void CGUIWindowVisualisation::Render()
       }
       short pcm[2][512];
       CXboxMusic::GetWaveform(pcm);
+      const auto before = std::chrono::steady_clock::now();
       m_projectM->Render(pcm);
+      m_rateEngineMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
+      LogPresetRate();
     }
     catch (const std::exception& error)
     {

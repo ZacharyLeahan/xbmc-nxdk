@@ -37,6 +37,13 @@ protected:
   std::unique_ptr<XboxProjectM> m_projectM;
   bool m_classicSelected{false};
   bool m_startClassic{false};
+  // Frame rate of each classic preset over its first four seconds, logged once.
+  unsigned m_rateIndex{~0u};
+  unsigned m_rateFrames{0};
+  unsigned m_rateStart{0};
+  double m_rateEngineMs{0};
+  bool m_rateLogged{false};
+  void LogPresetRate();
 #endif
   CStopWatch m_initTimer;
   CStopWatch m_lockedTimer;
