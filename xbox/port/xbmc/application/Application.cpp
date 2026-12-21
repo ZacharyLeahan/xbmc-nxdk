@@ -46,6 +46,7 @@
 #include "interfaces/generic/ScriptInvocationManager.h"
 #include "music/MusicLibraryQueue.h"
 #include "music/tags/MusicInfoTag.h"
+#include "music/windows/GUIWindowVisualisation.h"
 #include "network/Network.h"
 #include "playlists/PlayListFactory.h"
 #include "threads/SystemClock.h"
@@ -769,6 +770,18 @@ bool CApplication::OnAction(const CAction &action)
   // notify action listeners
   if (GetComponent<CApplicationActionListeners>()->NotifyActionListeners(action))
     return true;
+
+#ifdef KODI_XODK_APPLICATION
+  {
+    auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+    if (wm.GetActiveWindow() == WINDOW_VISUALISATION && !wm.HasModalDialog(false))
+    {
+      auto* vis = wm.GetWindow<CGUIWindowVisualisation>(WINDOW_VISUALISATION);
+      if (vis && vis->OnPresetStripAction(action))
+        return true;
+    }
+  }
+#endif
 
   const auto volume = GetComponent<CApplicationVolumeHandling>();
   if (action.GetID() == ACTION_MUTE)

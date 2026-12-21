@@ -9,6 +9,14 @@
         <value>[COLOR FFFFD867]Start[/COLOR]  Search</value>
     </variable>
     <!-- What A does to the selected item. -->
+    <!-- Now Playing. Up and Down change the preset only in MilkDrop. -->
+    <variable name="XboxVisualizerHints">
+        <value condition="String.IsEqual(Window(Visualisation).Property(XboxPresetStrip),true)">[COLOR FFFFD867]← →[/COLOR]  Preview     [COLOR FFFFD867]A[/COLOR]  Keep     [COLOR FFFFD867]B[/COLOR]  Cancel</value>
+        <value condition="Player.Paused + String.IsEqual(Window(Visualisation).Property(XboxLookName),MilkDrop)">[COLOR FFFFD867]A[/COLOR]  Play     [COLOR FFFFD867]B[/COLOR]  Back     [COLOR FFFFD867]Y[/COLOR]  Look: MilkDrop     [COLOR FFFFD867]← →[/COLOR]  Song     [COLOR FFFFD867]↑ ↓[/COLOR]  Preset     [COLOR FFFFD867]White[/COLOR]  Presets</value>
+        <value condition="String.IsEqual(Window(Visualisation).Property(XboxLookName),MilkDrop)">[COLOR FFFFD867]A[/COLOR]  Pause     [COLOR FFFFD867]B[/COLOR]  Back     [COLOR FFFFD867]Y[/COLOR]  Look: MilkDrop     [COLOR FFFFD867]← →[/COLOR]  Song     [COLOR FFFFD867]↑ ↓[/COLOR]  Preset     [COLOR FFFFD867]White[/COLOR]  Presets</value>
+        <value condition="Player.Paused">[COLOR FFFFD867]A[/COLOR]  Play     [COLOR FFFFD867]B[/COLOR]  Back     [COLOR FFFFD867]Y[/COLOR]  Look: $INFO[Window(Visualisation).Property(XboxLookName)]     [COLOR FFFFD867]← →[/COLOR]  Song</value>
+        <value>[COLOR FFFFD867]A[/COLOR]  Pause     [COLOR FFFFD867]B[/COLOR]  Back     [COLOR FFFFD867]Y[/COLOR]  Look: $INFO[Window(Visualisation).Property(XboxLookName)]     [COLOR FFFFD867]← →[/COLOR]  Song</value>
+    </variable>
     <variable name="XboxSelectLabel">
         <value condition="Window.IsActive(home) + Control.HasFocus(9000)">[COLOR FFFFD867]A[/COLOR]  Open</value>
         <value condition="Window.IsActive(pictures) + !ListItem.IsFolder">[COLOR FFFFD867]A[/COLOR]  View</value>
@@ -288,7 +296,7 @@
             <control type="label">
                 <visible>Control.HasFocus($PARAM[list_id])</visible>
                 <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
-                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall$PARAM[search]</label>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall$PARAM[search]     RS ↔ A–Z</label>
             </control>
         </control>
         </definition>
