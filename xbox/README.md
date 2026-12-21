@@ -104,6 +104,15 @@ checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tre
     python3 xbox/tools/xssh-xodk/build.py --xssh /absolute/path/to/pinned-xssh --sdk "$XODK_SDK" --source "$XODK_SOURCE" --output xbox/build/xssh
     bash xbox/xodk/application/build.sh
 
+`build.sh` first runs `xbox/xodk/patch-sdk.sh`, which recompiles the XODK sources changed by
+`xbox/xodk/sdk-patches/` with the SDK's own flags and swaps them into `libxodk.a`. It keeps the
+release's archive as `libxodk.a.stock`. The one patch is upstream commit
+[f606a1e7a](https://github.com/kooscode/xodk/commit/f606a1e7a), from after 0.1.15-BETA. In 0.1.15 the
+sound chip wrote each frame where the S/PDIF output was reading. An HDMI adapter that takes S/PDIF
+played music muffled and harsh, with dropouts. Measured through a Cam Link on the 128 MiB Xbox, a song lost
+6 dB at 63 Hz and gained 4 to 18 dB of artifacts above 4 kHz. With the patch, it matched the file
+within 1 dB from 63 Hz to 10 kHz. Remove the patch once the pinned XODK release includes it.
+
 Use the [pinned XSSH source and build prerequisites](tools/xssh-xodk/README.md#build) for the ngrok library. The XODK dashboard requires both Tailscale and native ngrok support. A deployment to an already paired console can replace the XBE in its existing installation directory and reuse its saved profile and identities.
 
 The same script builds on Windows with the official Windows SDK, LLVM 21.1.8 for
