@@ -157,14 +157,16 @@ struct Predicate
   }
 };
 } // namespace
-GameWallIndex::GameWallIndex(bool ignoreArticles) : m_ignoreArticles(ignoreArticles)
+GameWallIndex::GameWallIndex(bool ignoreArticles, const std::string& file)
+  : m_ignoreArticles(ignoreArticles)
 {
-  const auto path = CSpecialProtocol::TranslatePath("special://profile/play-library-v1.db");
+  const auto path = CSpecialProtocol::TranslatePath("special://profile/" + file);
   try
   {
     const int opened =
         sqlite3_open_v2(path.c_str(), &m_db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
     Check(m_db, opened);
+    sqlite3_busy_timeout(m_db, 5000);
     Check(m_db, sqlite3_create_function(
                     m_db, "gamefold", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr,
                     [](sqlite3_context* ctx, int, sqlite3_value** args)
@@ -234,8 +236,12 @@ GameWallIndex::~GameWallIndex()
 }
 bool GameWallIndex::Current(const std::string& generation)
 {
+  return Stamp() == generation;
+}
+std::string GameWallIndex::Stamp()
+{
   auto stmt = Prepare(m_db, "SELECT value FROM stamp");
-  return Next(stmt.get()) && Text(stmt.get(), 0) == generation;
+  return Next(stmt.get()) ? Text(stmt.get(), 0) : std::string{};
 }
 void GameWallIndex::Begin()
 {

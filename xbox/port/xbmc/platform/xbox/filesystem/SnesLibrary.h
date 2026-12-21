@@ -18,6 +18,9 @@ public:
   bool GetDirectory(const CURL& url, CFileItemList& items) override;
   std::unique_ptr<GameWallIndex> OpenWallIndex(
       bool buildIfMissing = true, const std::function<bool()>& onRecord = {});
+  // Build a new index if the library changed. The GUI keeps reading the last
+  // complete index from the other file until the new one is finished.
+  std::unique_ptr<GameWallIndex> BuildWallIndex(const std::function<bool()>& onRecord = {});
   bool AllowAll() const override { return true; } // The index contains only supported ROM files.
   DIR_CACHE_TYPE GetCacheType(const CURL&) const override { return DIR_CACHE_NEVER; }
 private:
@@ -31,6 +34,7 @@ inline constexpr char GameSystemsPath[] = "consoles://platforms/";
 void ClearGameCollectionSnapshot();
 void LeaveGameCollection(bool returningHome);
 void CheckHomeGameCollection(int activeWindow);
+void RefreshWallIndexInBackground();
 bool ReadDisplayedGameCollection(CFileItemList& items);
 bool ReadPreparedGamePage(CFileItemList& items, int& total);
 void RememberGameCollectionOrder(const CFileItemList& displayed);
