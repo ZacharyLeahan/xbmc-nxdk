@@ -20,6 +20,7 @@ using namespace PERIPHERALS;
 
 #ifdef KODI_XODK_APPLICATION
 #include "threads/Thread.h"
+#include <algorithm>
 #include <array>
 #include <mutex>
 
@@ -166,6 +167,18 @@ void CPeripherals::Clear()
 #endif
 }
 
+void CPeripherals::InjectButton(uint32_t buttonCode, unsigned int holdMs)
+{
+  const bool stick = (buttonCode >= KEY_BUTTON_RIGHT_THUMB_STICK_UP &&
+                      buttonCode <= KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT) ||
+                     (buttonCode >= KEY_BUTTON_LEFT_THUMB_STICK_UP &&
+                      buttonCode <= KEY_BUTTON_LEFT_THUMB_STICK_RIGHT);
+  std::lock_guard lock(m_injectMutex);
+  m_injectedButton = buttonCode;
+  m_injectedHeld = stick;
+  m_injectedUntil = CTimeUtils::GetFrameTime() + std::max(holdMs, 100u);
+}
+
 bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
 {
 #ifdef KODI_XODK_APPLICATION
@@ -218,6 +231,16 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     sampleLock.unlock();
   }
 #endif
+  if (!buttonCode)
+  {
+    std::lock_guard lock(m_injectMutex);
+    if (m_injectedButton)
+    {
+      buttonCode = m_injectedButton;
+      if (!m_injectedHeld || CTimeUtils::GetFrameTime() >= m_injectedUntil)
+        m_injectedButton = 0;
+    }
+  }
   // The left stick is a second D-pad on every screen, with the same focus
   // handling. Photos and screen calibration keep it for panning.
   const auto originalButton = buttonCode;
