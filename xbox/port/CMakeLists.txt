@@ -767,6 +767,14 @@ add_executable(xbmc
 )
 
 target_include_directories(xbmc PRIVATE xbmc xbmc/cores/VideoPlayer)
+# The consoles page's descriptions, shared with the Windows Play add-on.
+set(CONSOLE_INTROS_FILE "${CMAKE_CURRENT_SOURCE_DIR}/xbmc/platform/xbox/filesystem/console-intros.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CONSOLE_INTROS_FILE}")
+file(READ "${CONSOLE_INTROS_FILE}" CONSOLE_INTROS_JSON)
+configure_file("xbmc/platform/xbox/filesystem/BundledConsoleIntros.h.in"
+               "${CMAKE_CURRENT_BINARY_DIR}/BundledConsoleIntros.h" @ONLY)
+set_property(SOURCE xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
+
 if(KODI_XODK)
   set(XBOX_FTP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/ftp")
   target_sources(xbmc PRIVATE xbmc/filesystem/XboxHttpFile.cpp)

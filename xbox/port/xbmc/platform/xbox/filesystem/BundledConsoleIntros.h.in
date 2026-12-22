@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr char bundledConsoleIntros[] = R"intros(@CONSOLE_INTROS_JSON@)intros";

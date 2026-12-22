@@ -1,0 +1,142 @@
+[
+ {
+  "name": "Amiga",
+  "facts": "Commodore · 1985",
+  "summary": "Custom chips gave it colors, stereo sound and multitasking years ahead of other home computers. Artists and musicians loved it, and so did players: Lemmings, Sensible Soccer and The Secret of Monkey Island all shone here."
+ },
+ {
+  "name": "Amstrad",
+  "facts": "Amstrad · 1984",
+  "summary": "The CPC came as one tidy package: keyboard, built-in tape or disk drive, and its own monitor. Just one plug to find, at a price families could manage. It was a favorite in Britain, France and Spain."
+ },
+ {
+  "name": "Arcade",
+  "facts": "Coin-op · 1970s onward",
+  "summary": "Where it all started, one quarter at a time. Pong filled the bars, Space Invaders and Pac-Man became a craze, and Street Fighter II put crowds around the cabinet again. These ran on hardware no home could match."
+ },
+ {
+  "name": "Atari 2600",
+  "facts": "Atari · 1977",
+  "summary": "The wood-grain console that brought cartridges into the living room. Space Invaders made it a must-have, and Pitfall! and Adventure showed how much could fit in a few kilobytes. About 30 million were sold."
+ },
+ {
+  "name": "Atari ST",
+  "facts": "Atari · 1985",
+  "summary": "A sharp 16-bit computer at a price that undercut the Macintosh. Built-in MIDI ports made it a fixture in recording studios. Dungeon Master was born here, and so was MIDI Maze, an early networked shooter."
+ },
+ {
+  "name": "Atari XL",
+  "facts": "Atari · 1983",
+  "summary": "The sleek second wave of Atari's 8-bit computers, compatible with the Atari 400 and 800 before them. Star Raiders made the family's name, and some of its chip designers went on to create the Amiga."
+ },
+ {
+  "name": "ColecoVision",
+  "facts": "Coleco · 1982",
+  "summary": "The arcade at home, closer than anyone had managed before. Donkey Kong came in the box and sold the machine by itself. An add-on even let it play Atari 2600 cartridges, which didn't please Atari."
+ },
+ {
+  "name": "Commodore 64",
+  "facts": "Commodore · 1982",
+  "summary": "Often named the best-selling single computer model ever. Its SID sound chip still has a following, and games like Impossible Mission, The Last Ninja and Maniac Mansion kept it alive for over a decade."
+ },
+ {
+  "name": "DOS",
+  "facts": "Microsoft · 1981",
+  "summary": "A blinking prompt and a world of games behind it. It ran Commander Keen, Monkey Island, Civilization and Doom, once you had freed up enough memory and picked the right sound card."
+ },
+ {
+  "name": "Game Boy",
+  "facts": "Nintendo · 1989",
+  "summary": "Four shades of green, four AA batteries and Tetris in the box. Rivals had color and backlights, but this one lasted all day and survived anything. Pokémon gave it a second life years later."
+ },
+ {
+  "name": "Game Boy Advance",
+  "facts": "Nintendo · 2001",
+  "summary": "Super Nintendo style games in your pocket, on a 32-bit processor. It had Metroid Fusion, Advance Wars, Golden Sun and The Minish Cap, and still played your old Game Boy cartridges."
+ },
+ {
+  "name": "Game Boy Color",
+  "facts": "Nintendo · 1998",
+  "summary": "The Game Boy in color at last, and able to tint the older games too. Pokémon Gold and Silver, the Zelda Oracle games and Wario Land 3 were its stars."
+ },
+ {
+  "name": "MSX",
+  "facts": "Microsoft and ASCII · 1983",
+  "summary": "Not one computer but a shared standard, built by Sony, Panasonic, Philips and many more, so the same games ran on all of them. It was huge in Japan, and Metal Gear began here."
+ },
+ {
+  "name": "Master System",
+  "facts": "Sega · 1986",
+  "summary": "Sega's 8-bit answer to the NES. It lost in America but won over Europe and Brazil, where it stayed on sale for decades. Alex Kidd, Phantasy Star and Wonder Boy III are the ones to try."
+ },
+ {
+  "name": "Mega CD",
+  "facts": "Sega · 1991",
+  "summary": "Known as the Sega CD in America, it gave the Genesis a disc drive, CD music and grainy full-motion video. Sonic CD, Snatcher and Lunar are the reasons to own one. Night Trap is the reason it's famous."
+ },
+ {
+  "name": "NeoGeo Pocket",
+  "facts": "SNK · 1998",
+  "summary": "A small handheld with a superb clicky stick, made by the Neo Geo arcade people. A color model soon followed. Its short life still gave us SNK vs. Capcom, Metal Slug and Sonic Pocket Adventure."
+ },
+ {
+  "name": "Nintendo (NES)",
+  "facts": "Nintendo · 1983",
+  "summary": "It brought home video games back in America after the crash. Super Mario Bros., The Legend of Zelda and Metroid all began here or on its Japanese twin, the Famicom. About 62 million were sold."
+ },
+ {
+  "name": "OpenBOR",
+  "facts": "Senile Team and fans · 2004",
+  "summary": "Beats of Rage began as a free Streets of Rage tribute, and its open-source engine became a kit for side-scrolling brawlers. Fans have used it to build hundreds of games starring heroes from comics, films and arcade classics. Each one here runs as its own Xbox program."
+ },
+ {
+  "name": "PC Engine",
+  "facts": "NEC and Hudson · 1987",
+  "summary": "Tiny, quick and a hit in Japan, with games on cards the size of a credit card. America knew it as the TurboGrafx-16. Bonk and a superb R-Type lead a library full of great shooters."
+ },
+ {
+  "name": "PC Engine CD",
+  "facts": "NEC and Hudson · 1988",
+  "summary": "The first CD-ROM drive for any games console. It brought voices, real music and cartoon scenes to games like Ys Book I & II, Gate of Thunder and Castlevania: Rondo of Blood."
+ },
+ {
+  "name": "PlayStation",
+  "facts": "Sony · 1994",
+  "summary": "Sony's first console made 3D, CDs and gaming itself feel grown up. Final Fantasy VII, Metal Gear Solid, Gran Turismo and Crash Bandicoot helped it become the first console to pass 100 million."
+ },
+ {
+  "name": "Sega 32X",
+  "facts": "Sega · 1994",
+  "summary": "A mushroom-shaped add-on that gave the Genesis two 32-bit processors. The Saturn was only months away, so just 40 or so games arrived. Virtua Racing Deluxe and Knuckles' Chaotix are the ones to see."
+ },
+ {
+  "name": "Sega Genesis",
+  "facts": "Sega · 1988",
+  "summary": "Called the Mega Drive nearly everywhere else. Fast, loud and full of attitude, it gave Nintendo a real fight with Sonic the Hedgehog, Streets of Rage, Gunstar Heroes and Phantasy Star IV."
+ },
+ {
+  "name": "Spectrum",
+  "facts": "Sinclair · 1982",
+  "summary": "The little rubber-keyed computer that taught Britain to code and to wait for tapes to load. Bedroom programmers filled it with Manic Miner, Jet Set Willy and Knight Lore, and an industry grew from there."
+ },
+ {
+  "name": "X68000",
+  "facts": "Sharp · 1987",
+  "summary": "A Japan-only dream machine in twin towers, with hardware close to the arcade boards of its day. It came with Gradius, and its versions of Final Fight and Street Fighter II were the envy of everyone else."
+ },
+ {
+  "name": "Xbox",
+  "facts": "Microsoft · 2001",
+  "summary": "Microsoft's first console, and the one you're using. It was the first with a hard disk in every box, and its built-in network port led to Xbox Live a year later. Halo made its name. Fable, Ninja Gaiden and Forza Motorsport followed."
+ },
+ {
+  "name": "Super Nintendo",
+  "facts": "Nintendo · 1990",
+  "summary": "Nintendo's 16-bit follow-up to the NES, known in Japan as the Super Famicom. It could spin and scale whole backgrounds for games like F-Zero and Super Mario Kart, and its sound chip gave Chrono Trigger and Final Fantasy VI their scores. About 49 million were sold."
+ },
+ {
+  "name": "Nintendo 64",
+  "facts": "Nintendo · 1996",
+  "summary": "The console that took Mario and Zelda into 3D. Its controller put an analog stick under your thumb, and four ports made GoldenEye 007 and Mario Kart 64 the games to bring friends over for. It kept cartridges when rivals moved to discs."
+ }
+]

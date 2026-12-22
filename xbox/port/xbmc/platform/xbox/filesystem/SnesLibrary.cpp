@@ -550,6 +550,7 @@ bool ReadSnesGames(CFileItemList& items, const CFileItemList::ItemVisitor& visit
   if (!visit && items.Load(SnesIndexCache))
     return true;
   items.SetLabel("Super Nintendo");
+  items.SetProperty("wall.platform", "Super Nintendo");
   items.SetContent("games");
   for (const char drive : {'E','F','G'})
   {
@@ -1343,6 +1344,10 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     }
 #endif
     items.SetLabel(picker ? "Consoles" : discovery ? "Get games" : all ? "All games" : platform);
+    // The skin picks landscape tiles for SNES and N64 by this property, not by
+    // the page's name, so other front ends (the Windows Play add-on) can set it.
+    if (!picker && !discovery && !all)
+      items.SetProperty("wall.platform", platform);
     items.SetContent(picker ? "gameplatforms" : "games");
     if (picker)
     {
