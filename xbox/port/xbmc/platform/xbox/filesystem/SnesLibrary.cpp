@@ -245,6 +245,83 @@ Files ReadPathIndex(const std::string& name)
   return result;
 }
 
+// SNES9XBox 1.53 keeps one folder per ROM stem under E:\SAVES\SNES9XBOX. It
+// writes the .stg/.key/.keh settings on first launch, so only a battery save
+// (.sav/.srm) or a state (.tt0-.tt9) counts as a save. About 15 folders on the
+// test console, listed once for each index check.
+constexpr char SnesSaveRoot[] = "E:\\SAVES\\SNES9XBOX\\";
+constexpr char HasSaveFeature[] = "Has a save";
+std::mutex snesSavesMutex;
+std::set<std::string> snesSaves;
+
+std::string ReadSnesSaves()
+{
+  std::set<std::string> saved;
+  size_t signature = 0;
+  WIN32_FIND_DATA folder{};
+  auto search = FindFirstFileA((std::string(SnesSaveRoot) + "*").c_str(), &folder);
+  if (search != INVALID_HANDLE_VALUE)
+  {
+    do
+    {
+      if (!(folder.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || folder.cFileName[0] == '.')
+        continue;
+      const std::string dir = std::string(SnesSaveRoot) + folder.cFileName + "\\";
+      WIN32_FIND_DATA file{};
+      auto inner = FindFirstFileA((dir + "*").c_str(), &file);
+      if (inner == INVALID_HANDLE_VALUE)
+        continue;
+      do
+      {
+        const std::string name = file.cFileName;
+        const auto ext = StringUtils::ToLower(URIUtils::GetExtension(name));
+        const bool state = ext.size() == 4 && ext.compare(0, 3, ".tt") == 0 && std::isdigit(ext[3]);
+        if ((file.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (!file.nFileSizeLow && !file.nFileSizeHigh) ||
+            !(state || ext == ".sav" || ext == ".srm") ||
+            !StringUtils::EqualsNoCase(Stem(name), folder.cFileName))
+          continue;
+        auto stem = std::string(folder.cFileName);
+        StringUtils::ToLower(stem);
+        if (saved.insert(stem).second)
+          signature = signature * 31 + std::hash<std::string>()(stem);
+        break;
+      } while (FindNextFileA(inner, &file));
+      FindClose(inner);
+    } while (FindNextFileA(search, &folder));
+    FindClose(search);
+  }
+  const auto count = saved.size();
+  {
+    std::lock_guard lock(snesSavesMutex);
+    snesSaves = std::move(saved);
+  }
+  return StringUtils::Format("|snes-saves:{}:{:x}", count, signature);
+}
+
+// Only the standalone emulator's own snesroms folder maps to those saves,
+// the same rule the resume prompt uses.
+bool HasSnesSave(const CFileItem& item, const std::string& platform)
+{
+  if (platform != "Super Nintendo")
+    return false;
+  const auto emulator = item.GetProperty("snes.emulator").asString();
+  if (emulator.empty() || !StringUtils::EqualsNoCase(URIUtils::GetDirectory(item.GetPath()),
+                                                     URIUtils::GetDirectory(emulator) + "snesroms\\"))
+    return false;
+  auto stem = Stem(URIUtils::GetFileName(item.GetPath()));
+  StringUtils::ToLower(stem);
+  std::lock_guard lock(snesSavesMutex);
+  return snesSaves.count(stem) > 0;
+}
+
+void AddSaveFeature(CFileItem& tile)
+{
+  const auto features = tile.GetProperty("game.features").asString();
+  if (features.find(HasSaveFeature) == std::string::npos)
+    tile.SetProperty("game.features", features.empty() ? std::string(HasSaveFeature)
+                                                       : features + ", " + HasSaveFeature);
+}
+
 void MergeVersion(GameMap& games, const std::string& key, const CFileItemPtr& item,
                 const std::string& platform, const std::string& method, const History& history)
 {
@@ -317,6 +394,8 @@ void MergeVersion(GameMap& games, const std::string& key, const CFileItemPtr& it
   }
   if (played > tile->GetProperty("game.lastplayed").asString())
     tile->SetProperty("game.lastplayed", played);
+  if (HasSnesSave(*item, platform))
+    AddSaveFeature(*tile);
 }
 
 void ApplyWallArt(const CFileItemPtr& game, const Files& repaired)
@@ -1024,6 +1103,7 @@ std::string WallIndexGeneration(bool& ignoreArticles)
     FindClose(search);
     generation += StringUtils::Format("|{}:{}:{:x}", root, folders, names);
   }
+  generation += ReadSnesSaves();
   ignoreArticles = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
       CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING);
   generation += ignoreArticles ? "|articles:" + g_langInfo.GetEnglishLanguageName() : "|titles";
