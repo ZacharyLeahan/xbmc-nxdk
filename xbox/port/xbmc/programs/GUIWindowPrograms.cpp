@@ -767,7 +767,7 @@ void CGUIWindowPrograms::FrameMove()
   const bool consoles = (control == 561 || control == 564 || control == 565) &&
                         m_vecItems->GetContent() == "gameplatforms" && focused >= 0 &&
                         focused < m_vecItems->Size() && (*m_vecItems)[focused]->HasProperty("game.preview");
-  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50 || consoles) &&
+  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50 || control == 563 || consoles) &&
                       GetFocusedControlID() == control &&
                       !CServiceBroker::GetPeripherals().IsTriggerDown() &&
                       (consoles || IsGameCollection(m_vecItems->GetPath())) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
@@ -1182,7 +1182,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
                                        m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
       if (index < 0) throw std::runtime_error("Game ID is not on the current wall");
       disk.reset();
-      m_gamePageOffset = (index / GameWallPageSize) * GameWallPageSize;
+      m_gamePageOffset = (index / GameWallPageSize()) * GameWallPageSize();
       OnFilterItems("");
     }
     for (int i = 0; i < m_vecItems->Size(); ++i)
@@ -1497,7 +1497,7 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
     auto db = firstPage ? nullptr : XFILE::CConsoleDirectory().OpenWallIndex();
     const int count = firstPage ? m_unfilteredItems->GetProperty("wall.total").asInteger() :
                                   db->Count(platform, false, query);
-    m_gamePageOffset = std::min(m_gamePageOffset, count ? ((count - 1) / GameWallPageSize) * GameWallPageSize : 0);
+    m_gamePageOffset = std::min(m_gamePageOffset, count ? ((count - 1) / GameWallPageSize()) * GameWallPageSize() : 0);
     items.ClearItems();
     auto pageLink = [&](int offset, bool previous) {
       auto item = std::make_shared<CFileItem>(items.GetPath() + "?offset=" + std::to_string(offset), true);
@@ -1508,15 +1508,15 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
       item->SetArt("icon", "DefaultFolder.png");
       items.Add(item);
     };
-    if (m_gamePageOffset) pageLink(m_gamePageOffset - GameWallPageSize, true);
+    if (m_gamePageOffset) pageLink(m_gamePageOffset - GameWallPageSize(), true);
     if (firstPage)
     {
       for (const auto& item : *m_unfilteredItems)
         if (!item->m_bIsFolder) items.Add(item);
     }
     else
-      ReadWallPage(*db, items, platform, descending, m_gamePageOffset, GameWallPageSize, query);
-    if (count > m_gamePageOffset + GameWallPageSize) pageLink(m_gamePageOffset + GameWallPageSize, false);
+      ReadWallPage(*db, items, platform, descending, m_gamePageOffset, GameWallPageSize(), query);
+    if (count > m_gamePageOffset + GameWallPageSize()) pageLink(m_gamePageOffset + GameWallPageSize(), false);
     if (!count && firstPage && items.IsPath("consoles://platforms/all/"))
     {
       auto get = std::make_shared<CFileItem>("consoles://platforms/get/", true);
@@ -1827,9 +1827,9 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
           int target = targets[selected];
           if (paged)
           {
-            m_gamePageOffset = (target / GameWallPageSize) * GameWallPageSize;
+            m_gamePageOffset = (target / GameWallPageSize()) * GameWallPageSize();
             OnFilterItems("");
-            target = target % GameWallPageSize + (m_gamePageOffset ? 1 : 0);
+            target = target % GameWallPageSize() + (m_gamePageOffset ? 1 : 0);
           }
           m_viewControl.SetSelectedItem(target);
         }
@@ -2380,9 +2380,9 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
       auto db = XFILE::CConsoleDirectory().OpenWallIndex();
       const int index = db->Position(restore, m_vecItems->GetProperty("wall.platform").asString(),
           m_gameFilters, m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
-      if (index >= GameWallPageSize)
+      if (index >= GameWallPageSize())
       {
-        m_gamePageOffset = index / GameWallPageSize * GameWallPageSize;
+        m_gamePageOffset = index / GameWallPageSize() * GameWallPageSize();
         OnFilterItems("");
       }
     }

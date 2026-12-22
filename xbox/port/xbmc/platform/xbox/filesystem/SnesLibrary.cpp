@@ -909,6 +909,17 @@ void ReadWallPage(GameWallIndex& db, CFileItemList& items, const std::string& pl
   }, filters);
 }
 
+int GameWallPageSize()
+{
+  // About 1.4 KB per game item: a 2,175-game console costs about 3 MB.
+  static const int size = [] {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    return KODI::MEMORY::TitleMemoryBudget(memory) >= 96ULL * 1024 * 1024 ? 1 << 20 : 84;
+  }();
+  return size;
+}
+
 bool UsePagedGameWall()
 {
   // Page the wall from its on-disk index on every console. Measured on a
@@ -1172,7 +1183,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         items.SetProperty("wall.paged", !discovery);
         items.SetProperty("wall.platform", platform);
         items.SetProperty("wall.total", db->Count(platform, discovery));
-        db->Visit(platform, discovery, false, 0, discovery ? -1 : GameWallPageSize, [&](const auto& game) {
+        db->Visit(platform, discovery, false, 0, discovery ? -1 : GameWallPageSize(), [&](const auto& game) {
           ApplyWallArt(game, repaired);
           if (discovery) game->SetProperty("native.discovery", true);
           items.Add(game);

@@ -25,47 +25,58 @@
 				<param name="list_id" value="565" />
 			</include>
             <control type="group">
+                <!-- Filmstrip: gameplay clip and a readable description above the covers. -->
                 <visible>Control.IsVisible(563)</visible>
-                <control type="image"><top>134</top><width>1920</width><height>215</height><texture colordiffuse="B4101820">colors/white.png</texture></control>
+                <control type="image"><top>134</top><width>1920</width><height>462</height><texture colordiffuse="B4101820">colors/white.png</texture></control>
+                <control type="image">
+                    <gamepreview>true</gamepreview>
+                    <left>60</left><top>152</top><width>568</width><height>426</height>
+                    <aspectratio>keep</aspectratio>
+                    <texture background="true">$VAR[XboxGameWallImage]</texture>
+                </control>
                 <control type="label">
-                    <left>60</left><top>146</top><width>1800</width><height>52</height><font>font27</font><textcolor>FF90DDF2</textcolor>
+                    <left>668</left><top>146</top><width>1192</width><height>60</height><font>font36_title</font><scroll>true</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+                <control type="label">
+                    <left>668</left><top>206</top><width>1192</width><height>48</height><font>font25</font><textcolor>FF90DDF2</textcolor>
                     <label>$INFO[ListItem.Property(game.platform)]$INFO[ListItem.Property(game.year),   ]$INFO[ListItem.Property(game.publisher),   ]</label>
                 </control>
                 <control type="textbox">
-                    <left>60</left><top>203</top><width>1800</width><height>132</height><font>font27</font>
+                    <left>668</left><top>258</top><width>1192</width><height>320</height><font>font27</font>
                     <label>$INFO[Window.Property(XboxGameOverview)]</label>
-                    <autoscroll delay="6500" time="3000" repeat="8000">true</autoscroll>
+                    <autoscroll delay="9000" time="3000" repeat="9000">true</autoscroll>
                 </control>
             </control>
             <control type="fixedlist" id="563">
                 <visible>Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
-                <left>0</left><top>370</top><width>1920</width><height>594</height>
-                <orientation>horizontal</orientation><focusposition>2</focusposition><movement>0</movement>
+                <left>36</left><top>612</top><width>1848</width><height>386</height>
+                <orientation>horizontal</orientation><focusposition>3</focusposition><movement>0</movement>
                 <viewtype label="Filmstrip">icon</viewtype>
                 <onleft>563</onleft><onright>563</onright><onup>9000</onup><ondown>9000</ondown>
                 <preloaditems>1</preloaditems><scrolltime>100</scrolltime>
-                <itemlayout width="384" height="594">
+                <itemlayout width="264" height="386">
                     <control type="image">
-                        <left>16</left><top>0</top><width>352</width><height>490</height>
+                        <left>14</left><top>0</top><width>236</width><height>320</height>
                         <aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture>
                     </control>
-                    <control type="image"><left>4</left><top>506</top><width>376</width><height>70</height><texture colordiffuse="A0101820">colors/white.png</texture></control>
+                    <control type="image"><left>4</left><top>326</top><width>256</width><height>52</height><texture colordiffuse="A0101820">colors/white.png</texture></control>
                     <control type="label">
-                        <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
-                        <font>font25</font><scroll>false</scroll><label>$INFO[ListItem.Label]</label>
+                        <left>12</left><top>326</top><width>240</width><height>52</height><align>center</align><aligny>center</aligny>
+                        <font>font20_title</font><scroll>false</scroll><label>$INFO[ListItem.Label]</label>
                     </control>
                 </itemlayout>
-                <focusedlayout width="384" height="594">
+                <focusedlayout width="264" height="386">
                     <control type="image">
-                        <left>16</left><top>0</top><width>352</width><height>490</height>
+                        <left>14</left><top>0</top><width>236</width><height>320</height>
                         <aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture>
                     </control>
-                    <control type="image"><left>4</left><top>506</top><width>376</width><height>70</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                    <control type="image"><left>4</left><top>326</top><width>256</width><height>52</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
                     <control type="label">
-                        <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
-                        <font>font25</font><scroll>true</scroll><label>$INFO[ListItem.Label]</label>
+                        <left>12</left><top>326</top><width>240</width><height>52</height><align>center</align><aligny>center</aligny>
+                        <font>font20_title</font><scroll>true</scroll><label>$INFO[ListItem.Label]</label>
                     </control>
-                    <include content="XboxFocusFrame"><param name="height" value="582" /></include>
+                    <include content="XboxFocusFrame"><param name="height" value="382" /></include>
                 </focusedlayout>
             </control>
             <control type="group">

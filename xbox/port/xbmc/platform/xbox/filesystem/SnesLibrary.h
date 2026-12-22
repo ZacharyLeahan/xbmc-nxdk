@@ -42,5 +42,7 @@ bool IsGameCollection(const std::string& path);
 std::string GameReturnFolder();
 
 bool UsePagedGameWall();
-// One complete Small fullscreen grid (14 x 6 widescreen or 12 x 7 standard).
-inline constexpr int GameWallPageSize = 84;
+// Games read from the index at once. A 128 MiB console reads a whole console
+// in one go, so holding a trigger scrolls from A to Z without a More games
+// tile. A 64 MiB title keeps one Small fullscreen grid (14 x 6 or 12 x 7).
+int GameWallPageSize();
