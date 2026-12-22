@@ -5,18 +5,22 @@ Uses JSON-RPC on 127.0.0.1:8089. Keys go through Kodi's keyboard keymap
 (Input.ButtonEvent, keymap KB), the same path as a real key press.
 """
 import json
+import os
 import shutil
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
-SHOTS = Path(__file__).resolve().parents[3].parent / "kodi-omega-pc" / "screenshots"
+# Kodi's screenshot folder (debug.screenshotpath); ci-check.py sets OMEGA_SHOTS.
+SHOTS = Path(os.environ.get("OMEGA_SHOTS") or
+             Path(__file__).resolve().parents[3].parent / "kodi-omega-pc" / "screenshots")
 
 
 def rpc(method, params=None):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}).encode()
-    req = urllib.request.Request("http://127.0.0.1:8089/jsonrpc", body, {"Content-Type": "application/json"})
+    port = os.environ.get("OMEGA_RPC_PORT", "8089")
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/jsonrpc", body, {"Content-Type": "application/json"})
     return json.load(urllib.request.urlopen(req, timeout=20))
 
 
