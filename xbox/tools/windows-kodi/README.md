@@ -47,6 +47,8 @@ designing without deploying to the Xbox.
 | `sync-omega.py` | Rebuilds `skin.omega` from the repo (same rule as `xbox/prepare.py`: `shared-files.txt` plus `xbox/port` overrides), appends Omega's strings to English, converts `xbox-controls.xml` to a Windows controller keymap, then reloads the running Kodi |
 | `walk.py` | Walks Home, Watch, Play, Apps and Settings with keyboard events and saves screenshots |
 | `rpc.sh` | `bash rpc.sh Method '{"param":1}'` |
+| `ci-check.py` | The CI skin check (`.github/workflows/windows-kodi.yml`): fresh profile in an unpacked Kodi, sync, select the skin, walk, fail on new `kodi.log` errors. Locally: `python ci-check.py --kodi <unpacked Kodi> --out <folder>` (quit any other Kodi first: Windows runs one at a time) |
+| `sync-saves.py` | Keeps SNES battery saves the same on the Xbox (SNES9xBox) and the PC (RetroArch Snes9x). Reports by default; `--apply` copies |
 
 Day to day: edit the skin in the repo, run `python sync-omega.py`; the running
 Kodi reloads. New strings in `xbox/language/*.po` need a Kodi restart.
@@ -96,3 +98,15 @@ Y switches views and the right stick resizes the wall, as on the Xbox.
 | FTP `SITE` builtins | Served by the Xbox FTP server; Windows Kodi has none | Use JSON-RPC on PC (as `walk.py` does) |
 | Settings > Xbox | Xbox-only options with nothing behind them | Hide the category when not XODK |
 | Xbox font quirks | The Xbox renderer misplaced fixed-width right-aligned labels (PR 98/100); Windows renders them correctly | Not a fallback: PC can't catch Xbox text-rendering bugs, so text layout still needs an Xbox check |
+
+## Saves between the Xbox and the PC
+
+`sync-saves.py` covers SNES. SNES9xBox's `E:\SAVES\SNES9XBOX\<game>\<game>.sav` and
+RetroArch's `saves\Snes9x\<game>.srm` are both the cartridge's raw SRAM (Super
+Mario World: 2,048 bytes on both), so they copy unchanged. The newer real save
+wins. Snes9x writes a blank SRAM (all `0x60`) as soon as a game starts, so a
+file of one repeated byte never replaces a real save. Files of different sizes
+are left alone, and replaced files go to `save-backups\<time>\` first.
+
+Genesis and GBA aren't covered yet: the test Xbox has no NeoGenesis or
+XBoyAdvance battery saves to compare formats with.

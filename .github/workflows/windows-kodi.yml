@@ -4,6 +4,17 @@ name: Omega skin on Windows Kodi
 # Windows, walks the main screens and fails on new errors in kodi.log.
 # Screenshots and the log are uploaded for review.
 on:
+  push:
+    branches: [main, 'pc/**']
+    paths:
+      - 'addons/skin.estuary/**'
+      - 'xbox/port/addons/skin.estuary/**'
+      - 'xbox/port/system/keymaps/**'
+      - 'xbox/port/xbmc/platform/xbox/filesystem/console-intros.json'
+      - 'xbox/language/**'
+      - 'xbox/shared-files.txt'
+      - 'xbox/tools/windows-kodi/**'
+      - '.github/workflows/windows-kodi.yml'
   pull_request:
     paths:
       - 'addons/skin.estuary/**'

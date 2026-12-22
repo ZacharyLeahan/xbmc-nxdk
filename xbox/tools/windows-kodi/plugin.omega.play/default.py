@@ -257,6 +257,9 @@ def list_games(handle, label, systems, sort_recent=False):
         entries.sort(key=lambda e: played[key_of(*e)], reverse=True)
     xbmcplugin.setPluginCategory(handle, label)
     xbmcplugin.setContent(handle, "games")
+    if len(systems) == 1:
+        # As on the Xbox: the skin picks wide SNES and N64 tiles by this.
+        xbmcplugin.setProperty(handle, "wall.platform", SYSTEMS[systems[0]][0])
     xbmcplugin.addDirectoryItems(handle, [game_item(s, g, played) for s, g in entries])
     if not sort_recent:
         xbmcplugin.addSortMethod(handle, xbmcplugin.SORT_METHOD_LABEL_IGNORE_THE)

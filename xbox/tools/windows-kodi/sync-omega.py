@@ -21,7 +21,6 @@ Kodi restart.
 """
 import argparse
 import json
-import re
 import shutil
 import sys
 import urllib.request
@@ -70,26 +69,19 @@ def skin_files(repo):
 PC_LINKS = [
     (b"consoles://", b"plugin://plugin.omega.play/consoles/"),
     (b"xboxgames://", b"plugin://plugin.omega.play/xboxgames/"),
-    # The Xbox labels a console's page with its name. An add-on's page is
-    # named after the add-on; the console is in its category instead.
-    (b"Container.FolderName,", b"Container.PluginCategory,"),
 ]
 PLAY = "plugin.omega.play"
 
 
 def sync_play(repo):
-    """Install the PC Play add-on, with the console intros from the C++ table."""
+    """Install the PC Play add-on, with the console intros the Xbox build embeds."""
     source = Path(__file__).resolve().parent / PLAY
     target = PROFILE / "addons" / PLAY
     shutil.copytree(source, target, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__"))
-    header = (repo / "xbox/port/xbmc/platform/xbox/filesystem/ConsoleIntros.h").read_text(encoding="utf-8")
-    start = header.index("consoleIntros[] = {")
-    body = header[start:header.index("};", start)]
-    intros = {}
-    for entry in re.findall(r'\{(".*?)\}', body, re.S):
-        name, facts, *summary = re.findall(r'"((?:[^"\\]|\\.)*)"', entry)
-        intros[name] = {"facts": facts, "summary": "".join(summary)}
+    table = repo / "xbox/port/xbmc/platform/xbox/filesystem/console-intros.json"
+    intros = {i["name"]: {"facts": i["facts"], "summary": i["summary"]}
+              for i in json.loads(table.read_text(encoding="utf-8"))}
     (target / "resources").mkdir(exist_ok=True)
     (target / "resources" / "intros.json").write_text(json.dumps(intros, indent=1, ensure_ascii=False),
                                                        encoding="utf-8")
