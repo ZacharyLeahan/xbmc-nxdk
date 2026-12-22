@@ -1062,15 +1062,14 @@
 								<width min="1" max="602">auto</width>
 							</control>
 						</control>
-						<control type="label" id="7700">
-							<label>$VAR[NowPlayingSublabelVar]</label>
+						<!-- A fixed-width right-aligned label lands one text width too far
+						     left on Xbox. Align it the way the title above is aligned. -->
+						<control type="grouplist">
 							<left>-44</left>
 							<top>44</top>
-							<font>font12</font>
-							<textcolor>grey</textcolor>
-							<shadowcolor>text_shadow</shadowcolor>
-							<height>25</height>
+							<height>36</height>
 							<width>630</width>
+							<orientation>horizontal</orientation>
 							<align>right</align>
 							<usecontrolcoords>true</usecontrolcoords>
 							<control type="label" id="7700">
