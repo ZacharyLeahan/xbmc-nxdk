@@ -4,25 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Omega for Xbox: try the interface</title>
-<meta name="description" content="Click, tap or use a controller to try the Omega interface: a Kodi 21 port for the original Xbox.">
+<meta name="description" content="Try the Omega interface, a Kodi 21 port for the original Xbox, with a keyboard, mouse, touch or a controller.">
+<link rel="preload" href="fonts/NotoSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="tv" tabindex="0" aria-label="Omega interface demo">
-  <header id="top">
-    <div id="crumb"></div>
-    <div id="clock"></div>
-  </header>
-  <main id="screen"></main>
-  <footer id="hints"></footer>
-  <div id="overlay" hidden></div>
-  <div id="toast" hidden></div>
-</div>
+<div id="frame"><div id="stage" tabindex="0" aria-label="Omega interface"></div></div>
 <p id="about">
-  An interactive mock-up of <b>Omega</b>, a fork of Kodi 21 for the original Xbox. The games are made up, and nothing
-  plays here. Arrow keys, Enter (A), Esc (B), Y and S (Start) work, and so do a mouse or touch. With a game
-  controller, press any button once so the browser lets the page see it.
-  Not affiliated with Team Kodi or Microsoft.
+  A browser copy of <b>Omega</b>'s interface: Kodi 21 on the original Xbox, drawn with the skin's own textures and fonts.
+  The games are made up and nothing plays. Keys: arrows, Enter = A, Esc = B, Y, S = Start, [ ] = size.
+  Mouse, touch and controllers work too (press a controller button once first). Not affiliated with Team Kodi or Microsoft.
 </p>
 <script src="app.js"></script>
 </body>
