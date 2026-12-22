@@ -10,7 +10,8 @@ skin's consoles:// links at this add-on instead, keeping the rest of the path:
 Games live in ES-DE style folders, <base>/ROMs/<system>/, where <base> is the
 folder holding Kodi's app/ folder. Emulators keep their upstream defaults:
 RetroArch portable in <base>/emulators/RetroArch-Win64 (saves/<core name>/),
-xbased in <base>/emulators/xbased (its own hdd/ folder).
+xbased in <base>/emulators/xbased (its own hdd/ folder), and DuckStation
+portable in <base>/emulators/duckstation (memcards/, one card per disc file).
 """
 import json
 import os
@@ -34,12 +35,15 @@ ROMS = BASE / "ROMs"
 EMULATORS = BASE / "emulators"
 RETROARCH = EMULATORS / "RetroArch-Win64"
 XBASED = EMULATORS / "xbased"
+DUCKSTATION = EMULATORS / "duckstation"
+DUCKSTATION_EXE = DUCKSTATION / "duckstation-qt-x64-ReleaseLTCG.exe"
 PROFILE = Path(xbmcvfs.translatePath("special://profile/addon_data/plugin.omega.play"))
 HISTORY = PROFILE / "history.json"
 ROOT_URL = "plugin://plugin.omega.play"
 
 # system folder -> (platform name used by the Xbox build, RetroArch core,
-# RetroArch's save folder for that core, deep link name, file extensions)
+# RetroArch's save folder for that core, deep link name, file extensions).
+# Xbox and PlayStation use standalone emulators (xbased and DuckStation).
 SYSTEMS = {
     "xbox": ("Xbox", None, None, "xbox", ()),
     "snes": ("Super Nintendo", "snes9x", "Snes9x", "snes", (".sfc", ".smc", ".zip")),
@@ -47,6 +51,8 @@ SYSTEMS = {
     "gba": ("Game Boy Advance", "mgba", "mGBA", "gba", (".gba", ".zip")),
     "n64": ("Nintendo 64", "mupen64plus_next", "Mupen64Plus-Next", "n64", (".z64", ".n64", ".v64", ".zip")),
     "arcade": ("Arcade", "fbneo", "FinalBurn Neo", "arcade", (".zip",)),
+    # A disc is listed by its sheet, not by the track files the sheet names.
+    "psx": ("PlayStation", None, None, "psx", (".cue", ".chd", ".pbp", ".m3u")),
 }
 # Parent and BIOS sets sit beside the arcade games but are not games.
 ARCADE_SUPPORT = {"neogeo", "sf2", "pgm", "qsound", "decocass"}
@@ -159,6 +165,10 @@ def has_save(system, game):
         udata = XBASED / "hdd" / "Partition1" / "UDATA"
         return bool(title) and any(p.is_dir() and any(p.iterdir())
                                    for p in (udata / title.lower(), udata / title))
+    if system == "psx":
+        # Memory cards are set to "separate card per game (file title)", so
+        # DuckStation names them <disc file>_1.mcd.
+        return (DUCKSTATION / "memcards" / f"{game.stem}_1.mcd").is_file()
     saves = RETROARCH / "saves" / SYSTEMS[system][2]
     if not saves.is_dir():
         return False
@@ -315,6 +325,11 @@ def launch(key):
         exe = XBASED / "xbased.exe"
         command = [str(exe), str(game)]
         cwd = XBASED
+    elif system == "psx":
+        exe = DUCKSTATION_EXE
+        # -batch quits back to Kodi when the game is closed.
+        command = [str(exe), "-batch", "--", os.path.normpath(str(game))]
+        cwd = DUCKSTATION
     else:
         exe = RETROARCH / "retroarch.exe"
         core = RETROARCH / "cores" / f"{SYSTEMS[system][1]}_libretro.dll"

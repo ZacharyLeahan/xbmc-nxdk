@@ -75,10 +75,11 @@ Everything uses upstream defaults:
 
 | | Where | Notes |
 |---|---|---|
-| Games | `kodi-omega-pc\ROMs\<system>\` (ES-DE names: `snes`, `genesis`, `gba`, `n64`, `arcade`, `xbox`) | Covers beside each game as `<name>-poster.jpg` / `-fanart.jpg` |
+| Games | `kodi-omega-pc\ROMs\<system>\` (ES-DE names: `snes`, `genesis`, `gba`, `n64`, `arcade`, `psx`, `xbox`) | Covers beside each game as `<name>-poster.jpg` / `-fanart.jpg` |
 | Xbox | `ROMs\xbox\*.iso` (XISO best; also `.cci`, `.chd`, extracted folders) played by [xbased](https://github.com/crazyriddler/xbased) 1.4.5 in `emulators\xbased` | Covers in `ROMs\xbox\_art\<title>-poster.jpg`. The Xbox's CSO images don't play in xbased; ZISO isn't supported either |
+| PlayStation | `ROMs\psx\*.cue` (also `.chd`, `.pbp`, `.m3u`) played by [DuckStation](https://github.com/stenzek/duckstation) (Stable Release, `duckstation-windows-x64-release.zip`) unpacked to `emulators\duckstation` with an empty `portable.txt` | Needs a BIOS in `emulators\duckstation\bios` (`copy-games.py` copies the Xbox's `scph1001.bin`). Its license forbids redistribution, so it is not in this repo. Settings are below |
 | Everything else | RetroArch 1.22.2 portable in `emulators\RetroArch-Win64`, cores snes9x, genesis_plus_gx, mgba, mupen64plus_next, fbneo | Arcade sets need their parent/BIOS zips (`neogeo.zip`, `sf2.zip`) beside them |
-| Saves | RetroArch `saves\<core>\<game>.srm`; xbased `hdd\Partition1\UDATA\<title id>` | The wall shows "Has a save" after the game closes |
+| Saves | RetroArch `saves\<core>\<game>.srm`; xbased `hdd\Partition1\UDATA\<title id>`; DuckStation `memcards\<disc file>_1.mcd` | The wall shows "Has a save" after the game closes |
 
 A starts the game; Kodi waits, then refreshes the wall (saves, Recently played).
 Y switches views and the right stick resizes the wall, as on the Xbox.
@@ -110,3 +111,36 @@ are left alone, and replaced files go to `save-backups\<time>\` first.
 
 Genesis and GBA aren't covered yet: the test Xbox has no NeoGenesis or
 XBoyAdvance battery saves to compare formats with.
+
+## DuckStation settings
+
+Everything else stays at DuckStation's defaults. These lines in
+`emulators\duckstation\settings.ini` make a game open straight from the wall
+and come back to Kodi when it closes:
+
+```ini
+[Main]
+; the first-run wizard would block the launch
+SetupWizardIncomplete = false
+StartFullscreen = true
+ConfirmPowerOff = false
+
+[AutoUpdater]
+; no update prompt between Kodi and the game
+CheckAtStartup = false
+
+[MemoryCards]
+; memcards\<disc file>_1.mcd, so the wall can show "Has a save"
+Card1Type = PerGameFileTitle
+
+[Pad1]
+Type = AnalogController
+; and so on: each button also bound to the first controller
+Cross = SDL-0/A
+
+[Hotkeys]
+; Back+Start opens the menu with Exit
+OpenPauseMenu = SDL-0/Back & SDL-0/Start
+```
+
+Closing the game saves a resume state (`savestates\<serial>_resume.sav`).
