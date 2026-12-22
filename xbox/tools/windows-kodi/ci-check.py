@@ -9,7 +9,7 @@ installs the skin with sync-omega.py, starts Kodi, selects the skin, walks
 the main screens with walk.py and quits. Screenshots and kodi.log go to --out.
 
 It fails when Kodi doesn't come up with the Omega skin, a screen can't be
-walked, or kodi.log has an error not in the expected lists below.
+walked, or kodi.log has an error not in the expected lists below, or a skin warning.
 """
 from __future__ import annotations
 
@@ -48,6 +48,15 @@ NO_SOUND_OR_GPU = [
 FIRST_START = [
     r"settings file doesn't contain <resolutions>",
     r"unable to load settings from special://masterprofile/guisettings\.xml",
+]
+
+# Kodi logs these skin mistakes only as warnings, so they're checked too.
+SKIN_WARNINGS = [
+    r"Skin has invalid",
+    r"[Ii]nvalid (include|variable|expression|constant|param)",
+    r"unknown control type",
+    r"[Uu]nable to load|[Ff]ailed to load|XML [Ee]rror|[Ee]rror loading",
+    r"CGUIIncludes|CGUIControlFactory|CGUIWindow::Load",
 ]
 
 GUISETTINGS = """<settings version="2">
@@ -115,8 +124,10 @@ def select_skin():
 def log_errors(log: Path):
     unexpected, expected = [], 0
     for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        match = re.search(r" (error|fatal) <[^>]*>: (.*)", line)
+        match = re.search(r" (error|fatal|warning) <[^>]*>: (.*)", line)
         if not match:
+            continue
+        if match.group(1) == "warning" and not any(re.search(p, match.group(2)) for p in SKIN_WARNINGS):
             continue
         if any(re.search(pattern, match.group(2)) for pattern in XBOX_ONLY + NO_SOUND_OR_GPU + FIRST_START):
             expected += 1
@@ -174,11 +185,11 @@ def main() -> int:
     log = kodi / "portable_data" / "kodi.log"
     shutil.copy2(log, out / "kodi.log")
     unexpected, expected = log_errors(log)
-    print(f"kodi.log: {expected} expected error(s), {len(unexpected)} other(s)")
+    print(f"kodi.log: {expected} expected error(s), {len(unexpected)} other error(s) or skin warning(s)")
     for line in sorted(set(unexpected)):
         print("  ", line)
     if unexpected:
-        failure = failure or "kodi.log has errors outside the Xbox-only list"
+        failure = failure or "kodi.log has unexpected errors or skin warnings"
     if failure:
         print("FAIL:", failure)
         return 1
