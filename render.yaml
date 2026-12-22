@@ -1,0 +1,19 @@
+# Render Blueprint: the Omega interface demo (xbox/tools/web-demo), a static site.
+services:
+  - type: web
+    name: kodi-omega-xbox
+    runtime: static
+    buildCommand: python3 xbox/tools/web-demo/build.py public
+    staticPublishPath: ./public
+    pullRequestPreviewsEnabled: false
+    buildFilter:
+      paths:
+        - xbox/tools/web-demo/**
+        - xbox/port/xbmc/platform/xbox/filesystem/console-intros.json
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
