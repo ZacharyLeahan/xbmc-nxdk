@@ -62,6 +62,8 @@ int ScanXboxMovieArt(const std::vector<std::string>&);
 #include "guilib/GUIWindow.h"
 #include "guilib/GUIComponent.h"
 #include "input/WindowTranslator.h"
+#include "input/keymaps/ButtonTranslator.h"
+#include "peripherals/Peripherals.h"
 #include "utils/MemUtils.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
@@ -208,6 +210,26 @@ Json Input(const std::string& method, const Json& args)
         CServiceBroker::GetAppMessenger()->SendGUIMessage(msg, window->GetID());
       }
     }
+    return "OK";
+  }
+  if (method == "Input.ButtonEvent")
+  {
+    // Kodi's Input.ButtonEvent: press a controller button through the
+    // keymaps, so C++ that reads the pad (the right stick resizing a wall,
+    // Y switching views) runs as it does for a real press. Only the Xbox
+    // gamepad map ("XG") exists here.
+    const Json button = Arg(args, "button", 0);
+    const Json keymap = Arg(args, "keymap", 1, "XG");
+    const Json holdtime = Arg(args, "holdtime", 2, 0);
+    if (!button.is_string() || !keymap.is_string() || !holdtime.is_number_integer())
+      throw -32602;
+    const uint32_t code = keymap.get<std::string>() == "XG"
+        ? KODI::KEYMAP::CButtonTranslator::TranslateString("XG", button.get<std::string>())
+        : 0;
+    if (!code)
+      throw -32602;
+    const int hold = holdtime.get<int>();
+    CServiceBroker::GetPeripherals().InjectButton(code, static_cast<unsigned int>(std::max(hold, 0)));
     return "OK";
   }
   static const std::map<std::string,int> actions = {
