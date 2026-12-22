@@ -501,7 +501,7 @@ void CGUIWindowVisualisation::Render()
       CXboxMusic::GetWaveform(pcm);
       const auto before = std::chrono::steady_clock::now();
       m_projectM->Render(pcm);
-      const char* loading = m_projectM->Loading() ? "true" : "";
+      const char* loading = m_projectM->Starting() ? "start" : m_projectM->Loading() ? "true" : "";
       if (GetProperty("XboxPresetLoading").asString() != loading)
         SetProperty("XboxPresetLoading", loading);
       m_rateEngineMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();

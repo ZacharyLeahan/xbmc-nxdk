@@ -149,6 +149,8 @@ void CGUIWindowPrograms::ReleaseWallSizes()
 
 void CGUIWindowPrograms::WarmWallSizes()
 {
+  if (m_listing)
+    return;
   // Only the standard fullscreen wall uses 14 x 6. Never reserve a second
   // grid on retail RAM or when the player needs the memory.
   const int view = m_viewControl.GetCurrentControl();
@@ -2346,7 +2348,13 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
     restore = std::move(m_randomGame);
   m_randomGame.clear();
   const auto start = std::chrono::steady_clock::now();
-  if (!CGUIMediaWindow::Update(strDirectory, updateFilterPath))
+  // The old wall keeps rendering behind the busy dialog while the next
+  // folder is listed. Warming its other sizes then read about 57 covers from
+  // disk and made Back from a 2,175-game console wait 11 s for Consoles.
+  m_listing = true;
+  const bool listed = CGUIMediaWindow::Update(strDirectory, updateFilterPath);
+  m_listing = false;
+  if (!listed)
     return false;
 
   // Name where B goes. Opened straight from elsewhere, it returns there instead.

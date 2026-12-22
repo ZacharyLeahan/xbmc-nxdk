@@ -19,6 +19,8 @@ public:
   void Select(unsigned index);
   // True from a chosen preset until it has drawn its first second or so.
   bool Loading() const;
+  // The first frames after opening, before any preset has drawn.
+  bool Starting() const;
 private:
   class Impl;
   std::unique_ptr<Impl> m_impl;

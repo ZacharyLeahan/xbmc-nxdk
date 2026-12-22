@@ -99,6 +99,7 @@ private:
   bool GetFilteredItems(const std::string& filter, CFileItemList& items) override;
 #ifdef KODI_XODK_APPLICATION
   bool m_resizingWall{};
+  bool m_listing{};
   bool m_waitingForCover{};
   unsigned int m_resizeLoads{};
   struct WallRange

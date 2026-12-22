@@ -1575,6 +1575,10 @@ bool CApplication::OnMessage(CGUIMessage& message)
   case GUI_MSG_PLAYBACK_RESUMED:
   {
     const bool paused = message.GetMessage() == GUI_MSG_PLAYBACK_PAUSED;
+    // PlayFile only merges tags. Load the song's album cover and artist
+    // art once it plays, or Now Playing shows the placeholder disc.
+    if (message.GetMessage() == GUI_MSG_PLAYBACK_STARTED && m_itemCurrentFile->IsAudio())
+      CServiceBroker::GetGUI()->GetInfoManager().SetCurrentItem(*m_itemCurrentFile);
     const char* event = paused ? "OnPause" :
         message.GetMessage() == GUI_MSG_PLAYBACK_STARTED ? "OnPlay" : "OnResume";
     CVariant data;

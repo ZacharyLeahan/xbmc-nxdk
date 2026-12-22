@@ -252,6 +252,9 @@ Files ReadPathIndex(const std::string& name)
 constexpr char SnesSaveRoot[] = "E:\\SAVES\\SNES9XBOX\\";
 constexpr char HasSaveFeature[] = "Has a save";
 std::mutex snesSavesMutex;
+std::mutex platformCountsMutex;
+std::map<std::string, int> platformCounts;
+bool platformCountsReady = false;
 std::set<std::string> snesSaves;
 
 std::string ReadSnesSaves()
@@ -1184,6 +1187,12 @@ std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::BuildWallIndex(
     throw std::runtime_error("Cannot index the Games library");
   db->Finish(generation);
   UseWallIndexFile(next);
+  {
+    auto fresh = db->PlatformCounts();
+    std::lock_guard lock(platformCountsMutex);
+    platformCounts = std::move(fresh);
+    platformCountsReady = true;
+  }
   CLog::Log(LOGNOTICE, "Paged Games index ready in {} ms",
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - start).count());
@@ -1338,15 +1347,38 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     if (picker)
     {
       // Show how many games each console holds beside its maker and year.
+      // Counting reads the whole 10 MB index, so keep the result until the
+      // index is rebuilt. Reading it on every visit made Back from a large
+      // console wait behind the disk for up to 17 s.
       std::map<std::string, int> counts;
       if (UsePagedGameWall())
-        if (auto db = OpenWallIndex(false))
-          counts = db->PlatformCounts();
+      {
+        std::unique_lock lock(platformCountsMutex);
+        if (!platformCountsReady)
+        {
+          lock.unlock();
+          std::map<std::string, int> fresh;
+          if (auto db = OpenWallIndex(false))
+            fresh = db->PlatformCounts();
+          lock.lock();
+          if (!platformCountsReady && !fresh.empty())
+          {
+            platformCounts = std::move(fresh);
+            platformCountsReady = true;
+          }
+          else if (!platformCountsReady)
+            platformCounts = std::move(fresh);
+        }
+        counts = platformCounts;
+      }
       int total = 0;
       for (const auto& [name, count] : counts)
         total += count;
       auto addCount = [](CFileItem& item, int count) {
-        const auto games = std::to_string(count) + (count == 1 ? " game" : " games");
+        auto digits = std::to_string(count);
+        for (int at = static_cast<int>(digits.size()) - 3; at > 0; at -= 3)
+          digits.insert(at, ",");
+        const auto games = digits + (count == 1 ? " game" : " games");
         const auto status = item.GetProperty("Xbox.Status").asString();
         item.SetProperty("Xbox.Status", status.empty() ? games : status + " · " + games);
         item.SetProperty("game.count", count);
@@ -1365,7 +1397,9 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         else
         {
           item->SetSpecialSort(SortSpecialOnTop);
-          item->SetArt("icon", child == "get" ? "DefaultAddonsRepo.png" : "DefaultAddonGame.png");
+          item->SetArt("icon", child == "get"      ? "DefaultAddonsRepo.png"
+                               : child == "random" ? "osd/fullscreen/buttons/random-on.png"
+                                                   : "DefaultAddonGame.png");
           if (child == "all" && total)
             addCount(*item, total);
           if (child == "random")

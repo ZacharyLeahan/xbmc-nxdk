@@ -4,6 +4,13 @@
 	<backgroundcolor>background</backgroundcolor>
 	<onload condition="System.AddonIsEnabled(script.artistslideshow) + !Skin.HasSetting(hide_background_fanart)">RunScript(script.artistslideshow)</onload>
 	<controls>
+		<!-- MilkDrop draws under the skin. Its first frames are blank white
+		     textures, so keep them black until a preset has drawn. -->
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture colordiffuse="FF000000">colors/white.png</texture>
+			<visible>String.IsEqual(Window(Visualisation).Property(XboxPresetLoading),start) + !String.IsEqual(Window(Visualisation).Property(XboxLook),art) + !String.IsEqual(Window(Visualisation).Property(XboxLook),blank)</visible>
+		</control>
 		<control type="group">
 			<depth>DepthBackground</depth>
 			<include>FullScreenDimensions</include>
@@ -180,7 +187,7 @@
 		<!-- A new preset takes a moment to compile and fade in. Say so instead
 		     of leaving a blank screen that looks broken. -->
 		<control type="group">
-			<visible>String.IsEqual(Window(Visualisation).Property(XboxPresetLoading),true) + !String.IsEqual(Window(Visualisation).Property(XboxLook),art) + !String.IsEqual(Window(Visualisation).Property(XboxLook),blank)</visible>
+			<visible>!String.IsEmpty(Window(Visualisation).Property(XboxPresetLoading)) + !String.IsEqual(Window(Visualisation).Property(XboxLook),art) + !String.IsEqual(Window(Visualisation).Property(XboxLook),blank)</visible>
 			<animation effect="fade" time="150">VisibleChange</animation>
 			<control type="image">
 				<left>710</left><top>460</top><width>500</width><height>80</height>
