@@ -97,7 +97,12 @@ def main():
                 target = stem
             else:
                 target = ROOT / system / Path(pick.replace("\\", "/")).name
-                size = get(ftp, ftp_path(pick), target)
+                source = ftp_path(pick)
+                if ftp.size(source) == 0 and target.name.upper().startswith("N64_"):
+                    # CoinOPS keeps an empty stand-in in romsConsoles; the
+                    # cartridge is the ZIP of the same name in RomsN64.
+                    source = source.replace("/romsConsoles/", "/RomsN64/")
+                size = get(ftp, source, target)
                 stem = target.with_suffix("")
             for kind in ("poster", "fanart", "thumb"):
                 art = data.get("art", {}).get(kind)
