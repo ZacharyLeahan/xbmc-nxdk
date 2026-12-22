@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="plugin.omega.play" name="Omega Play (PC)" version="1.0.0" provider-name="Omega">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>executable game</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Omega's Play section for Kodi on Windows</summary>
+    <description lang="en_GB">Answers Omega's consoles:// pages on a PC: consoles, game walls, Surprise me and Recently played. Games start in xbased (Xbox) or RetroArch (everything else), using each emulator's own default folders.</description>
+    <platform>windx</platform>
+  </extension>
+</addon>

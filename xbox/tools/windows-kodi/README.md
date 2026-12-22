@@ -62,12 +62,32 @@ Kodi reloads. New strings in `xbox/language/*.po` need a Kodi restart.
 - The skin copy matched the Xbox build's staged skin file for file (only
   `addon.xml` differs: id `skin.omega`, name Omega).
 
+## Play on PC
+
+`plugin.omega.play` answers Omega's `consoles://` pages on a PC. `sync-omega.py`
+installs it and points the PC copy of the skin at it
+(`consoles://x` -> `plugin://plugin.omega.play/consoles/x`), so the repo skin is
+unchanged. Deep links keep their paths, e.g. `consoles://library/snes/`.
+
+Everything uses upstream defaults:
+
+| | Where | Notes |
+|---|---|---|
+| Games | `kodi-omega-pc\ROMs\<system>\` (ES-DE names: `snes`, `genesis`, `gba`, `n64`, `arcade`, `xbox`) | Covers beside each game as `<name>-poster.jpg` / `-fanart.jpg` |
+| Xbox | `ROMs\xbox\*.iso` (XISO best; also `.cci`, `.chd`, extracted folders) played by [xbased](https://github.com/crazyriddler/xbased) 1.4.5 in `emulators\xbased` | Covers in `ROMs\xbox\_art\<title>-poster.jpg`. The Xbox's CSO images don't play in xbased; ZISO isn't supported either |
+| Everything else | RetroArch 1.22.2 portable in `emulators\RetroArch-Win64`, cores snes9x, genesis_plus_gx, mgba, mupen64plus_next, fbneo | Arcade sets need their parent/BIOS zips (`neogeo.zip`, `sf2.zip`) beside them |
+| Saves | RetroArch `saves\<core>\<game>.srm`; xbased `hdd\Partition1\UDATA\<title id>` | The wall shows "Has a save" after the game closes |
+
+A starts the game; Kodi waits, then refreshes the wall (saves, Recently played).
+Y switches views and the right stick resizes the wall, as on the Xbox.
+`copy-games.py` copied the test set (5 games per console, read-only FTP).
+
 ## What breaks without Xbox code, and a suggested PC fallback
 
 | Feature | Why it breaks on PC | Suggested "not on PC" fallback |
 |---|---|---|
-| Play: Consoles, games walls, Surprise me, filters, Recently played on Home | `consoles://` and `xboxgames://` are Xbox C++ directories (`unsupported protocol(consoles)`); Play opens an empty list, Home's games row is blank | Short term: Play shows "Games live on your Xbox" with a Back button when `!System.Platform.XODK`. Later: a read-only PC provider for a copy of `play-library-v1*.db`, so walls, sizes and filters can be designed with real covers |
-| Launching games, apps and dashboards (XBE) | No XBE loader on Windows | Hide or disable Play/Launch; issue 99 suggests handing games to xbased instead |
+| Play filters (Has a save, etc.), Get games, game descriptions in Filmstrip, gameplay previews | Xbox C++ in `GUIWindowPrograms` | Done for the rest by `plugin.omega.play` (above). These remain Xbox-only |
+| Launching apps and dashboards (XBE) | No XBE loader on Windows | Games launch through xbased/RetroArch; apps stay Xbox-only |
 | Apps and the "3 updates" badge | `addons://xbox/apps/` and `Xbox.AppUpdate`/`Xbox.Updates` are Xbox code; Apps falls back to the stock add-on browser | Hide the badge and route Apps to a "Apps run on Xbox" note (or the add-on browser, labelled as such) when not XODK |
 | Find art and descriptions (`Xbox.FindMovieArt`, `FindTVArt`, `FindAlbumArt`) | Xbox builtins | Already guarded on Watch; guard the other callers and offer Kodi's own scraper ("Update library") |
 | Right-stick resize, Y view switching, right-stick letter jump, hints | Done in Xbox C++ (`GUIBaseContainer`, window properties `XboxMediaSize`, `XboxWatchView`, `XboxHints`) | Walls use their default size. Resize can be done PC-side in a keymap: right stick left/right → `SetProperty(XboxMediaSize,…)` |

@@ -21,6 +21,7 @@ Kodi restart.
 """
 import argparse
 import json
+import re
 import shutil
 import sys
 import urllib.request
@@ -64,6 +65,37 @@ def skin_files(repo):
     return files
 
 
+# The Xbox serves these from C++. On a PC the Play add-on answers them, so the
+# PC copy of the skin links there. The rest of each path stays the same.
+PC_LINKS = [
+    (b"consoles://", b"plugin://plugin.omega.play/consoles/"),
+    (b"xboxgames://", b"plugin://plugin.omega.play/xboxgames/"),
+    # The Xbox labels a console's page with its name. An add-on's page is
+    # named after the add-on; the console is in its category instead.
+    (b"Container.FolderName,", b"Container.PluginCategory,"),
+]
+PLAY = "plugin.omega.play"
+
+
+def sync_play(repo):
+    """Install the PC Play add-on, with the console intros from the C++ table."""
+    source = Path(__file__).resolve().parent / PLAY
+    target = PROFILE / "addons" / PLAY
+    shutil.copytree(source, target, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    header = (repo / "xbox/port/xbmc/platform/xbox/filesystem/ConsoleIntros.h").read_text(encoding="utf-8")
+    start = header.index("consoleIntros[] = {")
+    body = header[start:header.index("};", start)]
+    intros = {}
+    for entry in re.findall(r'\{(".*?)\}', body, re.S):
+        name, facts, *summary = re.findall(r'"((?:[^"\\]|\\.)*)"', entry)
+        intros[name] = {"facts": facts, "summary": "".join(summary)}
+    (target / "resources").mkdir(exist_ok=True)
+    (target / "resources" / "intros.json").write_text(json.dumps(intros, indent=1, ensure_ascii=False),
+                                                       encoding="utf-8")
+    print(f"{PLAY}: installed, {len(intros)} console intros")
+
+
 def sync_skin(repo):
     target = PROFILE / "addons" / "skin.omega"
     files = skin_files(repo)
@@ -74,6 +106,9 @@ def sync_skin(repo):
         if name == "addon.xml":
             data = data.replace(b'id="skin.estuary"', b'id="skin.omega"', 1)
             data = data.replace(b'name="Estuary"', b'name="Omega"', 1)
+        if name.endswith(".xml"):
+            for xbox_link, pc_link in PC_LINKS:
+                data = data.replace(xbox_link, pc_link)
         if out.is_file() and out.read_bytes() == data:
             continue
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -117,6 +152,15 @@ def convert_keymap(source, target):
                 attrs["holdtime"] = button.get("holdtime")
             element = ET.SubElement(joy, name, attrs)
             element.text = button.text
+    # On the Xbox, C++ resizes the games wall on a right-stick nudge. On a PC
+    # the Play add-on does it.
+    programs = out.find("Programs") or ET.SubElement(out, "Programs")
+    joy = programs.find("joystick") or ET.SubElement(programs, "joystick", profile="game.controller.default")
+    for direction, step in (("left", -1), ("right", 1)):
+        stick = ET.SubElement(joy, "rightstick", direction=direction)
+        stick.text = f"RunPlugin(plugin://plugin.omega.play/size?step={step})"
+    # Y switches Wall, Filmstrip and List; the Xbox does that in C++ too.
+    ET.SubElement(joy, "y").text = "Container.NextViewMode"
     ET.indent(out)
     target.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(out).write(target, encoding="UTF-8", xml_declaration=True)
@@ -151,7 +195,13 @@ RELOADER_XML = """<?xml version="1.0" encoding="UTF-8"?>
   </extension>
 </addon>
 """
-RELOADER_PY = 'import xbmc\nxbmc.executebuiltin("ReloadKeymaps")\nxbmc.executebuiltin("ReloadSkin()")\n'
+RELOADER_PY = """import xbmc
+# The Xbox treats an unset cover size as medium. Write it so the PC skin agrees.
+if not xbmc.getInfoLabel("Skin.String(XboxGameCoverSize)"):
+    xbmc.executebuiltin("Skin.SetString(XboxGameCoverSize,medium)")
+xbmc.executebuiltin("ReloadKeymaps")
+xbmc.executebuiltin("ReloadSkin()")
+"""
 
 
 def install_reloader():
@@ -169,7 +219,8 @@ def reload_running_kodi():
                                          {"Content-Type": "application/json"})
         return json.load(urllib.request.urlopen(request, timeout=5))
     try:
-        rpc("Addons.SetAddonEnabled", {"addonid": RELOADER, "enabled": True})
+        for addon in (RELOADER, PLAY):
+            rpc("Addons.SetAddonEnabled", {"addonid": addon, "enabled": True})
         result = rpc("Addons.ExecuteAddon", {"addonid": RELOADER})
     except OSError:
         print("Kodi is not running: start it and the changes load")
@@ -197,6 +248,7 @@ def main():
     sync_strings(repo)
     convert_keymap(repo / "xbox/port/system/keymaps/xbox-controls.xml",
                    PROFILE / "userdata" / "keymaps" / "omega-controls.xml")
+    sync_play(repo)
     install_reloader()
     if not args.no_reload:
         reload_running_kodi()
