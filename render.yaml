@@ -9,6 +9,10 @@ services:
     buildFilter:
       paths:
         - xbox/tools/web-demo/**
+        - addons/skin.estuary/media/**
+        - addons/skin.estuary/extras/**
+        - xbox/port/addons/skin.estuary/media/**
+        - xbox/port/addons/skin.estuary/extras/**
         - xbox/port/xbmc/platform/xbox/filesystem/console-intros.json
     headers:
       - path: /*
