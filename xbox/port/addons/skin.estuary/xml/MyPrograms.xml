@@ -25,47 +25,58 @@
 				<param name="list_id" value="565" />
 			</include>
             <control type="group">
+                <!-- Filmstrip: gameplay clip and a readable description above the covers. -->
                 <visible>Control.IsVisible(563)</visible>
-                <control type="image"><top>134</top><width>1920</width><height>215</height><texture colordiffuse="B4101820">colors/white.png</texture></control>
+                <control type="image"><top>134</top><width>1920</width><height>462</height><texture colordiffuse="B4101820">colors/white.png</texture></control>
+                <control type="image">
+                    <gamepreview>true</gamepreview>
+                    <left>60</left><top>152</top><width>568</width><height>426</height>
+                    <aspectratio>keep</aspectratio>
+                    <texture background="true">$VAR[XboxGameWallImage]</texture>
+                </control>
                 <control type="label">
-                    <left>60</left><top>146</top><width>1800</width><height>52</height><font>font27</font><textcolor>FF90DDF2</textcolor>
+                    <left>668</left><top>146</top><width>1192</width><height>60</height><font>font36_title</font><scroll>true</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+                <control type="label">
+                    <left>668</left><top>206</top><width>1192</width><height>48</height><font>font25</font><textcolor>FF90DDF2</textcolor>
                     <label>$INFO[ListItem.Property(game.platform)]$INFO[ListItem.Property(game.year),   ]$INFO[ListItem.Property(game.publisher),   ]</label>
                 </control>
                 <control type="textbox">
-                    <left>60</left><top>203</top><width>1800</width><height>132</height><font>font27</font>
+                    <left>668</left><top>258</top><width>1192</width><height>320</height><font>font27</font>
                     <label>$INFO[Window.Property(XboxGameOverview)]</label>
-                    <autoscroll delay="6500" time="3000" repeat="8000">true</autoscroll>
+                    <autoscroll delay="9000" time="3000" repeat="9000">true</autoscroll>
                 </control>
             </control>
             <control type="fixedlist" id="563">
                 <visible>Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
-                <left>0</left><top>370</top><width>1920</width><height>594</height>
-                <orientation>horizontal</orientation><focusposition>2</focusposition><movement>0</movement>
+                <left>36</left><top>612</top><width>1848</width><height>386</height>
+                <orientation>horizontal</orientation><focusposition>3</focusposition><movement>0</movement>
                 <viewtype label="Filmstrip">icon</viewtype>
                 <onleft>563</onleft><onright>563</onright><onup>9000</onup><ondown>9000</ondown>
                 <preloaditems>1</preloaditems><scrolltime>100</scrolltime>
-                <itemlayout width="384" height="594">
+                <itemlayout width="264" height="386">
                     <control type="image">
-                        <left>16</left><top>0</top><width>352</width><height>490</height>
+                        <left>14</left><top>0</top><width>236</width><height>320</height>
                         <aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture>
                     </control>
-                    <control type="image"><left>4</left><top>506</top><width>376</width><height>70</height><texture colordiffuse="A0101820">colors/white.png</texture></control>
+                    <control type="image"><left>4</left><top>326</top><width>256</width><height>52</height><texture colordiffuse="A0101820">colors/white.png</texture></control>
                     <control type="label">
-                        <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
-                        <font>font25</font><scroll>false</scroll><label>$INFO[ListItem.Label]</label>
+                        <left>12</left><top>326</top><width>240</width><height>52</height><align>center</align><aligny>center</aligny>
+                        <font>font20_title</font><scroll>false</scroll><label>$INFO[ListItem.Label]</label>
                     </control>
                 </itemlayout>
-                <focusedlayout width="384" height="594">
+                <focusedlayout width="264" height="386">
                     <control type="image">
-                        <left>16</left><top>0</top><width>352</width><height>490</height>
+                        <left>14</left><top>0</top><width>236</width><height>320</height>
                         <aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture>
                     </control>
-                    <control type="image"><left>4</left><top>506</top><width>376</width><height>70</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                    <control type="image"><left>4</left><top>326</top><width>256</width><height>52</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
                     <control type="label">
-                        <left>14</left><top>506</top><width>356</width><height>70</height><align>center</align><aligny>center</aligny>
-                        <font>font25</font><scroll>true</scroll><label>$INFO[ListItem.Label]</label>
+                        <left>12</left><top>326</top><width>240</width><height>52</height><align>center</align><aligny>center</aligny>
+                        <font>font20_title</font><scroll>true</scroll><label>$INFO[ListItem.Label]</label>
                     </control>
-                    <include content="XboxFocusFrame"><param name="height" value="582" /></include>
+                    <include content="XboxFocusFrame"><param name="height" value="382" /></include>
                 </focusedlayout>
             </control>
             <control type="group">
@@ -126,6 +137,71 @@
                 <preloaditems>0</preloaditems>
                 <scrolltime>100</scrolltime>
                 <!-- Fullscreen Wall: 4:3 uses a 1920 x 1440 canvas. Keep all size conditions explicit so a resize invalidates the old tiles. -->
+                <!-- Extra large: for consoles with only a handful of games. 4:3 shows 4 x 3 boxes (4 x 4 landscape), 16:9 shows 5 x 2 (5 x 3 landscape). -->
+                <itemlayout width="480" height="345" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="468" />
+                        <param name="height" value="333" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="480" height="345" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="472" />
+                        <param name="height" value="337" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="384" height="340" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="372" />
+                        <param name="height" value="328" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="384" height="340" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="376" />
+                        <param name="height" value="332" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="480" height="460" condition="![[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)]] + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="468" />
+                        <param name="height" value="448" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="480" height="460" condition="![[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)]] + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="472" />
+                        <param name="height" value="452" />
+                    </include>
+                </focusedlayout>
+                <itemlayout width="384" height="510" condition="![[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)]] + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="false" />
+                        <param name="margin" value="6" />
+                        <param name="width" value="372" />
+                        <param name="height" value="498" />
+                    </include>
+                </itemlayout>
+                <focusedlayout width="384" height="510" condition="![[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)]] + !String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
+                    <include content="XboxFullscreenTile">
+                        <param name="focused" value="true" />
+                        <param name="margin" value="4" />
+                        <param name="width" value="376" />
+                        <param name="height" value="502" />
+                    </include>
+                </focusedlayout>
                 <!-- SNES and Nintendo 64 boxes are predominantly landscape. Match these first and keep portrait art contained. -->
                 <itemlayout width="160" height="125" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEmpty(Container.Property(wall.paged)) + String.IsEqual(Skin.AspectRatio,4:3) + String.IsEqual(Skin.String(XboxGameCoverSize),small)">
                     <include content="XboxFullscreenTile">
@@ -159,7 +235,7 @@
                         <param name="height" value="222" />
                     </include>
                 </focusedlayout>
-                <itemlayout width="240" height="172" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <itemlayout width="240" height="172" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="false" />
                         <param name="margin" value="6" />
@@ -167,7 +243,7 @@
                         <param name="height" value="160" />
                     </include>
                 </itemlayout>
-                <focusedlayout width="240" height="172" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <focusedlayout width="240" height="172" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="true" />
                         <param name="margin" value="4" />
@@ -223,7 +299,7 @@
                         <param name="height" value="196" />
                     </include>
                 </focusedlayout>
-                <itemlayout width="213" height="170" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <itemlayout width="213" height="170" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="false" />
                         <param name="margin" value="6" />
@@ -231,7 +307,7 @@
                         <param name="height" value="158" />
                     </include>
                 </itemlayout>
-                <focusedlayout width="213" height="170" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <focusedlayout width="213" height="170" condition="[String.IsEqual(Container.FolderName,Super Nintendo) | String.IsEqual(Container.FolderName,Nintendo 64)] + !String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="true" />
                         <param name="margin" value="4" />
@@ -271,7 +347,7 @@
                         <param name="height" value="337" />
                     </include>
                 </focusedlayout>
-                <itemlayout width="240" height="276" condition="String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <itemlayout width="240" height="276" condition="String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="false" />
                         <param name="margin" value="6" />
@@ -279,7 +355,7 @@
                         <param name="height" value="264" />
                     </include>
                 </itemlayout>
-                <focusedlayout width="240" height="276" condition="String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <focusedlayout width="240" height="276" condition="String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="true" />
                         <param name="margin" value="4" />
@@ -319,7 +395,7 @@
                         <param name="height" value="332" />
                     </include>
                 </focusedlayout>
-                <itemlayout width="213" height="255" condition="!String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <itemlayout width="213" height="255" condition="!String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="false" />
                         <param name="margin" value="6" />
@@ -327,7 +403,7 @@
                         <param name="height" value="243" />
                     </include>
                 </itemlayout>
-                <focusedlayout width="213" height="255" condition="!String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large)">
+                <focusedlayout width="213" height="255" condition="!String.IsEqual(Skin.AspectRatio,4:3) + !String.IsEqual(Skin.String(XboxGameCoverSize),small) + !String.IsEqual(Skin.String(XboxGameCoverSize),large) + !String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">
                     <include content="XboxFullscreenTile">
                         <param name="focused" value="true" />
                         <param name="margin" value="4" />

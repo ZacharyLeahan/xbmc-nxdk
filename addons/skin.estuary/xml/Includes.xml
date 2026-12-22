@@ -1072,7 +1072,15 @@
 							<height>25</height>
 							<width>630</width>
 							<align>right</align>
-							<scroll>true</scroll>
+							<usecontrolcoords>true</usecontrolcoords>
+							<control type="label" id="7700">
+								<label>$VAR[NowPlayingSublabelVar]</label>
+								<font>font12</font>
+								<textcolor>grey</textcolor>
+								<shadowcolor>text_shadow</shadowcolor>
+								<height>25</height>
+								<width min="1" max="630">auto</width>
+							</control>
 						</control>
 					</control>
 					<control type="group">

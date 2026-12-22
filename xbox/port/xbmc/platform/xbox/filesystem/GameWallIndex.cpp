@@ -340,6 +340,29 @@ std::vector<std::string> GameWallIndex::Platforms()
   return result;
 }
 
+std::map<std::string, int> GameWallIndex::PlatformCounts()
+{
+  std::map<std::string, int> result;
+  Predicate where({}, false, {});
+  const auto sql = "SELECT platform, COUNT(*) FROM games" + where.sql + " GROUP BY platform";
+  auto stmt = Prepare(m_db, sql.c_str());
+  where.Apply(stmt.get());
+  while (Next(stmt.get()))
+    result[Text(stmt.get(), 0)] = sqlite3_column_int(stmt.get(), 1);
+  return result;
+}
+
+std::pair<std::string, std::string> GameWallIndex::Random()
+{
+  Predicate where({}, false, {});
+  const auto sql = "SELECT platform, path FROM games" + where.sql + " ORDER BY random() LIMIT 1";
+  auto stmt = Prepare(m_db, sql.c_str());
+  where.Apply(stmt.get());
+  if (!Next(stmt.get()))
+    return {};
+  return {Text(stmt.get(), 0), Text(stmt.get(), 1)};
+}
+
 CFileItemPtr GameWallIndex::ByPath(const std::string& path)
 {
   auto q = Prepare(m_db, "SELECT path,f0,data FROM games WHERE path=?");

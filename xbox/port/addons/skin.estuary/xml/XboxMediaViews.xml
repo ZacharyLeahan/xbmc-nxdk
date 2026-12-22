@@ -296,7 +296,7 @@
             <control type="label">
                 <visible>Control.HasFocus($PARAM[list_id])</visible>
                 <width>auto</width><height>74</height><aligny>center</aligny><font>font30</font>
-                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall$PARAM[search]     RS ↔ A–Z</label>
+                <label>$VAR[XboxSelectLabel]     $VAR[XboxBackLabel]     [COLOR FFFFD867]Y[/COLOR]  Wall$PARAM[search]     RS ↔ Jump letter</label>
             </control>
         </control>
         </definition>

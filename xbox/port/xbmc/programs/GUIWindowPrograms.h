@@ -84,6 +84,7 @@ private:
 #endif
   using GameFilters = std::array<std::vector<std::string>, 11>;
   int m_gamePageOffset{};
+  std::string m_randomGame; // Select this game once its console opens.
   unsigned int m_libraryRevision{};
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
@@ -98,6 +99,7 @@ private:
   bool GetFilteredItems(const std::string& filter, CFileItemList& items) override;
 #ifdef KODI_XODK_APPLICATION
   bool m_resizingWall{};
+  bool m_listing{};
   bool m_waitingForCover{};
   unsigned int m_resizeLoads{};
   struct WallRange

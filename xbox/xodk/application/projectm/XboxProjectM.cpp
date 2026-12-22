@@ -79,6 +79,11 @@ public:
   projectM engine;
   std::vector<std::string> names;
   int pending{-1};
+  // Frames left before a new preset counts as shown. The first preset also
+  // compiles, and its frame textures start blank.
+  unsigned settle{24};
+  unsigned frames{0};
+  unsigned shown{~0u};
 };
 
 XboxProjectM::XboxProjectM(int width, int height, const std::string& directory,
@@ -92,9 +97,23 @@ void XboxProjectM::Render(short (&pcm)[2][512])
   {
     m_impl->engine.selectPreset(static_cast<unsigned>(m_impl->pending), true);
     m_impl->pending = -1;
+    m_impl->settle = 24;
   }
+  else if (m_impl->settle)
+    --m_impl->settle;
   m_impl->engine.pcm()->addPCM16(pcm);
   m_impl->engine.renderFrame();
+  if (m_impl->frames < 45)
+    ++m_impl->frames;
+  // Shuffle changes presets on its own every 25 seconds. Treat those like
+  // a chosen preset so the loading label covers them too.
+  unsigned index = 0;
+  if (m_impl->engine.selectedPresetIndex(index) && index != m_impl->shown)
+  {
+    if (m_impl->shown != ~0u)
+      m_impl->settle = 24;
+    m_impl->shown = index;
+  }
 }
 
 void XboxProjectM::ChangePreset(int direction)
@@ -107,7 +126,18 @@ void XboxProjectM::ChangePreset(int direction)
   {
     const auto next = direction > 0 ? (index + 1) % size : (index + size - 1) % size;
     engine.selectPreset(next, true);
+    m_impl->settle = 24;
   }
+}
+
+bool XboxProjectM::Starting() const
+{
+  return m_impl->frames < 45;
+}
+
+bool XboxProjectM::Loading() const
+{
+  return m_impl->pending >= 0 || m_impl->settle;
 }
 
 void XboxProjectM::ToggleLock()

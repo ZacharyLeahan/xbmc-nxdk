@@ -149,6 +149,8 @@ void CGUIWindowPrograms::ReleaseWallSizes()
 
 void CGUIWindowPrograms::WarmWallSizes()
 {
+  if (m_listing)
+    return;
   // Only the standard fullscreen wall uses 14 x 6. Never reserve a second
   // grid on retail RAM or when the player needs the memory.
   const int view = m_viewControl.GetCurrentControl();
@@ -333,12 +335,12 @@ void CGUIWindowPrograms::ChangeCoverSize(int direction)
   auto& skin = CSkinSettings::GetInstance();
   const int setting = skin.TranslateString("XboxGameCoverSize");
   const auto& current = skin.GetString(setting);
-  const int index = current == "small" ? 0 : current == "large" ? 2 : 1;
+  const int index = current == "small" ? 0 : current == "large" ? 2 : current == "xlarge" ? 3 : 1;
   // Start and the menu wrap. Stick nudges stop at the nearest end.
-  const int next = direction ? std::clamp(index + direction, 0, 2) : (index + 1) % 3;
+  const int next = direction ? std::clamp(index + direction, 0, 3) : (index + 1) % 4;
   if (index == next)
     return;
-  constexpr const char* sizes[] = {"small", "medium", "large"};
+  constexpr const char* sizes[] = {"small", "medium", "large", "xlarge"};
   KODI::MEMORY::MemoryStatus ram{};
   KODI::MEMORY::GetMemoryStatus(&ram);
   CLog::Log(LOGNOTICE, "Wall transition {} to {} at {}: {} KiB free, prepared {}/{}/{} from {}/{}/{}",
@@ -767,7 +769,7 @@ void CGUIWindowPrograms::FrameMove()
   const bool consoles = (control == 561 || control == 564 || control == 565) &&
                         m_vecItems->GetContent() == "gameplatforms" && focused >= 0 &&
                         focused < m_vecItems->Size() && (*m_vecItems)[focused]->HasProperty("game.preview");
-  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50 || consoles) &&
+  const bool previewFocused = m_autoPreview && !m_resizingWall && (control == 562 || control == 50 || control == 563 || consoles) &&
                       GetFocusedControlID() == control &&
                       !CServiceBroker::GetPeripherals().IsTriggerDown() &&
                       (consoles || IsGameCollection(m_vecItems->GetPath())) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
@@ -1182,7 +1184,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
                                        m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
       if (index < 0) throw std::runtime_error("Game ID is not on the current wall");
       disk.reset();
-      m_gamePageOffset = (index / GameWallPageSize) * GameWallPageSize;
+      m_gamePageOffset = (index / GameWallPageSize()) * GameWallPageSize();
       OnFilterItems("");
     }
     for (int i = 0; i < m_vecItems->Size(); ++i)
@@ -1497,7 +1499,7 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
     auto db = firstPage ? nullptr : XFILE::CConsoleDirectory().OpenWallIndex();
     const int count = firstPage ? m_unfilteredItems->GetProperty("wall.total").asInteger() :
                                   db->Count(platform, false, query);
-    m_gamePageOffset = std::min(m_gamePageOffset, count ? ((count - 1) / GameWallPageSize) * GameWallPageSize : 0);
+    m_gamePageOffset = std::min(m_gamePageOffset, count ? ((count - 1) / GameWallPageSize()) * GameWallPageSize() : 0);
     items.ClearItems();
     auto pageLink = [&](int offset, bool previous) {
       auto item = std::make_shared<CFileItem>(items.GetPath() + "?offset=" + std::to_string(offset), true);
@@ -1508,15 +1510,15 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
       item->SetArt("icon", "DefaultFolder.png");
       items.Add(item);
     };
-    if (m_gamePageOffset) pageLink(m_gamePageOffset - GameWallPageSize, true);
+    if (m_gamePageOffset) pageLink(m_gamePageOffset - GameWallPageSize(), true);
     if (firstPage)
     {
       for (const auto& item : *m_unfilteredItems)
         if (!item->m_bIsFolder) items.Add(item);
     }
     else
-      ReadWallPage(*db, items, platform, descending, m_gamePageOffset, GameWallPageSize, query);
-    if (count > m_gamePageOffset + GameWallPageSize) pageLink(m_gamePageOffset + GameWallPageSize, false);
+      ReadWallPage(*db, items, platform, descending, m_gamePageOffset, GameWallPageSize(), query);
+    if (count > m_gamePageOffset + GameWallPageSize()) pageLink(m_gamePageOffset + GameWallPageSize(), false);
     if (!count && firstPage && items.IsPath("consoles://platforms/all/"))
     {
       auto get = std::make_shared<CFileItem>("consoles://platforms/get/", true);
@@ -1827,9 +1829,9 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
           int target = targets[selected];
           if (paged)
           {
-            m_gamePageOffset = (target / GameWallPageSize) * GameWallPageSize;
+            m_gamePageOffset = (target / GameWallPageSize()) * GameWallPageSize();
             OnFilterItems("");
-            target = target % GameWallPageSize + (m_gamePageOffset ? 1 : 0);
+            target = target % GameWallPageSize() + (m_gamePageOffset ? 1 : 0);
           }
           m_viewControl.SetSelectedItem(target);
         }
@@ -2263,7 +2265,7 @@ void CGUIWindowPrograms::HoldVisibleWallCovers()
                      m_vecItems->GetLabel() == "Nintendo 64";
   m_heldCollection = m_vecItems->GetPath();
   // Probe the same keys as XboxGamePlatform.xml. Never read a file on Back.
-  const int limit = size == "small" ? 140 : size == "large" ? 35 : 54;
+  const int limit = size == "small" ? 140 : size == "large" ? 35 : size == "xlarge" ? 16 : 54;
   for (int i = 0; i < limit; ++i)
   {
     const auto item = wall->GetListItem(i, INFOFLAG_LISTITEM_POSITION);
@@ -2342,8 +2344,17 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
       }
     }
   }
+  if (restore.empty() && !m_randomGame.empty() && IsGameCollection(strDirectory))
+    restore = std::move(m_randomGame);
+  m_randomGame.clear();
   const auto start = std::chrono::steady_clock::now();
-  if (!CGUIMediaWindow::Update(strDirectory, updateFilterPath))
+  // The old wall keeps rendering behind the busy dialog while the next
+  // folder is listed. Warming its other sizes then read about 57 covers from
+  // disk and made Back from a 2,175-game console wait 11 s for Consoles.
+  m_listing = true;
+  const bool listed = CGUIMediaWindow::Update(strDirectory, updateFilterPath);
+  m_listing = false;
+  if (!listed)
     return false;
 
   // Name where B goes. Opened straight from elsewhere, it returns there instead.
@@ -2380,9 +2391,9 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
       auto db = XFILE::CConsoleDirectory().OpenWallIndex();
       const int index = db->Position(restore, m_vecItems->GetProperty("wall.platform").asString(),
           m_gameFilters, m_guiState && m_guiState->GetSortOrder() == SortOrderDescending);
-      if (index >= GameWallPageSize)
+      if (index >= GameWallPageSize())
       {
-        m_gamePageOffset = index / GameWallPageSize * GameWallPageSize;
+        m_gamePageOffset = index / GameWallPageSize() * GameWallPageSize();
         OnFilterItems("");
       }
     }
@@ -2404,6 +2415,21 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
 
 bool CGUIWindowPrograms::OnClick(int iItem, const std::string& player)
 {
+  if (iItem >= 0 && iItem < m_vecItems->Size() &&
+      (*m_vecItems)[iItem]->IsPath(std::string(GameSystemsPath) + "random/"))
+  {
+    // Surprise me: open a random game's console with that game selected.
+    if (auto db = XFILE::CConsoleDirectory().OpenWallIndex(false))
+    {
+      const auto [platform, path] = db->Random();
+      if (!path.empty())
+      {
+        m_randomGame = path;
+        Update(std::string(GameSystemsPath) + "system/" + CURL::Encode(platform) + "/");
+      }
+    }
+    return true;
+  }
   if (iItem >= 0 && iItem < m_vecItems->Size() && (*m_vecItems)[iItem]->HasProperty("wall.offset"))
   {
     const int offset = (*m_vecItems)[iItem]->GetProperty("wall.offset").asInteger();

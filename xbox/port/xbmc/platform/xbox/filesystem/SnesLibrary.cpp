@@ -245,6 +245,86 @@ Files ReadPathIndex(const std::string& name)
   return result;
 }
 
+// SNES9XBox 1.53 keeps one folder per ROM stem under E:\SAVES\SNES9XBOX. It
+// writes the .stg/.key/.keh settings on first launch, so only a battery save
+// (.sav/.srm) or a state (.tt0-.tt9) counts as a save. About 15 folders on the
+// test console, listed once for each index check.
+constexpr char SnesSaveRoot[] = "E:\\SAVES\\SNES9XBOX\\";
+constexpr char HasSaveFeature[] = "Has a save";
+std::mutex snesSavesMutex;
+std::mutex platformCountsMutex;
+std::map<std::string, int> platformCounts;
+bool platformCountsReady = false;
+std::set<std::string> snesSaves;
+
+std::string ReadSnesSaves()
+{
+  std::set<std::string> saved;
+  size_t signature = 0;
+  WIN32_FIND_DATA folder{};
+  auto search = FindFirstFileA((std::string(SnesSaveRoot) + "*").c_str(), &folder);
+  if (search != INVALID_HANDLE_VALUE)
+  {
+    do
+    {
+      if (!(folder.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || folder.cFileName[0] == '.')
+        continue;
+      const std::string dir = std::string(SnesSaveRoot) + folder.cFileName + "\\";
+      WIN32_FIND_DATA file{};
+      auto inner = FindFirstFileA((dir + "*").c_str(), &file);
+      if (inner == INVALID_HANDLE_VALUE)
+        continue;
+      do
+      {
+        const std::string name = file.cFileName;
+        const auto ext = StringUtils::ToLower(URIUtils::GetExtension(name));
+        const bool state = ext.size() == 4 && ext.compare(0, 3, ".tt") == 0 && std::isdigit(ext[3]);
+        if ((file.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (!file.nFileSizeLow && !file.nFileSizeHigh) ||
+            !(state || ext == ".sav" || ext == ".srm") ||
+            !StringUtils::EqualsNoCase(Stem(name), folder.cFileName))
+          continue;
+        auto stem = std::string(folder.cFileName);
+        StringUtils::ToLower(stem);
+        if (saved.insert(stem).second)
+          signature = signature * 31 + std::hash<std::string>()(stem);
+        break;
+      } while (FindNextFileA(inner, &file));
+      FindClose(inner);
+    } while (FindNextFileA(search, &folder));
+    FindClose(search);
+  }
+  const auto count = saved.size();
+  {
+    std::lock_guard lock(snesSavesMutex);
+    snesSaves = std::move(saved);
+  }
+  return StringUtils::Format("|snes-saves:{}:{:x}", count, signature);
+}
+
+// Only the standalone emulator's own snesroms folder maps to those saves,
+// the same rule the resume prompt uses.
+bool HasSnesSave(const CFileItem& item, const std::string& platform)
+{
+  if (platform != "Super Nintendo")
+    return false;
+  const auto emulator = item.GetProperty("snes.emulator").asString();
+  if (emulator.empty() || !StringUtils::EqualsNoCase(URIUtils::GetDirectory(item.GetPath()),
+                                                     URIUtils::GetDirectory(emulator) + "snesroms\\"))
+    return false;
+  auto stem = Stem(URIUtils::GetFileName(item.GetPath()));
+  StringUtils::ToLower(stem);
+  std::lock_guard lock(snesSavesMutex);
+  return snesSaves.count(stem) > 0;
+}
+
+void AddSaveFeature(CFileItem& tile)
+{
+  const auto features = tile.GetProperty("game.features").asString();
+  if (features.find(HasSaveFeature) == std::string::npos)
+    tile.SetProperty("game.features", features.empty() ? std::string(HasSaveFeature)
+                                                       : features + ", " + HasSaveFeature);
+}
+
 void MergeVersion(GameMap& games, const std::string& key, const CFileItemPtr& item,
                 const std::string& platform, const std::string& method, const History& history)
 {
@@ -317,6 +397,8 @@ void MergeVersion(GameMap& games, const std::string& key, const CFileItemPtr& it
   }
   if (played > tile->GetProperty("game.lastplayed").asString())
     tile->SetProperty("game.lastplayed", played);
+  if (HasSnesSave(*item, platform))
+    AddSaveFeature(*tile);
 }
 
 void ApplyWallArt(const CFileItemPtr& game, const Files& repaired)
@@ -909,6 +991,17 @@ void ReadWallPage(GameWallIndex& db, CFileItemList& items, const std::string& pl
   }, filters);
 }
 
+int GameWallPageSize()
+{
+  // About 1.4 KB per game item: a 2,175-game console costs about 3 MB.
+  static const int size = [] {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    return KODI::MEMORY::TitleMemoryBudget(memory) >= 96ULL * 1024 * 1024 ? 1 << 20 : 84;
+  }();
+  return size;
+}
+
 bool UsePagedGameWall()
 {
   // Page the wall from its on-disk index on every console. Measured on a
@@ -1013,6 +1106,7 @@ std::string WallIndexGeneration(bool& ignoreArticles)
     FindClose(search);
     generation += StringUtils::Format("|{}:{}:{:x}", root, folders, names);
   }
+  generation += ReadSnesSaves();
   ignoreArticles = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
       CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING);
   generation += ignoreArticles ? "|articles:" + g_langInfo.GetEnglishLanguageName() : "|titles";
@@ -1093,6 +1187,12 @@ std::unique_ptr<GameWallIndex> XFILE::CConsoleDirectory::BuildWallIndex(
     throw std::runtime_error("Cannot index the Games library");
   db->Finish(generation);
   UseWallIndexFile(next);
+  {
+    auto fresh = db->PlatformCounts();
+    std::lock_guard lock(platformCountsMutex);
+    platformCounts = std::move(fresh);
+    platformCountsReady = true;
+  }
   CLog::Log(LOGNOTICE, "Paged Games index ready in {} ms",
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - start).count());
@@ -1172,7 +1272,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         items.SetProperty("wall.paged", !discovery);
         items.SetProperty("wall.platform", platform);
         items.SetProperty("wall.total", db->Count(platform, discovery));
-        db->Visit(platform, discovery, false, 0, discovery ? -1 : GameWallPageSize, [&](const auto& game) {
+        db->Visit(platform, discovery, false, 0, discovery ? -1 : GameWallPageSize(), [&](const auto& game) {
           ApplyWallArt(game, repaired);
           if (discovery) game->SetProperty("native.discovery", true);
           items.Add(game);
@@ -1246,6 +1346,43 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     items.SetContent(picker ? "gameplatforms" : "games");
     if (picker)
     {
+      // Show how many games each console holds beside its maker and year.
+      // Counting reads the whole 10 MB index, so keep the result until the
+      // index is rebuilt. Reading it on every visit made Back from a large
+      // console wait behind the disk for up to 17 s.
+      std::map<std::string, int> counts;
+      if (UsePagedGameWall())
+      {
+        std::unique_lock lock(platformCountsMutex);
+        if (!platformCountsReady)
+        {
+          lock.unlock();
+          std::map<std::string, int> fresh;
+          if (auto db = OpenWallIndex(false))
+            fresh = db->PlatformCounts();
+          lock.lock();
+          if (!platformCountsReady && !fresh.empty())
+          {
+            platformCounts = std::move(fresh);
+            platformCountsReady = true;
+          }
+          else if (!platformCountsReady)
+            platformCounts = std::move(fresh);
+        }
+        counts = platformCounts;
+      }
+      int total = 0;
+      for (const auto& [name, count] : counts)
+        total += count;
+      auto addCount = [](CFileItem& item, int count) {
+        auto digits = std::to_string(count);
+        for (int at = static_cast<int>(digits.size()) - 3; at > 0; at -= 3)
+          digits.insert(at, ",");
+        const auto games = digits + (count == 1 ? " game" : " games");
+        const auto status = item.GetProperty("Xbox.Status").asString();
+        item.SetProperty("Xbox.Status", status.empty() ? games : status + " · " + games);
+        item.SetProperty("game.count", count);
+      };
       auto add = [&](const std::string& label, const std::string& child, bool system) {
         auto item = std::make_shared<CFileItem>(GameSystemsPath + child + "/", true);
         item->SetLabel(label);
@@ -1254,15 +1391,25 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         {
           item->SetProperty("game.platform", label);
           AddConsoleIntro(*item, label);
+          if (const auto count = counts.find(label); count != counts.end())
+            addCount(*item, count->second);
         }
         else
         {
           item->SetSpecialSort(SortSpecialOnTop);
-          item->SetArt("icon", child == "get" ? "DefaultAddonsRepo.png" : "DefaultAddonGame.png");
+          item->SetArt("icon", child == "get"      ? "DefaultAddonsRepo.png"
+                               : child == "random" ? "osd/fullscreen/buttons/random-on.png"
+                                                   : "DefaultAddonGame.png");
+          if (child == "all" && total)
+            addCount(*item, total);
+          if (child == "random")
+            item->SetProperty("Xbox.Status", "Jump to a random game");
         }
         items.Add(item);
       };
       add("All games", "all", false);
+      if (total)
+        add("Surprise me", "random", false);
 #ifdef KODI_XODK_APPLICATION
       add("Get games", "get", false);
 #endif

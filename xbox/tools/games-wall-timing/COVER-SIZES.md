@@ -1,6 +1,6 @@
 # Games wall cover sizes
 
-In Play, open All games or a console. **Y** cycles **Wall**, **Filmstrip** and **List** with the same selection. Wall fills the screen with covers and keeps the title still beside a scrolling synopsis. List combines titles with a preview, platform, year, publisher and synopsis when available. The console picker and the media libraries retain their own layouts.
+In Play, open All games or a console. **Y** cycles **Wall**, **Filmstrip** and **List** with the same selection. Wall fills the screen with covers and keeps the title still beside a scrolling synopsis. Filmstrip plays the gameplay preview beside the title, platform and synopsis, above a row of seven covers. List combines titles with a preview, platform, year, publisher and synopsis when available. The console picker and the media libraries retain their own layouts.
 
 Navigate with the left stick or D-pad. On Wall, tilt the right stick left to shrink covers or right to enlarge them. Release between steps. During music or video playback use **View options → Cover size**. List hides the size shortcut and menu entry. Earlier saved List, Wide List and Media Info selections map to List. The two former wall choices map to Wall.
 
@@ -59,7 +59,7 @@ Cam Link captures showed legible cover lettering on entry and after Large → Me
 
 ## Fullscreen Wall candidate
 
-The former **Full wall** is now the single Games **Wall**. The 64 MiB index now serves 84 games per page across views, with separate navigation items. A Previous games tile occupies the first slot on later pages.
+The former **Full wall** is now the single Games **Wall**. A 64 MiB title reads 84 games per page across views, with separate navigation items. A Previous games tile occupies the first slot on later pages. A 128 MiB Xbox reads each console as one list with no page tiles, so holding a trigger runs from A to Z.
 
 | Size | 16:9 | 4:3 |
 | --- | --- | --- |
