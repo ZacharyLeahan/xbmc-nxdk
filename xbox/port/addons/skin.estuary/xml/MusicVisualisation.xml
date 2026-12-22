@@ -177,6 +177,20 @@
 				</control>
 			</control>
 		</control>
+		<!-- A new preset takes a moment to compile and fade in. Say so instead
+		     of leaving a blank screen that looks broken. -->
+		<control type="group">
+			<visible>String.IsEqual(Window(Visualisation).Property(XboxPresetLoading),true) + !String.IsEqual(Window(Visualisation).Property(XboxLook),art) + !String.IsEqual(Window(Visualisation).Property(XboxLook),blank)</visible>
+			<animation effect="fade" time="150">VisibleChange</animation>
+			<control type="image">
+				<left>710</left><top>460</top><width>500</width><height>80</height>
+				<texture colordiffuse="C00C1218" border="8">colors/white.png</texture>
+			</control>
+			<control type="label">
+				<left>710</left><top>460</top><width>500</width><height>80</height><align>center</align><aligny>center</aligny>
+				<font>font37</font><label>Loading preset…</label>
+			</control>
+		</control>
 		<!-- White: MilkDrop presets as a filmstrip. The visualizer behind it
 		     previews the highlighted preset. -->
 		<control type="group">

@@ -8,7 +8,9 @@
 #include "threads/Event.h"
 #include "utils/Variant.h"
 
+#include <chrono>
 #include <future>
+#include <thread>
 
 #include <fmt/format.h>
 #include <xodk/network/tls.hpp>
@@ -75,11 +77,22 @@ public:
         {"User-Agent", "KodiOmegaXbox/1.0 (https://github.com/ZacharyLeahan/xbmc-nxdk)"}};
     tls::HttpRequestOptions options{};
     options.headers = accept;
-    auto rc = tls::HttpsGet(url.c_str(), settings, options, &response, limit);
-    if (rc != tls::Result::SUCCESS)
-      throw std::runtime_error(tls::DescribeResult(rc));
+    // MusicBrainz sheds load with 503 and asks for a retry a second later.
+    // Wait a little longer each time before giving up.
+    for (int attempt = 0;; ++attempt)
+    {
+      response = {};
+      auto rc = tls::HttpsGet(url.c_str(), settings, options, &response, limit);
+      if (rc != tls::Result::SUCCESS)
+        throw std::runtime_error(tls::DescribeResult(rc));
+      if ((response.status != 503 && response.status != 429) || attempt == 3)
+        break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(1500 * (attempt + 1)));
+    }
     if (allowMissing && response.status == 404)
       return {};
+    if (response.status == 503 || response.status == 429)
+      throw std::runtime_error("The artwork service is busy right now. Try again in a few minutes.");
     if (response.status != 200)
       throw std::runtime_error(
           fmt::format("The artwork service returned HTTP {}.", response.status));

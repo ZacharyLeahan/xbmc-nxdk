@@ -1257,6 +1257,20 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     items.SetContent(picker ? "gameplatforms" : "games");
     if (picker)
     {
+      // Show how many games each console holds beside its maker and year.
+      std::map<std::string, int> counts;
+      if (UsePagedGameWall())
+        if (auto db = OpenWallIndex(false))
+          counts = db->PlatformCounts();
+      int total = 0;
+      for (const auto& [name, count] : counts)
+        total += count;
+      auto addCount = [](CFileItem& item, int count) {
+        const auto games = std::to_string(count) + (count == 1 ? " game" : " games");
+        const auto status = item.GetProperty("Xbox.Status").asString();
+        item.SetProperty("Xbox.Status", status.empty() ? games : status + " · " + games);
+        item.SetProperty("game.count", count);
+      };
       auto add = [&](const std::string& label, const std::string& child, bool system) {
         auto item = std::make_shared<CFileItem>(GameSystemsPath + child + "/", true);
         item->SetLabel(label);
@@ -1265,15 +1279,23 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         {
           item->SetProperty("game.platform", label);
           AddConsoleIntro(*item, label);
+          if (const auto count = counts.find(label); count != counts.end())
+            addCount(*item, count->second);
         }
         else
         {
           item->SetSpecialSort(SortSpecialOnTop);
           item->SetArt("icon", child == "get" ? "DefaultAddonsRepo.png" : "DefaultAddonGame.png");
+          if (child == "all" && total)
+            addCount(*item, total);
+          if (child == "random")
+            item->SetProperty("Xbox.Status", "Jump to a random game");
         }
         items.Add(item);
       };
       add("All games", "all", false);
+      if (total)
+        add("Surprise me", "random", false);
 #ifdef KODI_XODK_APPLICATION
       add("Get games", "get", false);
 #endif

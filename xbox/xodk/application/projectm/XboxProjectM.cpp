@@ -79,6 +79,7 @@ public:
   projectM engine;
   std::vector<std::string> names;
   int pending{-1};
+  unsigned settle{0}; // Frames left before a new preset counts as shown.
 };
 
 XboxProjectM::XboxProjectM(int width, int height, const std::string& directory,
@@ -92,7 +93,10 @@ void XboxProjectM::Render(short (&pcm)[2][512])
   {
     m_impl->engine.selectPreset(static_cast<unsigned>(m_impl->pending), true);
     m_impl->pending = -1;
+    m_impl->settle = 24;
   }
+  else if (m_impl->settle)
+    --m_impl->settle;
   m_impl->engine.pcm()->addPCM16(pcm);
   m_impl->engine.renderFrame();
 }
@@ -107,7 +111,13 @@ void XboxProjectM::ChangePreset(int direction)
   {
     const auto next = direction > 0 ? (index + 1) % size : (index + size - 1) % size;
     engine.selectPreset(next, true);
+    m_impl->settle = 24;
   }
+}
+
+bool XboxProjectM::Loading() const
+{
+  return m_impl->pending >= 0 || m_impl->settle;
 }
 
 void XboxProjectM::ToggleLock()

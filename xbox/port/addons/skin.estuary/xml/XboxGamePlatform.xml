@@ -3,6 +3,7 @@
   <variable name="XboxGameCoverSizeLabel">
     <value condition="String.IsEqual(Skin.String(XboxGameCoverSize),small)">Small</value>
     <value condition="String.IsEqual(Skin.String(XboxGameCoverSize),large)">Large</value>
+    <value condition="String.IsEqual(Skin.String(XboxGameCoverSize),xlarge)">Extra large</value>
     <value>Medium</value>
   </variable>
   <include name="XboxSizedGameCover">

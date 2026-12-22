@@ -6,6 +6,7 @@
 
 #include <array>
 #include <functional>
+#include <map>
 #include <string>
 
 #include <sqlite3.h>
@@ -82,6 +83,10 @@ public:
                      const std::function<bool(const std::string&, const std::string&)>& collect);
   CFileItemPtr ByPath(const std::string& path);
   std::vector<std::string> Platforms();
+  // Installed games per platform, as each console's wall counts them.
+  std::map<std::string, int> PlatformCounts();
+  // One installed game picked at random: {platform, launch path}.
+  std::pair<std::string, std::string> Random();
 
 private:
   bool m_ignoreArticles;

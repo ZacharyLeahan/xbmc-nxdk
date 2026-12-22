@@ -113,7 +113,10 @@ void CGUIWindowVisualisation::MoveStrip(int step)
   CGUIMessage select(GUI_MSG_ITEM_SELECT, GetID(), PresetStrip, m_stripIndex);
   OnMessage(select);
   if (m_projectM && m_stripIndex > 0)
+  {
     m_projectM->Select(static_cast<unsigned>(m_stripIndex - 1));
+    SetProperty("XboxPresetLoading", "true"); // Drawn before the next frame compiles it.
+  }
 }
 
 void CGUIWindowVisualisation::CloseStrip(bool keep)
@@ -498,6 +501,9 @@ void CGUIWindowVisualisation::Render()
       CXboxMusic::GetWaveform(pcm);
       const auto before = std::chrono::steady_clock::now();
       m_projectM->Render(pcm);
+      const char* loading = m_projectM->Loading() ? "true" : "";
+      if (GetProperty("XboxPresetLoading").asString() != loading)
+        SetProperty("XboxPresetLoading", loading);
       m_rateEngineMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
       LogPresetRate();
     }

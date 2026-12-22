@@ -17,6 +17,8 @@ public:
   unsigned Selected() const;
   const std::vector<std::string>& Presets() const;
   void Select(unsigned index);
+  // True from a chosen preset until it has drawn its first second or so.
+  bool Loading() const;
 private:
   class Impl;
   std::unique_ptr<Impl> m_impl;
