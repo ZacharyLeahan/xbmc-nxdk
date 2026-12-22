@@ -1,0 +1,63 @@
+name: Omega skin on Windows Kodi
+
+# Loads Omega's skin, strings and controller map in stock Kodi 21.3 for
+# Windows, walks the main screens and fails on new errors in kodi.log.
+# Screenshots and the log are uploaded for review.
+on:
+  push:
+    branches: [main, 'pc/**']
+    paths:
+      - 'addons/skin.estuary/**'
+      - 'xbox/port/addons/skin.estuary/**'
+      - 'xbox/port/system/keymaps/**'
+      - 'xbox/port/xbmc/platform/xbox/filesystem/console-intros.json'
+      - 'xbox/language/**'
+      - 'xbox/shared-files.txt'
+      - 'xbox/tools/windows-kodi/**'
+      - '.github/workflows/windows-kodi.yml'
+  pull_request:
+    paths:
+      - 'addons/skin.estuary/**'
+      - 'xbox/port/addons/skin.estuary/**'
+      - 'xbox/port/system/keymaps/**'
+      - 'xbox/port/xbmc/platform/xbox/filesystem/console-intros.json'
+      - 'xbox/language/**'
+      - 'xbox/shared-files.txt'
+      - 'xbox/tools/windows-kodi/**'
+      - '.github/workflows/windows-kodi.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  skin:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      KODI_INSTALLER: kodi-21.3-Omega-x64.exe
+      KODI_SHA256: 2c46c2bd60b38bb60eb0a5e3468bfd43e9235521eae2910b8c81455e46335c5c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download Kodi 21.3
+        shell: pwsh
+        run: |
+          $url = "https://mirrors.kodi.tv/releases/windows/win64/$env:KODI_INSTALLER"
+          Invoke-WebRequest $url -OutFile $env:KODI_INSTALLER
+          $hash = (Get-FileHash $env:KODI_INSTALLER -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:KODI_SHA256) { throw "unexpected SHA-256 $hash" }
+      - name: Unpack Kodi without installing it
+        shell: pwsh
+        run: 7z x -y -o"$env:RUNNER_TEMP\kodi" $env:KODI_INSTALLER | Out-Null
+      - name: Walk the skin
+        run: python xbox/tools/windows-kodi/ci-check.py --kodi "${{ runner.temp }}\kodi" --out "${{ runner.temp }}\omega-skin"
+      - name: Upload screenshots and kodi.log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: omega-skin-windows
+          path: ${{ runner.temp }}/omega-skin
+          if-no-files-found: ignore
