@@ -1,6 +1,6 @@
 """Copy the picked games, and their artwork, from the Xbox over FTP (read-only).
 
-python copy-games.py LIBRARY_DB [retro|xbox]
+python copy-games.py LIBRARY_DB [retro|xbox|psx]
 Layout follows ES-DE's ROMs/<system>/ convention; artwork uses Kodi's
 <name>-poster.jpg / <name>-fanart.jpg naming beside each game.
 """
@@ -23,9 +23,19 @@ PICKS = {
          r"Surreal64CE B6.0\Roms\Starfox 64 (1964-6.12).zip"],
  "arcade": [r"Coinops 8Massive\roms\mspacman.zip", r"Coinops 8Massive\roms\galaga.zip", r"Coinops 8Massive\roms\sf2ce.zip",
             r"Coinops 8Massive\roms\mslug3.zip", r"Coinops 8Massive\roms\tmnt.zip"],
+ "psx": [r"Pcsxbox_V21_Redux\psxcds\Castlevania - Symphony of the Night.cue",
+         r"Coinops 8Massive\romsConsoles\Playstation\PSX_CrashBandicoot.zip",
+         r"Coinops 8Massive\romsConsoles\Playstation\PSX_Tekken3.zip",
+         r"Coinops 8Massive\romsConsoles\Playstation\PSX_ResidentEvil3Nemesis.zip",
+         r"Coinops 8Massive\romsConsoles\Playstation\PSX_StreetFighterAlpha3.zip"],
  "xbox": [r"F:\Games\Halo - Combat Evolved (Usa)", r"F:\Games\Halo 2 (Glo)", r"F:\Games\Jsrf - Jet Set Radio Future (Usa)",
           r"F:\Games\Fable (Usa-Pal)", r"F:\Games\Burnout 3 - Takedown (Usa)"],
 }
+# CoinOPS names its discs without spaces; these are the games' proper names.
+PSX_TITLES = {"PSX_CrashBandicoot": "Crash Bandicoot", "PSX_Tekken3": "Tekken 3",
+              "PSX_ResidentEvil3Nemesis": "Resident Evil 3: Nemesis", "PSX_StreetFighterAlpha3": "Street Fighter Alpha 3",
+              "Castlevania - Symphony of the Night": "Castlevania: Symphony of the Night"}
+PSX_BIOS = r"Pcsxbox_V21_Redux\bios\scph1001.bin"  # the US console's BIOS, which emulators need
 ARCADE_EXTRA = [r"Coinops 8Massive\roms\neogeo.zip", r"Coinops 8Massive\roms\sf2.zip"]  # BIOS / parent sets
 
 
@@ -72,13 +82,41 @@ def get_tree(ftp, src, dst):
     return total
 
 
+def get_disc(ftp, pick, folder):
+    """Copy a PlayStation disc and give it a .cue sheet if it has none.
+
+    A CoinOPS entry is an empty ZIP standing in for a disc image of the same
+    name beside it (.bin, .img or .iso, sometimes with a .cue). A .cue entry
+    lists its own track files.
+    """
+    source = ftp_path(pick)
+    directory, name = source.rsplit("/", 1)
+    stem = name.rsplit(".", 1)[0]
+    if name.lower().endswith(".cue"):
+        files = [name]
+        sheet = bytearray()
+        ftp.retrbinary("RETR " + source, sheet.extend)
+        files += [line.split('"')[1] for line in sheet.decode("latin-1").splitlines()
+                  if line.strip().upper().startswith("FILE") and '"' in line]
+    else:
+        files = [n.rsplit("/", 1)[-1] for n in ftp.nlst(directory)
+                 if n.rsplit("/", 1)[-1].rsplit(".", 1)[0] == stem and not n.lower().endswith((".zip", ".ape"))]
+    size = sum(get(ftp, directory + "/" + f, folder / f) for f in files)
+    cue = folder / (stem + ".cue")
+    if not cue.exists():
+        image = next(f for f in files if f.lower().endswith((".bin", ".img", ".iso")))
+        mode = "MODE1/2048" if (folder / image).stat().st_size % 2352 else "MODE2/2352"
+        cue.write_text(f'FILE "{image}" BINARY\n  TRACK 01 {mode}\n    INDEX 01 00:00:00\n')
+    return cue, size
+
+
 def main():
     db = sqlite3.connect(sys.argv[1])
     db.create_collation("game_title", lambda a, b: (a > b) - (a < b))
     which = sys.argv[2] if len(sys.argv) > 2 else "retro"
     ftp = ftplib.FTP("192.168.1.254", "xbox", "xbox", timeout=60)
     ftp.encoding = "latin-1"
-    systems = ["xbox"] if which == "xbox" else [s for s in PICKS if s != "xbox"]
+    systems = [which] if which in ("xbox", "psx") else [s for s in PICKS if s != "xbox"]
     manifest = {}
     for system in systems:
         for pick in PICKS[system]:
@@ -95,6 +133,10 @@ def main():
                 size = 0
                 stem = folder / title.replace(":", " -")
                 target = stem
+            elif system == "psx":
+                target, size = get_disc(ftp, pick, ROOT / "psx")
+                stem = target.with_suffix("")
+                title = PSX_TITLES.get(stem.name, title)
             else:
                 target = ROOT / system / Path(pick.replace("\\", "/")).name
                 source = ftp_path(pick)
@@ -116,6 +158,7 @@ def main():
             manifest[str(target.relative_to(ROOT)).replace("\\", "/")] = {"title": title, "properties": keep}
             print(f"{system:8} {title[:48]:48} {size/1e6:8.1f} MB", flush=True)
     if which != "xbox":
+        get(ftp, ftp_path(PSX_BIOS), ROOT.parent / "emulators" / "duckstation" / "bios" / "scph1001.bin")
         for extra in ARCADE_EXTRA:
             get(ftp, ftp_path(extra), ROOT / "arcade" / Path(extra.replace("\\", "/")).name)
     old = ROOT / "titles.json"
