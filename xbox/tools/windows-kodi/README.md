@@ -1,0 +1,78 @@
+# Omega on Windows Kodi (issue #99, cut 2)
+
+Real Kodi 21 on Windows with Omega's skin, strings and controller mapping, for
+designing without deploying to the Xbox.
+
+## Set up on a new PC
+
+1. Download `kodi-21.3-Omega-x64.exe` from https://mirrors.kodi.tv/releases/windows/win64/
+   and unpack it with 7-Zip (do not run it) into `kodi-omega-pc\app`, beside
+   this checkout.
+2. Create `app\portable_data\userdata\guisettings.xml`:
+
+   ```xml
+   <settings version="2">
+       <setting id="videoscreen.screenmode">WINDOW</setting>
+       <setting id="window.width">720</setting>
+       <setting id="window.height">480</setting>
+       <setting id="services.webserver">true</setting>
+       <setting id="services.webserverport">8089</setting>
+       <setting id="services.webserverauthentication">false</setting>
+       <setting id="debug.screenshotpath">C:\path\to\kodi-omega-pc\screenshots\</setting>
+   </settings>
+   ```
+3. `python xbox/tools/windows-kodi/sync-omega.py`, then start `app\kodi.exe -p`.
+4. Kodi disables add-ons copied in by hand. Enable and pick the skin once:
+   `bash rpc.sh Addons.SetAddonEnabled '{"addonid":"skin.omega","enabled":true}'`, then
+   Settings > Interface > Skin > Omega (answer Yes to keep it).
+
+## The setup this was tested with
+
+- **Kodi 21.3 Omega x64** (`kodi.exe` 21.3, build `20251031-a3a448d26b`, the same
+  upstream commit the fork merged). Installer `kodi-21.3-Omega-x64.exe` from
+  mirrors.kodi.tv, SHA-256 `2c46c2bd…46335c5c`, matching the mirror's `.sha256`.
+  Neither the installer nor `kodi.exe` is Authenticode-signed.
+- Unpacked with 7-Zip into `app/` (the installer was never run: no Start menu,
+  registry or uninstall entries). Run portable: `app\kodi.exe -p`; the
+  profile is `app\portable_data`.
+- Preseeded `guisettings.xml`: windowed 720x480, JSON-RPC on port 8089 with no
+  password (for `rpc.sh` and `walk.py`), screenshots in `screenshots\`.
+  Kodi's web server listens on every interface; if Windows Firewall asks,
+  Cancel keeps it local.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `sync-omega.py` | Rebuilds `skin.omega` from the repo (same rule as `xbox/prepare.py`: `shared-files.txt` plus `xbox/port` overrides), appends Omega's strings to English, converts `xbox-controls.xml` to a Windows controller keymap, then reloads the running Kodi |
+| `walk.py` | Walks Home, Watch, Play, Apps and Settings with keyboard events and saves screenshots |
+| `rpc.sh` | `bash rpc.sh Method '{"param":1}'` |
+
+Day to day: edit the skin in the repo, run `python sync-omega.py`; the running
+Kodi reloads. New strings in `xbox/language/*.po` need a Kodi restart.
+
+## Result
+
+- The skin loads with no XML, include, image or font errors (checked with debug
+  logging over the whole walk). The only errors are the Xbox-only paths below.
+- Keyboard navigation works on every screen walked.
+- `omega-controls.xml` loads. No controller was connected, so controller input
+  is untested. White and Black are mapped to LB and RB (a 360/One pad has no
+  White/Black); stock `joystick.xml` already makes the left stick navigate.
+- The skin copy matched the Xbox build's staged skin file for file (only
+  `addon.xml` differs: id `skin.omega`, name Omega).
+
+## What breaks without Xbox code, and a suggested PC fallback
+
+| Feature | Why it breaks on PC | Suggested "not on PC" fallback |
+|---|---|---|
+| Play: Consoles, games walls, Surprise me, filters, Recently played on Home | `consoles://` and `xboxgames://` are Xbox C++ directories (`unsupported protocol(consoles)`); Play opens an empty list, Home's games row is blank | Short term: Play shows "Games live on your Xbox" with a Back button when `!System.Platform.XODK`. Later: a read-only PC provider for a copy of `play-library-v1*.db`, so walls, sizes and filters can be designed with real covers |
+| Launching games, apps and dashboards (XBE) | No XBE loader on Windows | Hide or disable Play/Launch; issue 99 suggests handing games to xbased instead |
+| Apps and the "3 updates" badge | `addons://xbox/apps/` and `Xbox.AppUpdate`/`Xbox.Updates` are Xbox code; Apps falls back to the stock add-on browser | Hide the badge and route Apps to a "Apps run on Xbox" note (or the add-on browser, labelled as such) when not XODK |
+| Find art and descriptions (`Xbox.FindMovieArt`, `FindTVArt`, `FindAlbumArt`) | Xbox builtins | Already guarded on Watch; guard the other callers and offer Kodi's own scraper ("Update library") |
+| Right-stick resize, Y view switching, right-stick letter jump, hints | Done in Xbox C++ (`GUIBaseContainer`, window properties `XboxMediaSize`, `XboxWatchView`, `XboxHints`) | Walls use their default size. Resize can be done PC-side in a keymap: right stick left/right → `SetProperty(XboxMediaSize,…)` |
+| Now Playing looks (MilkDrop presets, preset strip, "Loading preset…") | `visualization.xbox.projectm` and `XboxLook`/`XboxPreset*` are Xbox-only | Default the look to album art on PC; optionally use a stock visualization add-on |
+| Xbox video player and gameplay previews | Windows Kodi uses its own VideoPlayer; `xboxgames://preview` is Xbox-only | Video plays (better codec support than the Xbox). Treat playback screens as layout-only checks; hide preview frames off Xbox |
+| FTP `SITE` builtins | Served by the Xbox FTP server; Windows Kodi has none | Use JSON-RPC on PC (as `walk.py` does) |
+| Settings > Xbox | Xbox-only options with nothing behind them | Hide the category when not XODK |
+| Xbox font quirks | The Xbox renderer misplaced fixed-width right-aligned labels (PR 98/100); Windows renders them correctly | Not a fallback: PC can't catch Xbox text-rendering bugs, so text layout still needs an Xbox check |
