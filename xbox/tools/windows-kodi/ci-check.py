@@ -9,7 +9,7 @@ installs the skin with sync-omega.py, starts Kodi, selects the skin, walks
 the main screens with walk.py and quits. Screenshots and kodi.log go to --out.
 
 It fails when Kodi doesn't come up with the Omega skin, a screen can't be
-walked, or kodi.log has an error not listed in XBOX_ONLY or FIRST_START below.
+walked, or kodi.log has an error not in the expected lists below.
 """
 from __future__ import annotations
 
@@ -36,6 +36,12 @@ XBOX_ONLY = [
     r"XboxLook|XboxPreset|visualization\.xbox",
     r"xboxgames://preview",
     r"has been asked to focus, but it can't",  # a view the PC wall doesn't offer
+]
+
+# CI machines have no sound card or GPU: Kodi runs silent, on WARP.
+NO_SOUND_OR_GPU = [
+    r"ActiveAE|CAESink|OpenSink",
+    r"DX::DeviceResources::CreateDeviceResources",
 ]
 
 # A new profile's first start.
@@ -112,7 +118,7 @@ def log_errors(log: Path):
         match = re.search(r" (error|fatal) <[^>]*>: (.*)", line)
         if not match:
             continue
-        if any(re.search(pattern, match.group(2)) for pattern in XBOX_ONLY + FIRST_START):
+        if any(re.search(pattern, match.group(2)) for pattern in XBOX_ONLY + NO_SOUND_OR_GPU + FIRST_START):
             expected += 1
         else:
             unexpected.append(match.group(2))
