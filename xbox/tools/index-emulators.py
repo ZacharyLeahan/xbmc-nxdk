@@ -224,6 +224,67 @@ def scan(ftp, emustation_root=None, emulator_root=None, rom_root=None):
     from catalog_art import resolve
     return resolve(ftp, catalog)[0]
 
+def familiar(name, title):
+    """Whether a database name suits a game first named title.
+
+    The CRC names the exact dump, so a Japanese cartridge gets its Japanese
+    name ("Tsumi to Batsu" for Sin and Punishment). Keep such names only when
+    they resemble the title the collection already gave the game.
+    """
+    from difflib import SequenceMatcher
+    region = re.search(r"\(([^)]*)\)", name)
+    if not region or re.search(r"USA|Europe|World|Australia|UK|Canada", region.group(1)):
+        return True
+    squash = lambda text: re.sub(r"[^a-z0-9]", "", text.lower())
+    return SequenceMatcher(None, squash(name[:region.start()]), squash(title)).ratio() >= 0.6
+
+def clean_titles(ftp, rows, rdb_folder, cache_path):
+    """Give CoinOPS games their proper names from RetroArch's databases.
+
+    CoinOPS ZIPs are named without spaces ("SNES_SuperMarioWorld"), so their
+    titles are guesses. The ROM's CRC finds the real name. Only the ZIP's
+    directory is read, and results are cached by path and size.
+    """
+    import json
+    from retro_titles import Titles, clean, zip_crcs_over_ftp
+    titles = Titles(rdb_folder)
+    cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.is_file() else {}
+    out, renamed = [], 0
+    for row in rows:
+        platform, title, rom = row[0], row[1], row[2]
+        name = PureWindowsPath(rom).name
+        prefix = name.partition("_")[0].upper()
+        if not (name.lower().endswith(".zip") and prefix in SYSTEMS and "_" in name):
+            out.append(row)
+            continue
+        path = "/" + rom[0] + rom[2:].replace("\\", "/")
+        try:
+            size = ftp.size(path)
+            if size == 0 and prefix == "N64":  # stand-in: the cartridge is in RomsN64
+                path = path.replace("/romsConsoles/", "/RomsN64/")
+                size = ftp.size(path)
+        except error_perm:
+            out.append(row)
+            continue
+        key = f"{path}|{size}"
+        if key not in cache:
+            try:
+                cache[key] = zip_crcs_over_ftp(ftp, path, size) if size else []
+            except (error_perm, OSError, ValueError):
+                cache[key] = []
+        found = None
+        for member, crc in cache[key]:
+            found = titles.lookup(platform, crc)
+            if found:
+                break
+        if found and found.get("name") and familiar(found["name"], title):
+            title = clean(found["name"])
+            renamed += title != row[1]
+        out.append((platform, title) + tuple(row[2:]))
+    cache_path.write_text(json.dumps(cache), encoding="utf-8")
+    print(f"titles: {renamed} renamed from RetroArch's databases")
+    return out
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host");parser.add_argument("output",type=Path)
@@ -231,10 +292,14 @@ def main():
     parser.add_argument("--emustation-root", help="Xbox FTP directory containing gamelists, roms and emulators")
     parser.add_argument("--emulator-root", help="Custom Emustation emulator directory")
     parser.add_argument("--rom-root", help="Custom Emustation ROM directory")
+    parser.add_argument("--titles", type=Path, metavar="RDB_FOLDER",
+                        help="RetroArch's database/rdb folder: rename CoinOPS games by CRC")
     args=parser.parse_args()
     with FTP(args.host,timeout=30) as ftp:
         ftp.login(args.user,os.environ.get("XBOX_FTP_PASSWORD") or getpass.getpass())
         rows=scan(ftp,args.emustation_root,args.emulator_root,args.rom_root)
+        if args.titles:
+            rows=clean_titles(ftp,rows,args.titles,args.output.with_name(args.output.stem+".crc-cache.json"))
     tmp=args.output.with_suffix(".tmp")
     tmp.write_text("".join("\t".join(r)+"\n" for r in rows),encoding="utf-8")
     tmp.replace(args.output)

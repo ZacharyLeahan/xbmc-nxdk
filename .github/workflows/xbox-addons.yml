@@ -42,3 +42,6 @@ jobs:
           /tmp/test-joined-artists
       - name: Check emulator launch rules
         run: python3 -B xbox/tools/test_emulator_launch_rules.py
+      - name: Check game names from RetroArch's databases
+        working-directory: xbox/tools
+        run: python3 -B test_retro_titles.py
