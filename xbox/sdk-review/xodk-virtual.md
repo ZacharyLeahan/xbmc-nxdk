@@ -8,6 +8,7 @@
 | Owner | kooscode/xodk |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | 486947bbf2d7d31e4195f2faecebbb33b69182cc |
+| Candidate tree | b9782ee89b63ae4a84a976b43c40bd6f00da2b91 |
 | Tested | 486947bbf2d7d31e4195f2faecebbb33b69182cc |
 | Target | console |
 | Risk | hardware |

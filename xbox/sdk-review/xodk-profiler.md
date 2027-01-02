@@ -10,6 +10,7 @@
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Target | host |
 | Candidate | f947a36d8a6984afdc5ec3a5327f6442a9f0565a |
+| Candidate tree | 982bde9e21a99fe25c4f432f0d51eab9323aa967 |
 | Tested | f947a36d8a6984afdc5ec3a5327f6442a9f0565a |
 | Risk | host |
 | Claim | The text printer indexes an absent change field when there is only one snapshot. |

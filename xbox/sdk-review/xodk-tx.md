@@ -13,6 +13,7 @@
 | Stock XBE | 90513ba15432884ab23e24f8930e17d00af5c7888f417bbc8db19352d07be19a |
 | Patched XBE | 758826a22ed9eff57616dcd2d6ec9ff4771a6eb61a976f7649b3cda658bb403b |
 | Candidate | 457c9981b4a4d5f894c96adb8dd466af3eb7d3e2 |
+| Candidate tree | bcb55b96fca3c9857d546d4de6b6236b4e54af19 |
 | Tested | 457c9981b4a4d5f894c96adb8dd466af3eb7d3e2 |
 | Risk | hardware |
 | Evidence | tx/transmit.patch |

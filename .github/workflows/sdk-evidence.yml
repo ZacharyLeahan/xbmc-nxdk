@@ -27,7 +27,7 @@ jobs:
         run: |
           python3 xbox/sdk-review/check.py
           python3 xbox/sdk-review/test_check.py
-      - name: Get the pinned XODK CLI, fixture and NIC driver
+      - name: Get the pinned XODK source for patch replay
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: kooscode/xodk
@@ -37,10 +37,28 @@ jobs:
           sparse-checkout: |
             tools/xodk
             tests/xodk_tool_host
-            src/network/nic
+            tools/cxbe
+            sdk/docs
+            src/media
+            src/network
+            src/profile
+            src/runtime/c
+            tests/profile
+            tests/nic_shared_card
+            tests/video_decoder_host
+      - name: Reconstruct the recorded XODK source trees
+        working-directory: .sdk-xodk
+        run: python3 -I ../xbox/sdk-review/trees.py
       - name: Reproduce the stock failure and check the patch
         working-directory: .sdk-xodk
         run: python3 -I ../xbox/sdk-review/profiler/check.py
       - name: Check transmit publication with one and two senders
         working-directory: .sdk-xodk
         run: python3 -I ../xbox/sdk-review/tx/check.py
+      - name: Exercise the mutex retry and converter boundary tests
+        working-directory: .sdk-xodk
+        run: |
+          git apply ../xbox/sdk-review/mutex/mutex.patch
+          make -C tests/mutex_host
+          git apply ../xbox/sdk-review/unwind/unwind.patch
+          make -C tests/cxbe_unwind_host
