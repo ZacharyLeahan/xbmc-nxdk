@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/27 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | 486947bbf2d7d31e4195f2faecebbb33b69182cc |
 | Candidate tree | b9782ee89b63ae4a84a976b43c40bd6f00da2b91 |
@@ -25,7 +26,7 @@
 | After | [Candidate](virtual/virtb.txt) passed 46 checks, including 10 new C++ checks and four C API checks from C++. |
 | Controls | Overlapping LAN, zero MTU, empty input and stopped stack refused. Both titles echoed 28 bytes through the mock. |
 | Limits | The card and peers are in-process fixtures on real hardware. No physical Ethernet throughput, live transport, concurrent online play, DHCP renewal or application claim. |
-| Next | Ask upstream to review ownership and the public callback contract. |
+| Next | Await upstream review and CI. Track merge, release and adoption separately. |
 
 ## Design
 
@@ -38,3 +39,5 @@ Use stock v0.1.16 sources and its extracted SDK for A. Apply the patch in a sepa
 For each run copy the [harness files](virtual) and the matching tests/nic_shared_card/mock_debugger.cpp and mock_debugger.hpp into a fresh directory. Set XODK_SOURCE to the absolute source root, SDK to the corresponding package and SOURCE_DATE_EPOCH to 1798801147. Leave CHECK_C unset for A. Set CHECK_C=1 for B. Run `python prepare.py` then `make SDK="$SDK"`. The harness retains the SDK checks and substitutes file logging and dashboard return for the test reporter.
 
 Launch each default.xbe in a separate writable folder without an attached debugger. Read probe.log after return. A skip or a dashboard return without the full log is inconclusive. Both uploaded images and both dashboard copies were checked by hash.
+
+The Windows SDK build, sample builds and network_sockets_host passed on B. The console checks above used the standalone shared-card title.

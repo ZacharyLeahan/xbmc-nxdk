@@ -2,9 +2,9 @@
 
 [Review standard](sdk-review/README.md) · [NXDK ledger](NXDK-UPSTREAM-CANDIDATES.md) · [Ethernet test results](sdk-review/tx/console/README.md)
 
-**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #26. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
+**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #27. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
 
-Submitted means an open upstream pull request. Track merge, release and adoption in Kodi separately. The numbers below preserve the original priorities.
+**Eight changes submitted, one downstream example.** Submitted means an open upstream pull request. Track merge, release and adoption in Kodi separately. The numbers below preserve the original priorities.
 
 ## Active proposals
 
@@ -19,12 +19,7 @@ Submitted means an open upstream pull request. Track merge, release and adoption
 | 5 | [Submitted](sdk-review/xodk-reader.md) | Seekable MPEG program stream reader | [XODK PR #24](https://github.com/kooscode/xodk/pull/24) awaits review. Host byte and timestamp parity. Three fragmented sources each matched 249 decoded pictures on the Xbox. [Protocol and results](sdk-review/xodk-reader.md). |
 | 6 | [Submitted](sdk-review/xodk-rx.md) | Physical receive diagnostics | [XODK PR #25](https://github.com/kooscode/xodk/pull/25) awaits review. [Idle and yielding checks](sdk-review/xodk-rx.md) passed. Sustained load failed on both builds. B observed 148 no-buffer events. Transfer recovery remains open. |
 | 7 | [Submitted](sdk-review/xodk-unwind.md) | Compacted unwind preload extents | [XODK PR #26](https://github.com/kooscode/xodk/pull/26) awaits review. [Original Xbox exception probe](sdk-review/xodk-unwind.md) saved 14 pages. Four title pairs and 71 sample pairs preserved the payloads. Omega header savings remain a separate estimate. |
-
-### Ready for submission
-
-| Priority | Review | Candidate and status | Proposed change and evidence needed |
-| --- | --- | --- | --- |
-| 9 | [Ready](sdk-review/xodk-virtual.md) | Title-supplied IPv4 interface | [Shared-card test](sdk-review/xodk-virtual.md) passed 32 stock checks and 46 with the extension on a physical Xbox. Both peers were local fixtures. One slot shared with online play. |
+| 9 | [Submitted](sdk-review/xodk-virtual.md) | Title-supplied IPv4 interface | [XODK PR #27](https://github.com/kooscode/xodk/pull/27) awaits review. [Shared-card test](sdk-review/xodk-virtual.md) passed 32 stock checks and 46 with the extension on a physical Xbox. Both peers were local fixtures. One slot shared with online play. |
 
 ## Downstream example
 
