@@ -1,0 +1,7 @@
+start reader
+fragment 0 seek 0 frames 75
+fragment 0 seek 160 frames 36
+fragment 0 seek 40 frames 63
+fragment 0 seek 0 frames 75
+reference frames 249 parity 1
+final PASS

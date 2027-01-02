@@ -13,18 +13,18 @@
 | 1 | [Submitted](sdk-review/xodk-profiler.md) | [Single-snapshot text report](#profile-reports-with-one-memory-snapshot) | [XODK PR #20](https://github.com/kooscode/xodk/pull/20) awaits review. Stock plus the test passed 237/238. With the [fix](sdk-review/profiler/profiler.patch) all 238 passed. |
 | 2 | [Submitted](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | [XODK PR #21](https://github.com/kooscode/xodk/pull/21) awaits review. Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
 | 3 | [Submitted](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | [XODK PR #22](https://github.com/kooscode/xodk/pull/22) awaits review. Two forced schedules reproduced overlapping owners on the Xbox. Both queued correctly with the retry. Uninstrumented workloads passed on both builds. |
+| 4 | [Submitted](sdk-review/xodk-heap.md) | Optional periodic heap sampling | [XODK PR #23](https://github.com/kooscode/xodk/pull/23) awaits review. [Eight console captures](sdk-review/xodk-heap.md) retained both snapshots. The opt-out removed only the periodic heap count in the tested series. |
 
 ### Ready for submission
 
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
-| 4 | [Ready](sdk-review/xodk-heap.md) | Optional periodic heap sampling | [Eight console captures](sdk-review/xodk-heap.md) retained both snapshots. The opt-out removed only the periodic heap count in the tested series. |
+| 5 | [Ready](sdk-review/xodk-reader.md) | Seekable MPEG program stream reader | Host byte and timestamp parity. Three fragmented sources each matched 249 decoded pictures on the Xbox. [Protocol and results](sdk-review/xodk-reader.md). |
 
 ### Research backlog
 
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
-| 5 | Explore | **Caller-supplied MPEG input verified.** Kodi accepts a seekable reader and handles short reads across packet boundaries. [Fork demuxer](port/lib/xodk-video/media/video/program_stream.cpp) | On the same fixture, the fork matched upstream v0.1.13 on audio and video bytes, picture timestamps, seeks and EOF. A physical Xbox played and sought through both disk and HTTP copies. Propose the reader contract and fragmented-read regression upstream. [Hardware results](tools/xodk-hardware/RESULTS.md#mpeg-program-stream-input) |
 | 6 | Explore | **Receive buffers exhausted under CPU load.** | [Standalone reproduction and application comparison](#receive-buffers-under-load). Expose counters and test concurrent receivers under CPU load. |
 | 7 | Explore | **Compacted unwind data can still cost image RAM.** | [Matched xemu boots and scope](xodk/tests/playback/limited/SDK.md) show 364 extra committed pages from two preload ranges in one large Omega build. Preserve fixed addresses and every live byte while teaching the converter to honor proven trailing holes. Recheck exception propagation, titles with other section layouts, and the physical loader before proposing a general fix. [PR #14](https://github.com/kooscode/xodk/pull/14) concerns reproducibility, a separate cxbe change. |
 | 8 | Explore | **CMake with the public SDK works for a minimal C++ title.** [Tested toolchain](xodk/tests/ram/release-toolchain.cmake) | The v0.1.13 compiler and linker wrappers built the RAM probe without an XODK source checkout. It booted on the upgraded Xbox. A small example and reusable packaging step are candidates for upstream discussion. [Build inputs and hardware result](tools/xodk-hardware/RESULTS.md#cmake-with-an-extracted-release) |
