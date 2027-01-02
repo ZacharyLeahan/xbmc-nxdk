@@ -2,7 +2,15 @@
 
 [Engineering handoff](CODEX-HANDOFF.md) · [Issue 117](https://github.com/ZacharyLeahan/kodi-omega-xbox/issues/117) · [Acceptance](NON-FUNCTIONAL-REQUIREMENTS.md) · [Evidence index](xodk/tests/playback/integration/beta2/README.md)
 
-**Blocked pending physical recovery.** January 2, 2027. Last owner report and Atlas record at 4f72b97936 indicate a frozen console. No physical reservation, unattended restart or hardware activity in the January 1–2 xemu session. After owner recovery and explicit authorization, verify dashboard idle, active, fallback and frozen hashes. Confirm ownership markers before cleaning up only the staged Atlas directories `E:\Atlas353` and `E:\Atlas16144`. Coordinate with the newest Atlas record first.
+**Idle · January 2, 2027.** Completed 07:33–08:18 Eastern (12:33–13:18 UTC), ahead of the 08:45 cutoff. [Stock and Rowsafe report](xodk/tests/playback/integration/physical137/README.md). The dashboard returned to Home with zero players and FTP connections. Removed the 13 session directories. Dashboard, fallback and frozen hashes matched. No active reservation.
+
+Victus operated the January 2 session for [#137](https://github.com/ZacharyLeahan/kodi-omega-xbox/issues/137). Preflight confirmed 733 MHz, 128 MiB, kernel 1.0.5838.1, 720p60 and 100 Mbps full duplex to the Wi-Fi host. Direct P2 input and HDMI worked. Times use the host clock. The console clock changed across title boots without manual adjustment.
+
+* Active and fallback dashboard SHA-256 `883bc6e509bbac64f5daf2dfee1083e3ee343db83ca87b8c0a39541419374a5f`. Frozen Beta 2 SHA-256 `c535b0a32508f74685f6a3cb4fbfdee37e390055a9c97d29d62b01791f73b63a`.
+* Stock HD `4ea9c3017c` · XBE `c002dfe343909ec8c77b9cee2044cc466ca47969f68be4a8999dd5182ab66e09` · local movie `70f5bdb20c42a2ee6e9bb8695461ebddae80a9a52894aaea56518e6ae89e071a`. Victus restored the dashboard after the paired video and stereo captures.
+* Diagnostic A `3b3bba8e9b63ce046696029ddc507d78e1d6b1abd66f09cb845a7db4661e4a68` · B `e9c0856a3c144da1b799bc1ed829001699203f6b6612f40b08b03a7a2f94a972` · fixture `9bd802660f16a0e2a49c365b99dd73c9d81cc726a11da0a393a7159ae1e47d79`. All 12 checks passed. [Handoff accepted](xodk/tests/playback/integration/physical137/ACCEPTANCE.md). Further H.264 tests are deferred.
+
+**Atlas recovery verified.** The dashboard was responsive again after the earlier freeze. The two older Atlas test directories had matching ownership markers. They remain outside this session’s cleanup. Recheck ownership and authorization before any later removal.
 
 ### Queued separately · #49, #11, #114
 

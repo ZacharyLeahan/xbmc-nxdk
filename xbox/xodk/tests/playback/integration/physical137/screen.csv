@@ -1,0 +1,5 @@
+capture,capture_sha256,offset_hint_s,receiver_samples,video_delta_outliers,audio_timestamp_gaps,audio_windows,matched,max_interval_s,offset_steps_over_10ms,outside_audio_brackets,spatial_identified
+opening,68f158e0c969461a9c60cc64477ad17e9f463d6bb11656d555b2f26c04e67cc3,-4,4321,0,0,143,14,12.5,6,4111,911
+easy,95c3db2cf3ce16267d00e6a02dac94805e03dba229d52775fc33cc5aae02466b,84,2221,0,0,73,31,3.999,11,1651,1007
+hard,c6c87d98bd9908ecad3a4f484a56eb713dd0343e2308b1b697d9abab2ebf2336,412,2521,0,0,83,13,17.0,7,2371,2091
+fromzero,9fed62f5eaec362eefbce5504fbd4edab93adaff22a62e3b4ef304b299f55f8c,-5,6601,0,0,219,19,57.498,13,6451,1836
