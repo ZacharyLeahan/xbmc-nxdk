@@ -1,0 +1,8 @@
+start timed
+ready frames=1536 descriptors=3840 ring=16
+sent=768,768 overlap=619 doneBeforeStop=3840 after=3840 bad=0 errors=0
+counterHz=3375000 unpaired=0
+publish n=1536 min=5 p50=6 p95=20 p99=21 max=22
+isrToDpc n=1382 min=9 p50=10 p95=17 p99=18 max=101
+duringGuard n=469 min=10 p50=16 p95=18 p99=18 max=22
+final PASS

@@ -24,6 +24,8 @@ Record priority, purpose, build and input hashes, prerequisites, duration, succe
 
 ## Sync and verify
 
+Follow the [SDK review standard](xbox/sdk-review/README.md) before changing an NXDK or XODK patch, pin, overlay or upstream status. Update the owning ledger and linked record together. Run `python xbox/sdk-review/check.py` and the relevant reproduction. Keep submission, upstream acceptance and verified Omega adoption separate.
+
 Use SDK updates to review local runtime patches and identify fixes that other projects could use. The [NXDK improvement ledger](xbox/port/docs/NXDK-IMPROVEMENT-LEDGER.md) records component ownership and evidence for potential upstream patches. For UI and launcher changes, follow the [design principles](README.md#design-principles).
 
 When merging upstream Omega, compare the changed upstream paths with `xbox/port/`. Review overlapping changes hunk by hunk and carry applicable fixes into the Xbox copy. For example, the movie-set SQL fix reached the shared video database through the merge, while the database wrapper and SQLite overrides needed the same quoting fix applied locally.

@@ -6,6 +6,8 @@
 
 ## Start here
 
+For SDK submissions use the [shared evidence standard](sdk-review/README.md) and the review column in the [XODK](XODK-UPSTREAM-CANDIDATES.md) and [NXDK](NXDK-UPSTREAM-CANDIDATES.md) ledgers.
+
 Read [AGENTS.md](../AGENTS.md), the [design principles](../README.md#design-principles) and the relevant evidence below. Recheck the current [roadmap, issue 117](https://github.com/ZacharyLeahan/kodi-omega-xbox/issues/117) and PR history before acting on this dated snapshot. Treat this page as an index. Update the underlying record first, then update this page when a decision, dependency or baseline changes.
 
 ```sh

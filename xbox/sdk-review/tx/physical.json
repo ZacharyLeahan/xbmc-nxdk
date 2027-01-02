@@ -1,0 +1,68 @@
+[
+  {
+    "driver": "Stock",
+    "console_sha256": "761587bdcef5ca6c302542279fd0c7e3a46ff9ce5e96347beb9709efd3c360ce",
+    "host_sha256": "01e321c1657275666c37b4501009ee6854c571a4aa5e25575109a0ae0a33311b",
+    "result": {
+      "console_receipt_complete": true,
+      "events": [
+        "boot",
+        "initialized",
+        "before_shutdown",
+        "dashboard"
+      ],
+      "last": {
+        "event": "dashboard",
+        "ms": 24886,
+        "stage": 7,
+        "rxBytes": 33554552,
+        "txBytes": 33554552,
+        "reason": 0,
+        "errno": 0,
+        "badBlock": 0,
+        "pulses": 8,
+        "nic": 0
+      },
+      "rows": 12,
+      "largest_sample_gap_ms": 8012,
+      "peer_leg_seconds": {
+        "to_console": 4.859,
+        "from_console": 2.922
+      },
+      "paired_complete": true
+    }
+  },
+  {
+    "driver": "Candidate",
+    "console_sha256": "0e7b84679abb03484a60e2448391de9f0b95feb741730e3fc6a37f2c115eb172",
+    "host_sha256": "f1b42ab927096028b277db484ec8a30ca62737d3ee976929bf6fb72651edb7ad",
+    "result": {
+      "console_receipt_complete": true,
+      "events": [
+        "boot",
+        "initialized",
+        "before_shutdown",
+        "dashboard"
+      ],
+      "last": {
+        "event": "dashboard",
+        "ms": 23653,
+        "stage": 7,
+        "rxBytes": 33554552,
+        "txBytes": 33554552,
+        "reason": 0,
+        "errno": 0,
+        "badBlock": 0,
+        "pulses": 8,
+        "nic": 0
+      },
+      "rows": 12,
+      "largest_sample_gap_ms": 7011,
+      "peer_leg_seconds": {
+        "to_console": 5.11,
+        "from_console": 2.906
+      },
+      "paired_complete": true
+    }
+  }
+]

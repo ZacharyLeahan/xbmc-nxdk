@@ -1,0 +1,169 @@
+{
+  "format": "xodk-profile",
+  "version": 1,
+  "cyclesPerSecond": 1000000000,
+  "names": [
+    "",
+    "OpenGL",
+    "texture",
+    "buffer",
+    "renderbuffer"
+  ],
+  "events": [
+    [
+      1,
+      0,
+      7,
+      15,
+      1,
+      2,
+      1
+    ],
+    [
+      2,
+      0,
+      7,
+      16,
+      2,
+      12884901988,
+      1
+    ],
+    [
+      3,
+      0,
+      7,
+      17,
+      0,
+      [
+        64,
+        64,
+        1,
+        32856
+      ],
+      1
+    ],
+    [
+      4,
+      0,
+      7,
+      16,
+      3,
+      17179869384,
+      1
+    ],
+    [
+      5,
+      10000000,
+      7,
+      15,
+      1,
+      3,
+      2
+    ],
+    [
+      6,
+      10000000,
+      7,
+      16,
+      2,
+      12884902038,
+      1
+    ],
+    [
+      7,
+      10000000,
+      7,
+      16,
+      3,
+      17179869234,
+      1
+    ],
+    [
+      8,
+      10000000,
+      7,
+      16,
+      4,
+      21474836505,
+      1
+    ]
+  ],
+  "memorySnapshots": [
+    {
+      "time": 1000000,
+      "snapshot": 1,
+      "frame": 1,
+      "titleImageBytes": 4096,
+      "heapUsedBytes": 1000,
+      "heapFreeBytes": 500,
+      "heapLargestFreeBytes": 300,
+      "heapFreeBlocks": 4,
+      "gpuHeapUsedBytes": 200,
+      "gpuHeapReservedBytes": 400,
+      "gpuHeapLargestFreeBytes": 150,
+      "gpuHeapAllocations": 2,
+      "gpuHeapRegions": 1,
+      "profilerBytes": 100,
+      "freeMemoryBytes": 10000,
+      "totalMemoryBytes": 16384,
+      "heapHistogram": [
+        1,
+        2,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gpuHistogram": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "time": 9000000,
+      "snapshot": 2,
+      "frame": 10,
+      "titleImageBytes": 4096,
+      "heapUsedBytes": 1200,
+      "heapFreeBytes": 300,
+      "heapLargestFreeBytes": 200,
+      "heapFreeBlocks": 3,
+      "gpuHeapUsedBytes": 250,
+      "gpuHeapReservedBytes": 400,
+      "gpuHeapLargestFreeBytes": 100,
+      "gpuHeapAllocations": 3,
+      "gpuHeapRegions": 1,
+      "profilerBytes": 100,
+      "freeMemoryBytes": 9700,
+      "totalMemoryBytes": 16384,
+      "heapHistogram": [
+        0,
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gpuHistogram": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

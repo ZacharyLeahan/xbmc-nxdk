@@ -1,48 +1,63 @@
 # XODK upstream candidates for Kodi Omega
 
-For Omega’s comparison build, see the [NXDK upstream ledger](NXDK-UPSTREAM-CANDIDATES.md).
+[Review standard](sdk-review/README.md) · [NXDK ledger](NXDK-UPSTREAM-CANDIDATES.md) · [Ethernet test results](sdk-review/tx/console/README.md)
 
-This ledger tracks XODK changes needed by our original Xbox port of Kodi Omega. Each proposal ties an SDK change to a Kodi feature, build requirement or test from this fork.
-
-**January 2, 2027** · Nine active proposals cover NIC transmit ownership, CMake packaging, MPEG input, virtual network interfaces, profiling, receive buffers, mutex ownership and unwind padding.
+**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #20. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
 
 ## Active proposals
 
-| Priority | Candidate and status | Proposed change and evidence needed |
-| --- | --- | --- |
-| 1 | **CMake with the public SDK works for a minimal C++ title.** [Tested toolchain](xodk/tests/ram/release-toolchain.cmake) | The v0.1.13 compiler and linker wrappers built the RAM probe without an XODK source checkout. It booted on the upgraded Xbox. A small example and reusable packaging step are candidates for upstream discussion. [Build inputs and hardware result](tools/xodk-hardware/RESULTS.md#cmake-with-an-extracted-release) |
-| 2 | **Caller-supplied MPEG input verified.** Kodi accepts a seekable reader and handles short reads across packet boundaries. [Fork demuxer](port/lib/xodk-video/media/video/program_stream.cpp) | On the same fixture, the fork matched upstream v0.1.13 on audio and video bytes, picture timestamps, seeks and EOF. A physical Xbox played and sought through both disk and HTTP copies. Propose the reader contract and fragmented-read regression upstream. [Hardware results](tools/xodk-hardware/RESULTS.md#mpeg-program-stream-input) |
-| 3 | **Public virtual network interface lifecycle.** | Expose attach, input, output and detach through the public SDK. See the physical Ethernet probe below. |
-| 4 | **Single-snapshot profiler report crashes.** [XODK PR #20](https://github.com/kooscode/xodk/pull/20) submitted. | [Reproduced on Windows](#profile-reports-with-one-memory-snapshot). Await review of the optional delta guard and regression test. |
-| 5 | **Receive buffers exhausted under CPU load.** | [Standalone reproduction and application comparison](#receive-buffers-under-load). Expose counters and test concurrent receivers under CPU load. |
-| 6 | **Periodic heap sampling distorts CPU captures.** | A controlled original Xbox run isolated 24.72 ms of main-thread work every 60 recorder frames. Let CPU captures opt out of the periodic heap walk while preserving snapshots. [OXOS comparison, recorder sites and prior PRs](xodk/tests/playback/p3/XODK-PROFILER.md) |
-| 7 | **A waiting C++ mutex caller can race a new owner.** | [Host reproduction](#mutex-ownership-across-preemption) with SDK 0.1.16-BETA. Retry the atomic acquisition while holding the queue lock. Verify on hardware before attributing any playback fault. |
-| 8 | **Compacted unwind data can still cost image RAM.** | [Matched xemu boots and scope](xodk/tests/playback/limited/SDK.md) show 364 extra committed pages from two preload ranges in one large Omega build. Preserve fixed addresses and every live byte while teaching the converter to honor proven trailing holes. Recheck exception propagation, titles with other section layouts, and the physical loader before proposing a general fix. [PR #14](https://github.com/kooscode/xodk/pull/14) concerns reproducibility, a separate cxbe change. |
-| 9 | **Transmit completion can retire a descriptor before publication.** | [Hardware evidence and a small exclusion region](#transmit-descriptor-ownership). Preserve pinned pages and callbacks until the NIC has taken ownership. |
+### Submitted
+
+| Priority | Review | Candidate and status | Proposed change and evidence needed |
+| --- | --- | --- | --- |
+| 1 | [Submitted](sdk-review/xodk-profiler.md) | [Single-snapshot text report](#profile-reports-with-one-memory-snapshot) | [XODK PR #20](https://github.com/kooscode/xodk/pull/20) awaits review. Stock plus the test passed 237/238. With the [fix](sdk-review/profiler/profiler.patch) all 238 passed. |
+
+### Ready for submission
+
+| Priority | Review | Candidate and status | Proposed change and evidence needed |
+| --- | --- | --- | --- |
+| 2 | [Ready](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
+
+### Under validation
+
+| Priority | Review | Candidate and status | Proposed change and evidence needed |
+| --- | --- | --- | --- |
+| 3 | [Draft](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | The host test reproduced two owners and the retry preserved one. Check progress, recursive locks and condition variables on target. |
+
+### Research backlog
+
+| Priority | Review | Candidate and status | Proposed change and evidence needed |
+| --- | --- | --- | --- |
+| 4 | Explore | **Periodic heap sampling distorts CPU captures.** | A controlled original Xbox run isolated 24.72 ms of main-thread work every 60 recorder frames. Let CPU captures opt out of the periodic heap walk while preserving snapshots. [OXOS comparison, recorder sites and prior PRs](xodk/tests/playback/p3/XODK-PROFILER.md) |
+| 5 | Explore | **Caller-supplied MPEG input verified.** Kodi accepts a seekable reader and handles short reads across packet boundaries. [Fork demuxer](port/lib/xodk-video/media/video/program_stream.cpp) | On the same fixture, the fork matched upstream v0.1.13 on audio and video bytes, picture timestamps, seeks and EOF. A physical Xbox played and sought through both disk and HTTP copies. Propose the reader contract and fragmented-read regression upstream. [Hardware results](tools/xodk-hardware/RESULTS.md#mpeg-program-stream-input) |
+| 6 | Explore | **Receive buffers exhausted under CPU load.** | [Standalone reproduction and application comparison](#receive-buffers-under-load). Expose counters and test concurrent receivers under CPU load. |
+| 7 | Explore | **Compacted unwind data can still cost image RAM.** | [Matched xemu boots and scope](xodk/tests/playback/limited/SDK.md) show 364 extra committed pages from two preload ranges in one large Omega build. Preserve fixed addresses and every live byte while teaching the converter to honor proven trailing holes. Recheck exception propagation, titles with other section layouts, and the physical loader before proposing a general fix. [PR #14](https://github.com/kooscode/xodk/pull/14) concerns reproducibility, a separate cxbe change. |
+| 8 | Explore | **CMake with the public SDK works for a minimal C++ title.** [Tested toolchain](xodk/tests/ram/release-toolchain.cmake) | The v0.1.13 compiler and linker wrappers built the RAM probe without an XODK source checkout. It booted on the upgraded Xbox. A small example and reusable packaging step are candidates for upstream discussion. [Build inputs and hardware result](tools/xodk-hardware/RESULTS.md#cmake-with-an-extracted-release) |
+| 9 | Explore | **Public virtual network interface lifecycle.** | Expose attach, input, output and detach through the public SDK. See the physical Ethernet probe below. |
+
+## Resolved upstream
+
+Our [floating-point header PR #1](https://github.com/kooscode/xodk/pull/1) merged on December 3, 2026. [Merge commit](https://github.com/kooscode/xodk/commit/d8e1ced530175eaf1afea9e2016186dfaf6613a7)
+
+[Memory release](#1-fix-incomplete-memory-release-across-kernel-reservations) landed in v0.1.14 via ChrisGPlugs' [PR #8](https://github.com/kooscode/xodk/pull/8). The paired downstream movie-stop run remains open. The [release history](#contribution-and-release-history) tracks 128 MiB packaging, viewport behavior and other prior work. The stable Windows LLVM lookup already checks for clang.exe.
+
+## Evidence and open questions
 
 ### Transmit descriptor ownership
 
 In [XODK 0.1.16-BETA nic.cpp](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/src/network/nic/nic.cpp), submission increases the pending count before setting the first descriptor valid. An earlier interrupt's completion DPC can now see a pending descriptor with VALID clear. The normal interpretation is that DMA finished. Here it has yet to start. This risks early release of a slot, page lock and completion callback. An atomic increment alone leaves that gap. The existing producer lock does not exclude the DPC.
 
-The host interleaving test and [physical comparison](xodk/tests/network/bulk/RESULTS.md) support fixing this in XODK. Follow the SDK's [shared-card precedent](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/src/network/nic/shared_card.cpp#L111-L124) on a uniprocessor. Raise to DPC level immediately before adding to pending, set VALID, kick the NIC, then restore the caller's IRQL. Keep reservations, potentially blocking operations and DMA preparation outside. Review mixed producers and shared-card configurations upstream. Remove the version-checked override from the private Beta 2 branch (`1c988949e3`) once a pinned SDK includes equivalent protection and passes the paired tests.
+The [wider candidate](sdk-review/xodk-tx.md) protects the tail claim through kick. The earlier, narrower guard described below leaves a second producer schedule open. The host interleaving test and [physical comparison](xodk/tests/network/bulk/RESULTS.md) support fixing this in XODK. Follow the SDK's [shared-card precedent](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/src/network/nic/shared_card.cpp#L111-L124) on a uniprocessor. Raise to DPC level immediately before adding to pending, set VALID, kick the NIC, then restore the caller's IRQL. Keep reservations, potentially blocking operations and DMA preparation outside. Review mixed producers and shared-card configurations upstream. Remove the version-checked override from the private Beta 2 branch (`1c988949e3`) once a pinned SDK includes equivalent protection and passes the paired tests.
 
 On January 1, 2027 the upstream issue and PR review found no equivalent report. [Issue 15](https://github.com/kooscode/xodk/issues/15) concerns an FTP library. The [earlier transmit timeout change](https://github.com/kooscode/xodk/commit/a1d19cde97e3) addresses waiting for capacity. A specific lost connection still requires its own trace. No NXDK code is involved.
 
-A source review of XODK `9da9255c` found that the video API still takes a filesystem path. Omega builds against `95f3df3f`. A caller-supplied reader would let disk, HTTP and memory inputs share the decoder. XODK also manages a network interface internally. Proposal 3 is to expose a supported lifecycle in the packaged SDK and rerun the existing Ethernet probe using only public headers. [Video API](https://github.com/kooscode/xodk/blob/9da9255cbc6b0e5f0b6df9e9815acdffac61d954/src/media/video/video.hpp) · [Internal interface](https://github.com/kooscode/xodk/blob/9da9255cbc6b0e5f0b6df9e9815acdffac61d954/src/network/stack_thread.h) · [Packaged network headers](https://github.com/kooscode/xodk/blob/9da9255cbc6b0e5f0b6df9e9815acdffac61d954/src/network/network.mk)
+A source review of XODK `9da9255c` found that the video API still takes a filesystem path. The earlier build used `95f3df3f`. A caller-supplied reader would let disk, HTTP and memory inputs share the decoder. XODK also manages a network interface internally. The interface proposal would expose a supported lifecycle in the packaged SDK and rerun the existing Ethernet probe using only public headers. [Video API](https://github.com/kooscode/xodk/blob/9da9255cbc6b0e5f0b6df9e9815acdffac61d954/src/media/video/video.hpp) · [Internal interface](https://github.com/kooscode/xodk/blob/9da9255cbc6b0e5f0b6df9e9815acdffac61d954/src/network/stack_thread.h) · [Packaged network headers](https://github.com/kooscode/xodk/blob/9da9255cbc6b0e5f0b6df9e9815acdffac61d954/src/network/network.mk)
 
 ### Profile reports with one memory snapshot
 
 A 500 Hz CPU capture from a 128 MiB Xbox running OXOS 0.6.11-BETA produced a valid profile with one memory snapshot. The Windows XODK 0.1.16-BETA CLI exited 1 with `KeyError: 'change'` during `profile report`. The [memory map builder](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/tools/xodk/xodk.py#L7609) computes a delta only when a previous snapshot exists. The [report printer](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/tools/xodk/xodk.py#L9865) assumes it always exists. The same lookup was present on [dev-main](https://github.com/kooscode/xodk/blob/c5199f9ac0d7216e5275cc140d03e657b8495ab5/tools/xodk/xodk.py) on December 31. The December 31 search found no matching issue or PR. PRs [#11](https://github.com/kooscode/xodk/pull/11) and [#16](https://github.com/kooscode/xodk/pull/16) concern separate work.
 
-Reproduce with a local profile containing two memory snapshots, keeping the original file intact.
-
-    python -c "import json; p=json.load(open('two.xprof')); assert len(p['memorySnapshots'])==2; p['memorySnapshots']=p['memorySnapshots'][:1]; json.dump(p,open('one.xprof','x'))"
-    xodk profile report one.xprof
-    xodk profile report two.xprof
-
-Changing the printer to `if details.get("change"):` in a disposable CLI copy gave exit 0 for both the original single-snapshot capture and the shortened file. The two-snapshot report still printed deltas. The SDK installation is unchanged.
-
-**January 2, 2027.** Submitted [XODK PR #20](https://github.com/kooscode/xodk/pull/20) against dev-main at v0.1.16 (`7c1e57e2`). With only the regression test added, 237 of 238 CLI checks passed on Windows. The one-snapshot report failed. With the [printer fix](https://github.com/kooscode/xodk/commit/f947a36d8a6984afdc5ec3a5327f6442a9f0565a), all 238 passed. Zero and two snapshots retained identical text. JSON was byte-identical for all three counts. Awaiting review.
+On stable, the [isolated regression](sdk-review/xodk-profiler.md) uses the SDK's existing fixture. Run the [reviewer script](sdk-review/profiler/check.py) from an XODK clone containing v0.1.16. The single-snapshot failure disappears with the guard. The zero and two snapshot text outputs and all three JSON outputs remain byte-identical.
 
 ### YouTube texture upload experiment
 
@@ -87,6 +102,8 @@ On December 31 the public XODK issue and PR title search found no matching Ether
 
 ## Omega builds and test results
 
+The SDK probes above target stable v0.1.16. See the [Omega build pins](../README.md#xbox-sdk-revisions) for the separate player revision.
+
 The [January 1 clean integration comparison](xodk/tests/playback/integration/results/README.md) delivered every numbered picture of a 720p30 MPEG-4 Part 2 film over wired HTTP. Both control and candidate used XODK 0.1.16-BETA on the same 128 MiB console. Changes combined scheduling, decoding, storage, HTTP and a pinned lwIP checksum implementation. This comparison cannot assign a speedup to the SDK or to the checksum change alone. The HTTP layout check and renderer timeout are Omega responsibilities. Keep the existing isolated control and retirement criteria for any upstream proposal.
 
 **Unassigned observation.** After three complete HTTP movies and a verified 608 MB FTP upload and readback, FTP and HTTP stopped responding before the local movie started. The [same title played the entire disk movie](xodk/tests/playback/integration/results/README.md#final-local-playback-during-network-loss). A normal relaunch restored service. Compare repeated transfer-only runs with the stock checksum, then with the candidate, and track sockets, receive buffers and FTP worker retirement. Isolate this from streaming RX pressure before proposing an SDK change.
@@ -101,7 +118,7 @@ A clean v0.1.14 application build linked the stock SDK runtime, passed the kerne
 
 On December 20 a v0.1.15-BETA build made on Windows ran on a physical 128 MiB Xbox under OXOS v0.6.11-BETA, started as an XBE. Menus, the Games wall, an AVI movie, music with a visualizer, a screensaver and FTP worked. It reused the FFmpeg and SSH archives. Two Windows tool problems need a minimal report before filing upstream: `xodk profile` and `xodk doctor` look for `clang` without `.exe` under `XODK_LLVM`, and `xodk discover` found no console on a PC with several network adapters. Passing the console's address works.
 
-Some xemu boots failed to initialize randomness for HTTPS. Subsequent boots with the same binary succeeded. The [standalone HTTPS test](xodk/tests/https/README.md) now isolates a timing jitter health check failure on the emulator. An opt-in host entropy source passed there with certificate checks enabled. Keep this separate from the six active proposals pending physical cold starts and discussion of emulator support. [Build evidence](ADDON-PARITY.md#builds-and-regression-results)
+Some xemu boots failed to initialize randomness for HTTPS. Subsequent boots with the same binary succeeded. The [standalone HTTPS test](xodk/tests/https/README.md) now isolates a timing jitter health check failure on the emulator. An opt-in host entropy source passed there with certificate checks enabled. Keep this separate from the active proposals pending physical cold starts and discussion of emulator support. [Build evidence](ADDON-PARITY.md#builds-and-regression-results)
 
 ## Virtual network interface integration
 
@@ -119,7 +136,7 @@ Kodi's WireGuard interface uses lwIP source headers. On physical Ethernet, a sta
 | Physical Xbox, v0.1.13 | This release also failed both range checks on stock and passed both with the override. Its runtime source matches v0.1.11. No matching issue or PR surfaced on 2026-12-10. [Page states](tools/xodk-hardware/mapping-checks.csv) |
 | 64 MiB xemu, stock v0.1.14, December 13 | Kodi’s standalone probe passed both cases without the override. Both calls returned zero, partial pages were reserved, the untouched suffix remained committed and the fully covered first reservation was free. |
 
-**Shipped in v0.1.14.** ChrisGPlugs contributed the upstream fix and a three-case regression. The upstream report records 1/3 passing before the fix and 3/3 afterward in xemu and on a 64 MiB Xbox. Kodi’s measurements above used earlier SDK releases. The source hash gate bypasses Kodi’s override on v0.1.14. Repeat the matched movie-stop workload on physical hardware before closing downstream adoption. [Merged XODK PR #8](https://github.com/kooscode/xodk/pull/8) · [Release notes](https://github.com/kooscode/xodk/releases/tag/v0.1.14) · [Kodi probe](xodk/check-memory-mapping.cpp)
+**Released upstream in v0.1.14.** ChrisGPlugs contributed the upstream fix and a three-case regression. The upstream report records 1/3 passing before the fix and 3/3 afterward in xemu and on a 64 MiB Xbox. Kodi’s measurements above used earlier SDK releases. The source hash gate bypasses Kodi’s override on v0.1.14. Repeat the matched movie-stop workload on physical hardware before closing downstream adoption. [Merged XODK PR #8](https://github.com/kooscode/xodk/pull/8) · [Release notes](https://github.com/kooscode/xodk/releases/tag/v0.1.14) · [Kodi probe](xodk/check-memory-mapping.cpp)
 
 ## Contribution and release history
 

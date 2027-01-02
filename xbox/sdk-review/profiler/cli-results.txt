@@ -1,0 +1,16 @@
+Stock plus regression test
+From tests/xodk_tool_host run python -I main.py
+PASS count = 237
+xodk_tool_host: PASS profile text report with 0 memory snapshots
+xodk_tool_host: FAIL profile text report with 1 memory snapshots Traceback (most recent call last):
+KeyError: 'change'
+xodk_tool_host: PASS profile text report with 2 memory snapshots
+xodk_tool_host: done, 1 failed
+
+Stock plus regression test and printer fix
+From tests/xodk_tool_host run python -I main.py
+PASS count = 238
+xodk_tool_host: PASS profile text report with 0 memory snapshots
+xodk_tool_host: PASS profile text report with 1 memory snapshots
+xodk_tool_host: PASS profile text report with 2 memory snapshots
+xodk_tool_host: done, 0 failed
