@@ -1,0 +1,5 @@
+start mutex
+contended 16384 errors 0
+recursive successors 1 errors 0
+turns 1024 timeout 1 owns 1 errors 0
+final PASS
