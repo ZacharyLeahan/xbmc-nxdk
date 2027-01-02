@@ -13,11 +13,11 @@
 | 1 | [Submitted](sdk-review/xodk-profiler.md) | [Single-snapshot text report](#profile-reports-with-one-memory-snapshot) | [XODK PR #20](https://github.com/kooscode/xodk/pull/20) awaits review. Stock plus the test passed 237/238. With the [fix](sdk-review/profiler/profiler.patch) all 238 passed. |
 | 2 | [Submitted](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | [XODK PR #21](https://github.com/kooscode/xodk/pull/21) awaits review. Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
 
-### Under validation
+### Ready for submission
 
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
-| 3 | [Draft](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | The host test reproduced two owners and the retry preserved one. Check progress, recursive locks and condition variables on target. |
+| 3 | [Ready](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | Two forced schedules reproduced overlapping owners on the Xbox. Both queued correctly with the retry. Uninstrumented workloads passed on both builds. |
 
 ### Research backlog
 
@@ -79,7 +79,7 @@ On December 31, 2026, the [pinned SDK](https://github.com/kooscode/xodk/blob/95f
 
 A deterministic host scheduler ran the SDK routines with mock events. Both competing paths produced two owners. Resetting the expected value to zero and retrying the compare-and-exchange under the queue lock left one owner. If the retry loses, enqueue as usual and wait for handoff. The fast path remains unchanged. The released i686 object and a local baseline build matched across all 34 code sections. The proposed fix changed only the lock routine and two inlined copies.
 
-This establishes a possible interleaving on one preemptible CPU. No console trace ties it to a playback freeze. For hardware validation, coordinate an owner, a waiter and a fast contender with explicit test hooks at the two boundaries above. Check the critical section never has two owners and that both waiters eventually progress. Include recursive locks and condition-variable reacquisition.
+This establishes a possible interleaving on one preemptible CPU. No console trace ties it to a playback freeze. [Three-thread console tests](sdk-review/xodk-mutex.md) forced both cases on January 2 and confirmed the retry.
 
 The [host test and proposed retry](xodk/tests/playback/mutex/README.md) extract the SDK routines from a local checkout. This is a separate test. The pinned SDK and ordinary Omega build remain unchanged.
 

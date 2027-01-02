@@ -1,0 +1,204 @@
+diff --git a/src/runtime/c/cxx_threads.cpp b/src/runtime/c/cxx_threads.cpp
+index ec40785..7138c96 100644
+--- a/src/runtime/c/cxx_threads.cpp
++++ b/src/runtime/c/cxx_threads.cpp
+@@ -56,8 +56,10 @@ int __libcpp_mutex_lock(__libcpp_mutex_t *mutex)
+     if (__atomic_compare_exchange_n(&self->held, &free, 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
+         return 0;
+     LockQueue(&self->queue);
+-    if (self->held == 0) {
+-        self->held = 1;
++    // A fast acquisition need not take the queue lock. Retry atomically
++    // before queuing, even on a uniprocessor with preemptive scheduling.
++    free = 0;
++    if (__atomic_compare_exchange_n(&self->held, &free, 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+         UnlockQueue(&self->queue);
+         return 0;
+     }
+diff --git a/tests/mutex_host/Makefile b/tests/mutex_host/Makefile
+new file mode 100644
+index 0000000..7b702d3
+--- /dev/null
++++ b/tests/mutex_host/Makefile
+@@ -0,0 +1,15 @@
++# SPDX-License-Identifier: MIT
++# SPDX-FileCopyrightText: 2027 XODK contributors
++
++XODK := $(abspath ../..)
++BUILD := $(XODK)/build/tests/$(notdir $(CURDIR))
++HOST_CXX ?= clang++
++XODK_PYTHON ?= python3
++
++.PHONY: all run
++all: run
++run:
++	@mkdir -p $(BUILD)
++	$(XODK_PYTHON) -I extract.py $(BUILD)/methods.inc
++	$(HOST_CXX) -std=c++23 -O2 -Wall -Wextra -Werror -I$(BUILD) main.cpp -o $(BUILD)/check
++	timeout 30 $(BUILD)/check
+diff --git a/tests/mutex_host/extract.py b/tests/mutex_host/extract.py
+new file mode 100644
+index 0000000..d34af0c
+--- /dev/null
++++ b/tests/mutex_host/extract.py
+@@ -0,0 +1,20 @@
++# SPDX-License-Identifier: MIT
++# SPDX-FileCopyrightText: 2027 XODK contributors
++
++"""Insert deterministic scheduling points in the actual libc++ mutex methods."""
++from pathlib import Path
++import sys
++
++source = (Path(__file__).resolve().parents[2] / "src/runtime/c/cxx_threads.cpp").read_text(encoding="utf-8")
++methods = source[source.index("int __libcpp_mutex_lock("):source.index("int __libcpp_mutex_destroy(")]
++# A competing acquisition can run while the waiter owns the queue lock.
++# With a split check/store, interrupt just after seeing the mutex free.
++# With a single atomic retry, test competition on either side of it.
++split = "        self->held = 1;"
++before = split if split in methods else "    free = 0;"
++after = "        UnlockQueue(&self->queue);"
++if methods.count(before) != 1 or methods.count(after) != 1:
++    raise ValueError("Check the retry and queue unlock sites in cxx_threads.cpp")
++methods = methods.replace(before, "    if (!afterRetry) {\n        Compete();\n    }\n" + before)
++methods = methods.replace(after, "        if (afterRetry)\n            Compete();\n" + after)
++Path(sys.argv[1]).write_text(methods, encoding="utf-8")
+diff --git a/tests/mutex_host/main.cpp b/tests/mutex_host/main.cpp
+new file mode 100644
+index 0000000..e1fa1ea
+--- /dev/null
++++ b/tests/mutex_host/main.cpp
+@@ -0,0 +1,134 @@
++// SPDX-License-Identifier: MIT
++// SPDX-FileCopyrightText: 2027 XODK contributors
++
++// Exercise the SDK's mutex methods with queue events controlled by the host.
++#include <cassert>
++#include <cstdint>
++#include <cstdio>
++
++namespace {
++
++using LONG = int32_t;
++
++struct WaitBlock {
++    bool event = false;
++};
++
++struct WaitQueue {
++    bool locked = false;
++    WaitBlock *waiter = nullptr;
++};
++
++struct Mutex {
++    LONG held = 0;
++    WaitQueue queue;
++};
++
++using __libcpp_mutex_t = Mutex;
++
++Mutex *MutexOf(__libcpp_mutex_t *m)
++{
++    return m;
++}
++
++struct Scheduler {
++    Mutex m{};
++    bool releaseOwner = false;
++    bool inCompetitor = false, afterRetry = false, asTry = false;
++    bool fastSuccess = false, fastOwns = false, woken = false;
++
++    void LockQueue(WaitQueue *q)
++    {
++        if (releaseOwner) {
++            // S already failed its initial CAS. Preempt before taking the
++            // queue lock so original owner O can now release the mutex.
++            releaseOwner = false;
++            assert(m.held == 1);
++            __libcpp_mutex_unlock(&m);
++            assert(m.held == 0);
++        }
++        // Contending F can never enter this queue lock in the test. When
++        // S wins the retry first, model only a competing trylock failure.
++        assert(!q->locked && !inCompetitor);
++        q->locked = true;
++    }
++
++    void UnlockQueue(WaitQueue *q)
++    {
++        assert(q->locked);
++        q->locked = false;
++    }
++
++    WaitBlock *Dequeue(WaitQueue *q)
++    {
++        assert(q->locked);
++        auto *w = q->waiter;
++        q->waiter = nullptr;
++        return w;
++    }
++
++    void Enqueue(WaitQueue *q, WaitBlock *w)
++    {
++        assert(q->locked && q->waiter == nullptr);
++        q->waiter = w;
++    }
++
++    void KeSetEvent(bool *w, int, bool)
++    {
++        *w = true;
++    }
++    static constexpr bool FALSE = false;
++
++    bool WaitFor(WaitBlock *w, void *)
++    {
++        // S waits. F now unlocks and hands ownership to S through its event.
++        assert(fastOwns && m.held == 1 && !m.queue.locked);
++        fastOwns = false;
++        __libcpp_mutex_unlock(&m);
++        assert(w->event && m.held == 1 && m.queue.waiter == nullptr);
++        woken = true;
++        return true;
++    }
++
++    void Compete()
++    {
++        // F runs while S still owns the queue lock, but fast paths both
++        // ignore that lock. Use the extracted SDK routines, no synthetic
++        // store to the held bit. Execution is sequential, never a host race.
++        assert(m.queue.locked && !inCompetitor);
++        inCompetitor = true;
++        fastSuccess = asTry ? __libcpp_mutex_trylock(&m) : __libcpp_mutex_lock(&m) == 0;
++        fastOwns = fastSuccess;
++        inCompetitor = false;
++    }
++
++    bool TestRetry(bool tryInstead, bool after)
++    {
++        afterRetry = after;
++        asTry = tryInstead;
++        assert(__libcpp_mutex_lock(&m) == 0); // O acquires
++        assert(m.held == 1);
++        releaseOwner = true;
++        assert(__libcpp_mutex_lock(&m) == 0); // S enters slow path
++        if (fastOwns)
++            return false;
++        assert(!releaseOwner && m.held == 1 && !m.queue.locked && !m.queue.waiter);
++        assert(fastSuccess == !after && woken == !after);
++        __libcpp_mutex_unlock(&m);
++        assert(m.held == 0);
++        return true;
++    }
++
++#include "methods.inc"
++};
++
++}  // namespace
++
++int main()
++{
++    bool lock = Scheduler{}.TestRetry(false, false);
++    bool tryLock = Scheduler{}.TestRetry(true, false);
++    bool control = Scheduler{}.TestRetry(true, true);
++    std::printf("Exclusive ownership: lock %d, try_lock %d, try_lock after retry %d\n", lock, tryLock, control);
++    return lock && tryLock && control ? 0 : 1;
++}

@@ -1,0 +1,4 @@
+start mutex schedule
+test 0 overlap 1 queued 0 released 1 phase 6
+test 1 overlap 1 queued 0 released 1 phase 6
+final PASS
