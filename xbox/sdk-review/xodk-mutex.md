@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/22 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Target | console |
 | Rig | 128 MiB original Xbox, kernel 1.0.5838.1, Windows host, LLVM 21.1.8 and XODK v0.1.16. |
@@ -24,7 +25,7 @@
 | After | The waiter queued in both cases. No overlap. The mutex was reusable after every case. |
 | Controls | A try_lock after a successful retry lost on both host builds. Both uninstrumented titles completed the same workload without errors. |
 | Limits | Hooks impose the schedule. No estimate of natural incidence or attribution to a player hang. |
-| Next | Submit the one-commit retry against dev-main. |
+| Next | Await upstream review and CI. Track merge, release and adoption separately. |
 
 ## Why the queue lock is insufficient
 
