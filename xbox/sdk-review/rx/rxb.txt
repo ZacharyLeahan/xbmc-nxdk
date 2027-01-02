@@ -1,0 +1,6 @@
+start receive
+load 0 complete 2 errors 0 samples 228
+capacity 64 low 64 returned 64 no-buffer 0 link 0
+load 1 complete 2 errors 2 samples 318
+capacity 64 low 0 returned 0 no-buffer 148 link 0
+final FAIL

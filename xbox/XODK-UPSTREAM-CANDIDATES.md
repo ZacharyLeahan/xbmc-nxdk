@@ -14,19 +14,19 @@
 | 2 | [Submitted](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | [XODK PR #21](https://github.com/kooscode/xodk/pull/21) awaits review. Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
 | 3 | [Submitted](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | [XODK PR #22](https://github.com/kooscode/xodk/pull/22) awaits review. Two forced schedules reproduced overlapping owners on the Xbox. Both queued correctly with the retry. Uninstrumented workloads passed on both builds. |
 | 4 | [Submitted](sdk-review/xodk-heap.md) | Optional periodic heap sampling | [XODK PR #23](https://github.com/kooscode/xodk/pull/23) awaits review. [Eight console captures](sdk-review/xodk-heap.md) retained both snapshots. The opt-out removed only the periodic heap count in the tested series. |
+| 5 | [Submitted](sdk-review/xodk-reader.md) | Seekable MPEG program stream reader | [XODK PR #24](https://github.com/kooscode/xodk/pull/24) awaits review. Host byte and timestamp parity. Three fragmented sources each matched 249 decoded pictures on the Xbox. [Protocol and results](sdk-review/xodk-reader.md). |
 
 ### Ready for submission
 
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
-| 5 | [Ready](sdk-review/xodk-reader.md) | Seekable MPEG program stream reader | Host byte and timestamp parity. Three fragmented sources each matched 249 decoded pictures on the Xbox. [Protocol and results](sdk-review/xodk-reader.md). |
+| 6 | [Ready](sdk-review/xodk-rx.md) | Physical receive diagnostics | [Idle and yielding checks](sdk-review/xodk-rx.md) passed. Sustained load failed on both builds. B observed 148 no-buffer events. Transfer recovery remains open. |
+| 7 | [Ready](sdk-review/xodk-unwind.md) | Compacted unwind preload extents | [Original Xbox exception probe](sdk-review/xodk-unwind.md) saved 14 pages. Four matched converter pairs preserved the payloads. Omega header savings remain a separate estimate. |
 
 ### Research backlog
 
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
-| 6 | Explore | **Receive buffers exhausted under CPU load.** | [Standalone reproduction and application comparison](#receive-buffers-under-load). Expose counters and test concurrent receivers under CPU load. |
-| 7 | Explore | **Compacted unwind data can still cost image RAM.** | [Matched xemu boots and scope](xodk/tests/playback/limited/SDK.md) show 364 extra committed pages from two preload ranges in one large Omega build. Preserve fixed addresses and every live byte while teaching the converter to honor proven trailing holes. Recheck exception propagation, titles with other section layouts, and the physical loader before proposing a general fix. [PR #14](https://github.com/kooscode/xodk/pull/14) concerns reproducibility, a separate cxbe change. |
 | 8 | Explore | **CMake with the public SDK works for a minimal C++ title.** [Tested toolchain](xodk/tests/ram/release-toolchain.cmake) | The v0.1.13 compiler and linker wrappers built the RAM probe without an XODK source checkout. It booted on the upgraded Xbox. A small example and reusable packaging step are candidates for upstream discussion. [Build inputs and hardware result](tools/xodk-hardware/RESULTS.md#cmake-with-an-extracted-release) |
 | 9 | Explore | **Public virtual network interface lifecycle.** | Expose attach, input, output and detach through the public SDK. See the physical Ethernet probe below. |
 
