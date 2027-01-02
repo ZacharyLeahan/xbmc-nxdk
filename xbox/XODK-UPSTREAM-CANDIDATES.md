@@ -4,7 +4,7 @@ For Omega’s comparison build, see the [NXDK upstream ledger](NXDK-UPSTREAM-CAN
 
 This ledger tracks XODK changes needed by our original Xbox port of Kodi Omega. Each proposal ties an SDK change to a Kodi feature, build requirement or test from this fork.
 
-**January 1, 2027** · Nine active proposals cover NIC transmit ownership, CMake packaging, MPEG input, virtual network interfaces, profiling, receive buffers, mutex ownership and unwind padding.
+**January 2, 2027** · Nine active proposals cover NIC transmit ownership, CMake packaging, MPEG input, virtual network interfaces, profiling, receive buffers, mutex ownership and unwind padding.
 
 ## Active proposals
 
@@ -13,7 +13,7 @@ This ledger tracks XODK changes needed by our original Xbox port of Kodi Omega. 
 | 1 | **CMake with the public SDK works for a minimal C++ title.** [Tested toolchain](xodk/tests/ram/release-toolchain.cmake) | The v0.1.13 compiler and linker wrappers built the RAM probe without an XODK source checkout. It booted on the upgraded Xbox. A small example and reusable packaging step are candidates for upstream discussion. [Build inputs and hardware result](tools/xodk-hardware/RESULTS.md#cmake-with-an-extracted-release) |
 | 2 | **Caller-supplied MPEG input verified.** Kodi accepts a seekable reader and handles short reads across packet boundaries. [Fork demuxer](port/lib/xodk-video/media/video/program_stream.cpp) | On the same fixture, the fork matched upstream v0.1.13 on audio and video bytes, picture timestamps, seeks and EOF. A physical Xbox played and sought through both disk and HTTP copies. Propose the reader contract and fragmented-read regression upstream. [Hardware results](tools/xodk-hardware/RESULTS.md#mpeg-program-stream-input) |
 | 3 | **Public virtual network interface lifecycle.** | Expose attach, input, output and detach through the public SDK. See the physical Ethernet probe below. |
-| 4 | **Single-snapshot profiler report crashes.** | [Reproduced on Windows](#profile-reports-with-one-memory-snapshot). Guard the optional memory delta and test both report shapes. |
+| 4 | **Single-snapshot profiler report crashes.** [XODK PR #20](https://github.com/kooscode/xodk/pull/20) submitted. | [Reproduced on Windows](#profile-reports-with-one-memory-snapshot). Await review of the optional delta guard and regression test. |
 | 5 | **Receive buffers exhausted under CPU load.** | [Standalone reproduction and application comparison](#receive-buffers-under-load). Expose counters and test concurrent receivers under CPU load. |
 | 6 | **Periodic heap sampling distorts CPU captures.** | A controlled original Xbox run isolated 24.72 ms of main-thread work every 60 recorder frames. Let CPU captures opt out of the periodic heap walk while preserving snapshots. [OXOS comparison, recorder sites and prior PRs](xodk/tests/playback/p3/XODK-PROFILER.md) |
 | 7 | **A waiting C++ mutex caller can race a new owner.** | [Host reproduction](#mutex-ownership-across-preemption) with SDK 0.1.16-BETA. Retry the atomic acquisition while holding the queue lock. Verify on hardware before attributing any playback fault. |
@@ -32,7 +32,7 @@ A source review of XODK `9da9255c` found that the video API still takes a filesy
 
 ### Profile reports with one memory snapshot
 
-A 500 Hz CPU capture from a 128 MiB Xbox running OXOS 0.6.11-BETA produced a valid profile with one memory snapshot. The Windows XODK 0.1.16-BETA CLI exited 1 with `KeyError: 'change'` during `profile report`. The [memory map builder](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/tools/xodk/xodk.py#L7609) computes a delta only when a previous snapshot exists. The [report printer](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/tools/xodk/xodk.py#L9865) assumes it always exists. The same lookup was present on [dev-main](https://github.com/kooscode/xodk/blob/c5199f9ac0d7216e5275cc140d03e657b8495ab5/tools/xodk/xodk.py) on December 31. No matching issue or PR surfaced in the profiler search. PRs [#11](https://github.com/kooscode/xodk/pull/11) and [#16](https://github.com/kooscode/xodk/pull/16) concern separate work.
+A 500 Hz CPU capture from a 128 MiB Xbox running OXOS 0.6.11-BETA produced a valid profile with one memory snapshot. The Windows XODK 0.1.16-BETA CLI exited 1 with `KeyError: 'change'` during `profile report`. The [memory map builder](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/tools/xodk/xodk.py#L7609) computes a delta only when a previous snapshot exists. The [report printer](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c685883062b5909cacb977c/tools/xodk/xodk.py#L9865) assumes it always exists. The same lookup was present on [dev-main](https://github.com/kooscode/xodk/blob/c5199f9ac0d7216e5275cc140d03e657b8495ab5/tools/xodk/xodk.py) on December 31. The December 31 search found no matching issue or PR. PRs [#11](https://github.com/kooscode/xodk/pull/11) and [#16](https://github.com/kooscode/xodk/pull/16) concern separate work.
 
 Reproduce with a local profile containing two memory snapshots, keeping the original file intact.
 
@@ -40,7 +40,9 @@ Reproduce with a local profile containing two memory snapshots, keeping the orig
     xodk profile report one.xprof
     xodk profile report two.xprof
 
-Changing the printer to `if details.get("change"):` in a disposable CLI copy gave exit 0 for both the original single-snapshot capture and the shortened file. The two-snapshot report still printed deltas. Propose a CLI regression that checks both paths. The SDK installation is unchanged.
+Changing the printer to `if details.get("change"):` in a disposable CLI copy gave exit 0 for both the original single-snapshot capture and the shortened file. The two-snapshot report still printed deltas. The SDK installation is unchanged.
+
+**January 2, 2027.** Submitted [XODK PR #20](https://github.com/kooscode/xodk/pull/20) against dev-main at v0.1.16 (`7c1e57e2`). With only the regression test added, 237 of 238 CLI checks passed on Windows. The one-snapshot report failed. With the [printer fix](https://github.com/kooscode/xodk/commit/f947a36d8a6984afdc5ec3a5327f6442a9f0565a), all 238 passed. Zero and two snapshots retained identical text. JSON was byte-identical for all three counts. Awaiting review.
 
 ### YouTube texture upload experiment
 
