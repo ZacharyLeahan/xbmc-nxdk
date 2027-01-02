@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/23 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | 9a8b274ea1b9cf5457e5bb9142ed8683a8f87dad |
 | Tested | 9a8b274ea1b9cf5457e5bb9142ed8683a8f87dad |
@@ -24,7 +25,7 @@
 | After | [Candidate](heap/heapb.txt) had 3, 0, 0, 3. |
 | Controls | All eight runs retained snapshots on frames 1 and 33 and both per-frame counters. The C entry point restored sampling. |
 | Limits | Trial 2 writes the recorder start request locally. No live PC debugger, timing comparison or change to the capture format. |
-| Next | Submit the title-side option. |
+| Next | Await upstream review and CI. Track merge, release and adoption separately. |
 
 The [earlier paired CPU capture](../xodk/tests/playback/p3/XODK-PROFILER.md) measured 24.72 ms lower mean thread residency at three periodic samples with a local edit. That motivates the option. This run tests the API and counter behavior only. Memory snapshots still scan the heap, and an absent periodic series cannot provide a high-water mark.
 
