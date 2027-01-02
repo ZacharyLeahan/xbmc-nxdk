@@ -6,6 +6,8 @@
 
 **Eight changes submitted, one downstream example.** Submitted means an open upstream pull request. Track merge, release and adoption in Kodi separately. The numbers below preserve the original priorities.
 
+[Combined SDK regression and five console receipts](sdk-review/combined/README.md)
+
 ## Active proposals
 
 ### Submitted
