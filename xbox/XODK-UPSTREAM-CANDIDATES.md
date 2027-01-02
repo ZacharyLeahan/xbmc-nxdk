@@ -2,7 +2,7 @@
 
 [Review standard](sdk-review/README.md) · [NXDK ledger](NXDK-UPSTREAM-CANDIDATES.md) · [Ethernet test results](sdk-review/tx/console/README.md)
 
-**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #20. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
+**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #21. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
 
 ## Active proposals
 
@@ -11,12 +11,7 @@
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
 | 1 | [Submitted](sdk-review/xodk-profiler.md) | [Single-snapshot text report](#profile-reports-with-one-memory-snapshot) | [XODK PR #20](https://github.com/kooscode/xodk/pull/20) awaits review. Stock plus the test passed 237/238. With the [fix](sdk-review/profiler/profiler.patch) all 238 passed. |
-
-### Ready for submission
-
-| Priority | Review | Candidate and status | Proposed change and evidence needed |
-| --- | --- | --- | --- |
-| 2 | [Ready](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
+| 2 | [Submitted](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | [XODK PR #21](https://github.com/kooscode/xodk/pull/21) awaits review. Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
 
 ### Under validation
 

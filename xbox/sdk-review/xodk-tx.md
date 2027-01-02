@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/21 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Target | console |
 | Rig | Original Xbox, 128 MiB, 1.0.5838.1, Ethernet 100 Mb/s full duplex. Host on Wi-Fi. |
@@ -24,7 +25,7 @@
 | After | The proposed patch released early in 0/20 and 0/50. |
 | Controls | Omega guard 0/20 and 50/50. All three passed 20 uninterrupted controls and shared dispatch to a stub. |
 | Limits | Forced schedules on host. Console tests used a mock debugger and no live monitor. Timing has no stock baseline. No throughput or playback claim. |
-| Next | Submit the tested commit against dev-main and record the PR here. |
+| Next | Await review and CI on dev-main. Track merge, release and adoption separately. |
 
 ## Console checks on January 2
 
