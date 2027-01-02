@@ -9,6 +9,7 @@
 | PR | https://github.com/kooscode/xodk/pull/23 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | 9a8b274ea1b9cf5457e5bb9142ed8683a8f87dad |
+| Candidate tree | d6007e3d2ee615bb1888ffdde549d841d8d70948 |
 | Tested | 9a8b274ea1b9cf5457e5bb9142ed8683a8f87dad |
 | Target | console |
 | Risk | hardware |

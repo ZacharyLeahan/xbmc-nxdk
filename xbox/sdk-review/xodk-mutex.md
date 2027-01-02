@@ -13,6 +13,7 @@
 | Stock XBE | 89223073879a31925623c95f2537257d89e16452a79f141ca155043b2076dacf |
 | Patched XBE | 2231969951cd483ca180026800b2aa5aa274c84809b2f412e438ee2132585caa |
 | Candidate | 831e1cb4fba0882597dbe65129e2b675e43d99d2 |
+| Candidate tree | e06f4c8e5792b7689944f7a5a5210dc6f8598975 |
 | Tested | 831e1cb4fba0882597dbe65129e2b675e43d99d2 |
 | Risk | hardware |
 | Evidence | mutex/mutex.patch |

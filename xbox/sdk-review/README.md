@@ -49,3 +49,11 @@ python xbox/sdk-review/check.py --base origin/main
 ```
 
 [SDK review records](../../.github/workflows/sdk-evidence.yml) runs those checks and the pinned profiler and [NIC transmit](xodk-tx.md) replays on pull requests to main and pushes to main. On PRs the base comparison requires a matching ledger or review update for changed SDK commit links in the root README, the NXDK bootstrap revision or patch directory, XODK overlays under `xbox/port/lib/xodk-*`, and the XodkLan and XodkTransmit CMake adapters. The offline checker validates the active rows, required fields, revision formats, PR ownership, local artifact hashes and links to records. It cannot discover an unlisted patch, verify remote bytes, confirm a merge, judge causality or test the console. Reviewers must check those facts. To block merges on failure the repository needs this job as a required status check.
+
+## Verify an archived XODK patch
+
+For each local XODK patch record, add a `Candidate tree` row with the output of `git rev-parse 'HEAD^{tree}'` on the tested candidate. Review that value against the PR commit. Use `git diff --binary BASE CANDIDATE` for the patch. Keep each patch independent of other open PRs.
+
+In an XODK clone containing the recorded bases, run `python -I /path/to/xbox/sdk-review/trees.py`. CI runs the same check using the pinned source. When adding a new base, make its Git objects available to that job as well. Replay uses a temporary index, applies each patch separately and compares the resulting Git tree with the recorded one. Your index and working files stay untouched. Git can add objects to the local object store.
+
+The evidence digest checks the archived file. The tree check covers every tracked path and mode after applying it. Neither check monitors the live PR branch or proves runtime behavior. After a rebase check the live head again and refresh the affected tests.
