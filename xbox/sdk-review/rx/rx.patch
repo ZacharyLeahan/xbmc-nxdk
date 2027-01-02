@@ -1,0 +1,151 @@
+diff --git a/src/network/c_api.cpp b/src/network/c_api.cpp
+index 2e93335..66d078e 100644
+--- a/src/network/c_api.cpp
++++ b/src/network/c_api.cpp
+@@ -306,6 +306,12 @@ extern "C" void xodk_nic_release_receive_buffer(void *buffer)
+     nic::ReleaseReceiveBuffer(buffer);
+ }
+ 
++extern "C" xodk_nic_receive_statistics xodk_nic_get_receive_statistics(void)
++{
++    nic::ReceiveStatistics stats = nic::GetReceiveStatistics();
++    return {stats.capacity, stats.available, stats.noBufferEvents, stats.linkChanges};
++}
++
+ extern "C" bool xodk_nic_is_link_up(void)
+ {
+     return nic::IsLinkUp();
+diff --git a/src/network/nic/nic.cpp b/src/network/nic/nic.cpp
+index a422354..24d4c6c 100644
+--- a/src/network/nic/nic.cpp
++++ b/src/network/nic/nic.cpp
+@@ -63,6 +63,8 @@ size_t transmitRingSize;
+ // The next receive descriptor to look at, the next one a released buffer goes into.
+ size_t receiveHead;
+ std::atomic<size_t> receiveTail;
++std::atomic<uint32_t> noBufferEvents{0};
++std::atomic<uint32_t> linkChanges{0};
+ // The oldest pending transmit descriptor, the next free one, and how many are pending.
+ size_t transmitHead;
+ std::atomic<size_t> transmitTail;
+@@ -170,6 +172,7 @@ void HandleLinkChange(uint32_t miiStatus, bool starting)
+     else
+         Register(REGISTER_DUPLEX_MODE) |= DUPLEX_MODE_HALF;
+     if (changed) {
++        linkChanges.fetch_add(1, std::memory_order_relaxed);
+         ResumeTransfers();
+         if (linkCallback != nullptr)
+             linkCallback((linkState & XNET_ETHERNET_LINK_ACTIVE) != 0);
+@@ -192,8 +195,10 @@ void HandleInterrupts()
+             HandleReceived();
+         if ((status & INTERRUPT_TRANSMIT_ANY) != 0)
+             HandleTransmitted();
+-        if ((status & INTERRUPT_RECEIVE_NO_BUFFER) != 0)
++        if ((status & INTERRUPT_RECEIVE_NO_BUFFER) != 0) {
++            noBufferEvents.fetch_add(1, std::memory_order_relaxed);
+             Register(REGISTER_TRANSFER_CONTROL) = TRANSFER_GET;
++        }
+     }
+ }
+ 
+@@ -304,6 +309,8 @@ StartResult Start(size_t receiveBufferCount, ReceiveCallback received, size_t tr
+     assert(receiveBufferCount > 1);
+     receiveCallback = received;
+     linkCallback = linkChanged;
++    noBufferEvents.store(0, std::memory_order_relaxed);
++    linkChanges.store(0, std::memory_order_relaxed);
+     receiveRingSize = receiveBufferCount;
+     transmitRingSize = transmitQueueSize;
+ 
+@@ -557,6 +564,18 @@ void ReleaseReceiveBuffer(void *buffer)
+     Register(REGISTER_TRANSFER_CONTROL) = TRANSFER_GET;
+ }
+ 
++ReceiveStatistics GetReceiveStatistics()
++{
++    if (!running || sharedWithDebugger)
++        return {};
++    size_t available = 0;
++    for (size_t i = 0; i < receiveRingSize; ++i) {
++        if ((receiveRing[i].flags & RECEIVE_AVAILABLE) != 0)
++            ++available;
++    }
++    return {receiveRingSize, available, noBufferEvents.load(std::memory_order_relaxed), linkChanges.load(std::memory_order_relaxed)};
++}
++
+ bool IsLinkUp()
+ {
+     return (PhyGetLinkState(FALSE) & XNET_ETHERNET_LINK_ACTIVE) != 0;
+diff --git a/src/network/nic/nic.h b/src/network/nic/nic.h
+index 18b1008..cb3445f 100644
+--- a/src/network/nic/nic.h
++++ b/src/network/nic/nic.h
+@@ -49,6 +49,16 @@ const uint8_t *xodk_nic_get_mac_address(void);
+ bool xodk_nic_reserve_transmit_buffers(size_t count);
+ void xodk_nic_submit_transmit_buffers(const xodk_nic_transmit_buffer *buffers, size_t count);
+ void xodk_nic_release_receive_buffer(void *buffer);
++// Physical ring, all zeros if stopped or shared. Serialize the sample with start and stop.
++// Event counts wrap modulo 2^32 and count observed status bits, not packets.
++typedef struct xodk_nic_receive_statistics {
++    size_t capacity;
++    size_t available;
++    uint32_t no_buffer_events;
++    uint32_t link_changes;
++} xodk_nic_receive_statistics;
++
++xodk_nic_receive_statistics xodk_nic_get_receive_statistics(void);
+ bool xodk_nic_is_link_up(void);
+ 
+ #ifdef __cplusplus
+diff --git a/src/network/nic/nic.hpp b/src/network/nic/nic.hpp
+index fbc5918..313827e 100644
+--- a/src/network/nic/nic.hpp
++++ b/src/network/nic/nic.hpp
+@@ -79,6 +79,18 @@ void SubmitTransmitBuffers(const TransmitBuffer *buffers, size_t count);
+ // Gives a receive buffer back to the NIC. Every buffer ReceiveCallback gets must come back. Thread-safe.
+ void ReleaseReceiveBuffer(void *buffer);
+ 
++// A sample of the physical receive ring. All zeros when stopped or sharing a debugger's card.
++// Events count status observations since Start, not packets lost. They wrap modulo 2^32.
++struct ReceiveStatistics {
++    size_t capacity;
++    size_t available;          // descriptors offered to the NIC, sampled one at a time
++    uint32_t noBufferEvents;
++    uint32_t linkChanges;
++};
++
++// Scans the ring without stopping traffic. Serialize with Start and Stop.
++[[nodiscard]] ReceiveStatistics GetReceiveStatistics();
++
+ // Whether a cable is connected.
+ [[nodiscard]] bool IsLinkUp();
+ 
+diff --git a/tests/nic_shared_card/main.cpp b/tests/nic_shared_card/main.cpp
+index 8cf83fa..a670c1d 100644
+--- a/tests/nic_shared_card/main.cpp
++++ b/tests/nic_shared_card/main.cpp
+@@ -102,6 +102,7 @@ void CheckStartAndMac()
+     Install(MockKind::VERSION_2, 0);
+     nic::StartResult started = nic::Start(RECEIVE_BUFFERS, FrameReceived, TRANSMIT_FRAMES, nullptr);
+     Check(started == nic::StartResult::SUCCESS, "start on the interface", nic::DescribeStartResult(started));
++    Check(nic::GetReceiveStatistics().capacity == 0, "the debugger owns the physical ring");
+     Check(MethodLog() == "1 2", "methods 1 then 2", MethodLog());
+     Check(std::memcmp(nic::GetMacAddress(), MOCK_TITLE_MAC.data(), 6) == 0, "the title's MAC address from method 1");
+     Check(OpenedReceiveQueue() == RECEIVE_BUFFERS && OpenedTransmitQueue() == TRANSMIT_FRAMES, "queue lengths given to method 1",
+@@ -218,6 +219,7 @@ void CheckStop()
+     Install(MockKind::NO_VERSION_FIELD, 0);
+     nic::StartResult started = nic::Start(RECEIVE_BUFFERS, FrameReceived, TRANSMIT_FRAMES, nullptr);
+     nic::Stop();
++    Check(nic::GetReceiveStatistics().capacity == 0, "no physical ring after stop");
+     Check(started == nic::StartResult::SUCCESS && MethodLog() == "1 2 3", "without the version field: no method 8", MethodLog());
+     Remove();
+ }
+@@ -228,6 +230,8 @@ void CheckFallBacks()
+ {
+     Install(MockKind::VERSION_2, -1);
+     nic::StartResult started = nic::Start(RECEIVE_BUFFERS, FrameReceived, TRANSMIT_FRAMES, nullptr);
++    nic::ReceiveStatistics stats = nic::GetReceiveStatistics();
++    Check(stats.capacity == RECEIVE_BUFFERS && stats.available <= stats.capacity, "the fallback reports the physical ring");
+     Check(MethodLog() == "1 0", "a refused start gives the card back (method 0)", MethodLog());
+     Check(started == nic::StartResult::SUCCESS && std::memcmp(nic::GetMacAddress(), MOCK_TITLE_MAC.data(), 6) != 0,
+           "then the driver programs the card", nic::DescribeStartResult(started));

@@ -1,0 +1,121 @@
+diff --git a/tests/cxbe_unwind_host/Makefile b/tests/cxbe_unwind_host/Makefile
+new file mode 100644
+index 0000000..4e08c8e
+--- /dev/null
++++ b/tests/cxbe_unwind_host/Makefile
+@@ -0,0 +1,13 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-FileCopyrightText: 2027 XODK contributors
++
++XODK := $(abspath ../..)
++BUILD := $(XODK)/build/tests/cxbe_unwind_host
++HOST_CXX ?= clang++
++
++.PHONY: all run
++all: run
++run:
++	@mkdir -p $(BUILD)
++	$(HOST_CXX) -std=c++23 -O2 -Wall -Wextra -I$(XODK)/tools/cxbe main.cpp -o $(BUILD)/check
++	timeout 30 $(BUILD)/check
+diff --git a/tests/cxbe_unwind_host/main.cpp b/tests/cxbe_unwind_host/main.cpp
+new file mode 100644
+index 0000000..b7744a9
+--- /dev/null
++++ b/tests/cxbe_unwind_host/main.cpp
+@@ -0,0 +1,40 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// SPDX-FileCopyrightText: 2027 XODK contributors
++
++#include "Preload.h"
++
++#include <cassert>
++#include <cstdio>
++#include <cstring>
++
++int main()
++{
++    Exe::SectionHeader section{};
++    section.m_virtual_addr = 4096;
++    section.m_characteristics = IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_READ;
++    std::memcpy(section.m_name, ".eh_fram", 8);
++    constexpr uint32 NEXT = 20480;
++    constexpr uint32 ORIGINAL = 16384;
++    assert(PreloadSize(section, NEXT, 0) == ORIGINAL);
++    // A zero terminator just beyond a page boundary still needs a page.
++    section.m_virtual_size = 4100;
++    section.m_sizeof_raw = 4096;
++    assert(PreloadSize(section, NEXT, 4096) == 8192);
++    std::memcpy(section.m_name, ".gcc_exc", 8);
++    section.m_virtual_size = 3000;
++    assert(PreloadSize(section, NEXT, 2048) == 4096);
++    section.m_sizeof_raw = 4608;
++    assert(PreloadSize(section, NEXT, 100) == 8192);
++    assert(PreloadSize(section, NEXT, 8200) == 12288);
++    assert(PreloadSize(section, NEXT, ORIGINAL) == ORIGINAL);
++    assert(PreloadSize(section, NEXT - 1, 100) == ORIGINAL - 1);
++    section.m_virtual_addr++;
++    assert(PreloadSize(section, NEXT, 100) == ORIGINAL - 1);
++    section.m_virtual_addr--;
++    section.m_characteristics |= IMAGE_SCN_MEM_WRITE;
++    assert(PreloadSize(section, NEXT, 100) == ORIGINAL);
++    section.m_characteristics &= ~IMAGE_SCN_MEM_WRITE;
++    std::memcpy(section.m_name, ".rdata\0\0", 8);
++    assert(PreloadSize(section, NEXT, 100) == ORIGINAL);
++    std::puts("cxbe_unwind_host: PASS preload extents and controls");
++}
+diff --git a/tools/cxbe/Preload.h b/tools/cxbe/Preload.h
+new file mode 100644
+index 0000000..aa3b0b7
+--- /dev/null
++++ b/tools/cxbe/Preload.h
+@@ -0,0 +1,26 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// SPDX-FileCopyrightText: 2027 XODK contributors
++
++#pragma once
++
++#include "Exe.h"
++
++#include <algorithm>
++#include <cstring>
++
++// compact_unwind_tables.py reduces the PE sizes without moving any following section. Do not preload the
++// vacated whole pages. Keep the virtual extent (including the unwind terminator) even if the raw bytes end sooner.
++inline uint32 PreloadSize(const Exe::SectionHeader &section, uint32 nextAddress, uint32 rawBytes)
++{
++    constexpr uint32 PAGE_BYTES = 4096;
++    uint32 span = nextAddress - section.m_virtual_addr;
++    if (nextAddress <= section.m_virtual_addr || section.m_virtual_addr % PAGE_BYTES != 0 || nextAddress % PAGE_BYTES != 0 ||
++        section.m_characteristics != (IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_READ) ||
++        (std::memcmp(section.m_name, ".eh_fram", 8) != 0 && std::memcmp(section.m_name, ".gcc_exc", 8) != 0))
++        return span;
++
++    uint32 bytes = std::max({section.m_virtual_size, section.m_sizeof_raw, rawBytes});
++    if (bytes == 0 || bytes >= span)
++        return span;
++    return RoundUp(bytes, PAGE_BYTES);
++}
+diff --git a/tools/cxbe/Xbe.cpp b/tools/cxbe/Xbe.cpp
+index d579fc9..c556be4 100644
+--- a/tools/cxbe/Xbe.cpp
++++ b/tools/cxbe/Xbe.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include "Xbe.h"
+ #include "Exe.h"
++#include "Preload.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
+@@ -455,9 +456,8 @@ Xbe::Xbe(class Exe *x_Exe, const char *x_szTitle, uint32 x_titleId, bool x_bReta
+                     // set with the file's size above
+                 }
+                 else if(v < dwExeSections - 1)
+-                    m_SectionHeader[v].dwVirtualSize =
+-                        x_Exe->m_SectionHeader[v + 1].m_virtual_addr -
+-                        x_Exe->m_SectionHeader[v].m_virtual_addr;
++                    m_SectionHeader[v].dwVirtualSize = PreloadSize(x_Exe->m_SectionHeader[v],
++                        x_Exe->m_SectionHeader[v + 1].m_virtual_addr, m_SectionHeader[v].dwSizeofRaw);
+                 else {
+                     m_SectionHeader[v].dwVirtualSize =
+                         RoundUp(x_Exe->m_SectionHeader[v].m_virtual_size, 4);

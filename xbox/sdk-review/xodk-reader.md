@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/24 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | b333bdb3ea17a6ac5430d38983c06a867798bf0f |
 | Tested | b333bdb3ea17a6ac5430d38983c06a867798bf0f |
@@ -25,11 +26,19 @@
 | After | [Candidate](reader/readB.txt) produced the same counts from disk. All 249 timestamps and three-plane checksums matched that build's file path for each of three readers. |
 | Controls | Host test also covered single-byte reads, invalid inputs and the existing portable and SIMD picture comparisons. |
 | Limits | Fixed-length seekable sources only. Zero terminates a read, including on error. No live stream, HTTP or audio playback claim. Plane checksums compare readers to the candidate path, not separate binaries. |
-| Next | Submit the scoped C and C++ reader and its regression test. |
+| Next | Await upstream review and CI. Track merge, release and adoption separately. |
 
 ## Host replay
 
 Apply the patch to Base and run `make -C tests/video_decoder_host` with the normal dependencies. TestReader uses the existing progressive_848x480_mp2.mpg. The focused Windows run used Clang 21.1.8 with C++23 and -O2 and that clip plus its YUV oracle. The decoder checks passed with zero failures. For 1, 3, 997 and 65,536 byte limits, compare at 0, 2, 0.5 and 0 seconds. Compare duration, seek landing, all remaining elementary audio and video bytes, picture start timestamps and drained audio.
+
+### Wider Windows run
+
+The parallel fixture build collided on SDK staging files. The serial run completed fixture generation, but the original host command could not reach FFmpeg by name and then quoted Windows paths with literal single quotes. This gave 12 failed seek comparisons without usable oracle frames. A local test-only Windows adjustment used double-quoted filename and filter arguments plus binary mode for the FFmpeg output pipe. Both source trees used the same generated fixtures and that same adjustment.
+
+* Base had 139 passes and 2 failures. Candidate had 144 passes and 2 failures, including all five new checks passing. Both passed 11 of 13 seeks.
+* Both missed the 20 and 59 second MPEG-2 720×480 sync comparisons with the same 12.9 dB luma PSNR and largest difference of 231. This comparison does not identify the cause. GStreamer extensions and the OXOS boot clip were unavailable.
+* The adjustment stays outside the patch. The SDK and samples built on Windows.
 
 ## Console replay
 
