@@ -1,0 +1,6 @@
+start heap
+trial 0 frames 121 heap 3 free 121 alloc 121 snapshots 2 at 1 33
+trial 1 frames 121 heap 0 free 121 alloc 121 snapshots 2 at 1 33
+trial 2 frames 121 heap 0 free 121 alloc 121 snapshots 2 at 1 33
+trial 3 frames 121 heap 3 free 121 alloc 121 snapshots 2 at 1 33
+final PASS
