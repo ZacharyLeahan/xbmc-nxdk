@@ -1,0 +1,292 @@
+diff --git a/src/network/nic/nic.cpp b/src/network/nic/nic.cpp
+index a422354..31b373b 100644
+--- a/src/network/nic/nic.cpp
++++ b/src/network/nic/nic.cpp
+@@ -519,7 +519,13 @@ void SubmitTransmitBuffers(const TransmitBuffer *buffers, size_t count)
+     }
+-    // The descriptors are reserved (ReserveTransmitBuffers), so the ring cannot overrun.
+-    size_t first = transmitTail;
+-    while (!transmitTail.compare_exchange_weak(first, (first + count) % transmitRingSize)) {
+-        // first now holds the current tail; try again from it.
++    uint32_t addresses[MAX_BUFFERS_PER_PACKET];
++    for (size_t index = 0; index < count; index++) {
++        MmLockUnlockBufferPages(buffers[index].address, buffers[index].length, FALSE);
++        addresses[index] = MmGetPhysicalAddress(buffers[index].address);
+     }
++
++    // On this single CPU keep the tail claim and publication together. Another sender must not publish
++    // past an unfinished packet, and the completion DPC would mistake a clear VALID bit for finished DMA.
++    const KIRQL previous = KeRaiseIrqlToDpcLevel();
++    const size_t first = transmitTail;
++    transmitTail = (first + count) % transmitRingSize;
+     for (size_t index = 0; index < count; index++) {
+@@ -528,4 +534,3 @@ void SubmitTransmitBuffers(const TransmitBuffer *buffers, size_t count)
+         transmitRecords[slot] = TransmitRecord{buffer.address, buffer.length, buffer.callback, buffer.context};
+-        MmLockUnlockBufferPages(buffer.address, buffer.length, FALSE);
+-        transmitRing[slot].physicalAddress = MmGetPhysicalAddress(buffer.address);
++        transmitRing[slot].physicalAddress = addresses[index];
+         transmitRing[slot].length = static_cast<uint16_t>(buffer.length - 1);
+@@ -537,2 +542,3 @@ void SubmitTransmitBuffers(const TransmitBuffer *buffers, size_t count)
+     Register(REGISTER_TRANSFER_CONTROL) = TRANSFER_KICK;
++    KfLowerIrql(previous);
+ }
+diff --git a/tests/nic_transmit_host/Makefile b/tests/nic_transmit_host/Makefile
+new file mode 100644
+index 0000000..fc8ccab
+--- /dev/null
++++ b/tests/nic_transmit_host/Makefile
+@@ -0,0 +1,13 @@
++# SPDX-License-Identifier: MIT
++XODK := $(abspath ../..)
++BUILD := $(XODK)/build/tests/$(notdir $(CURDIR))
++HOST_CXX ?= clang++
++XODK_PYTHON ?= python3
++
++.PHONY: all run
++all: run
++run:
++	@mkdir -p $(BUILD)
++	$(XODK_PYTHON) -I extract.py $(BUILD)/methods.inc
++	$(HOST_CXX) -std=c++23 -O2 -Wall -Wextra -Werror -I$(BUILD) main.cpp -o $(BUILD)/check
++	timeout 30 $(BUILD)/check
+diff --git a/tests/nic_transmit_host/extract.py b/tests/nic_transmit_host/extract.py
+new file mode 100644
+index 0000000..0532764
+--- /dev/null
++++ b/tests/nic_transmit_host/extract.py
+@@ -0,0 +1,14 @@
++# SPDX-License-Identifier: MIT
++"""Exercise the production ring producer and completion DPC with a simulated interrupt."""
++from pathlib import Path
++import sys
++
++source = (Path(__file__).resolve().parents[2] / "src/network/nic/nic.cpp").read_text(encoding="utf-8")
++
++
++def method(name):
++    start = source.index("void " + name + "(")
++    return source[start:source.index("\n}", start) + 2]
++
++
++Path(sys.argv[1]).write_text(method("HandleTransmitted") + "\n" + method("SubmitTransmitBuffers") + "\n", encoding="utf-8")
+diff --git a/tests/nic_transmit_host/main.cpp b/tests/nic_transmit_host/main.cpp
+new file mode 100644
+index 0000000..8e56d7f
+--- /dev/null
++++ b/tests/nic_transmit_host/main.cpp
+@@ -0,0 +1,215 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2027 Zach Leahan
++// Deterministic single CPU scheduling model. No device access.
++#include <atomic>
++#include <cassert>
++#include <cstddef>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#ifdef NDEBUG
++#error "This host test needs assertions."
++#endif
++
++namespace
++{
++using std::size_t;
++using KIRQL = int;
++using LONG = int;
++constexpr int TRUE = 1, FALSE = 0, IO_NETWORK_INCREMENT = 0, MAX_BUFFERS_PER_PACKET = 4;
++constexpr int REGISTER_TRANSFER_CONTROL = 0, TRANSFER_KICK = 1;
++constexpr uint16_t TRANSMIT_VALID = 0x8000, TRANSMIT_LAST_PACKET = 1;
++constexpr size_t transmitRingSize = 5;
++struct TransmitBuffer {
++    void *address;
++    size_t length;
++    void (*callback)(void *);
++    void *context;
++};
++using TransmitRecord = TransmitBuffer;
++struct Descriptor {
++    uint32_t physicalAddress;
++    uint16_t length, flags;
++};
++Descriptor transmitRing[transmitRingSize];
++
++void OtherSender();
++struct Records {
++    TransmitRecord slots[transmitRingSize];
++    TransmitRecord &operator[](size_t slot)
++    {
++        // The first record access in submission follows the producer's tail claim.
++        OtherSender();
++        return slots[slot];
++    }
++} transmitRecords;
++std::atomic<size_t> transmitTail;
++size_t transmitHead;
++bool running = true, sharedWithDebugger = false;
++int transmitFree, level, callbacks, control, shared;
++bool deferred, interrupt, competing;
++struct EarlyRelease {
++};
++void HandleTransmitted();
++
++// Completion immediately after publication of the pending count, or at IRQL restore.
++struct Pending {
++    size_t value;
++    operator size_t() const
++    {
++        return value;
++    }
++    void operator--(int)
++    {
++        --value;
++    }
++    void operator+=(size_t count)
++    {
++        value += count;
++        if (interrupt) {
++            interrupt = false;
++            if (level == 0)
++                HandleTransmitted();
++            else
++                deferred = true;
++        }
++    }
++} transmitPending;
++
++[[maybe_unused]] KIRQL KeRaiseIrqlToDpcLevel()
++{
++    assert(level == 0);
++    level = 2;
++    return 0;
++}
++[[maybe_unused]] void KfLowerIrql(KIRQL previous)
++{
++    assert(level == 2 && previous == 0);
++    level = previous;
++    if (deferred) {
++        deferred = false;
++        HandleTransmitted();
++    }
++}
++void KeReleaseSemaphore(int *out, int, int count, int)
++{
++    *out += count;
++}
++alignas(4096) static unsigned char pages[5][4096];
++bool pinned[5];
++// The NIC has finished only the descriptor identified by permit. Stop a failing
++// schedule at the first premature unlock, before reading a stale record.
++int permit = -1;
++void MmLockUnlockBufferPages(void *address, size_t length, int unlock)
++{
++    if (unlock && permit < 0)
++        throw EarlyRelease{};
++    int id = 0;
++    while (id < 5 && pages[id] != address)
++        ++id;
++    assert(id < 5 && length == 64 && pinned[id] == bool(unlock));
++    if (unlock)
++        assert(permit == id);
++    else
++        assert(level == 0);
++    pinned[id] = !unlock;
++}
++uint32_t MmGetPhysicalAddress(void *address)
++{
++    for (unsigned i = 0; i < 5; ++i)
++        if (address == pages[i])
++            return 4096 * (1 + i);
++    std::abort();
++}
++int &Register(int)
++{
++    return control;
++}
++void SubmitSharedTransmit(const TransmitBuffer *, size_t)
++{
++    ++shared;
++}
++#include "methods.inc"
++
++TransmitBuffer buffers[5];
++size_t offset, second;
++
++void OtherSender()
++{
++    if (!competing || level != 0)
++        return;
++    competing = false;
++    SubmitTransmitBuffers(buffers + offset, second);
++    // A delayed completion interrupt for earlier work arrives now.
++    HandleTransmitted();
++}
++
++void Completed(void *address)
++{
++    assert(permit == callbacks && permit < 5 && address == pages[permit] && !pinned[permit]);
++    ++callbacks;
++}
++
++// Return false only for premature release. Other invariant failures abort.
++bool Exercise(size_t start, size_t a, size_t b, bool inject)
++{
++    for (int i = 0; i < 5; i++) {
++        pinned[i] = false;
++        transmitRing[i] = {};
++        transmitRecords.slots[i] = {};
++        buffers[i] = {pages[i], 64, Completed, pages[i]};
++    }
++    transmitFree = callbacks = control = level = 0;
++    transmitPending.value = 0;
++    transmitHead = transmitTail = start;
++    deferred = false;
++    permit = -1;
++    offset = a;
++    second = b;
++    interrupt = inject;
++    competing = b != 0;
++    try {
++        SubmitTransmitBuffers(buffers, a);
++        OtherSender(); // A masked sender can run once the first submission returns.
++        assert(!competing && !deferred && !interrupt && level == 0 && control == TRANSFER_KICK);
++        assert(transmitFree == 0 && callbacks == 0 && transmitPending == a + b);
++        for (size_t i = 0; i < a + b; i++) {
++            auto &slot = transmitRing[(start + i) % 5];
++            bool last = (i + 1 == a || i + 1 == a + b);
++            assert(slot.flags == (TRANSMIT_VALID | (last ? TRANSMIT_LAST_PACKET : 0)));
++            assert(slot.length == 63 && pinned[i] && slot.physicalAddress == 4096 * (1 + i));
++            slot.flags = 0;
++            permit = int(i);
++            HandleTransmitted();
++            assert(callbacks == int(i + 1) && transmitFree == callbacks);
++            permit = -1;
++        }
++        HandleTransmitted();
++        assert(transmitPending == 0 && transmitHead == transmitTail && transmitHead == (start + a + b) % 5);
++        return true;
++    } catch (EarlyRelease &) {
++        return false;
++    }
++}
++} // namespace
++
++int main()
++{
++    // One to four reserved descriptors per packet, allowing both packets to fit.
++    // Vary the starting slot to cross the end of the ring for either packet.
++    int single = 0, pair = 0;
++    for (size_t i = 0; i < 5; ++i) {
++        for (size_t a = 1; a <= 4; ++a) {
++            assert(Exercise(i, a, 0, false));
++            single += !Exercise(i, a, 0, true);
++            for (size_t b = 1; a + b <= 5; ++b)
++                pair += !Exercise(i, a, b, false);
++        }
++    }
++    sharedWithDebugger = true;
++    SubmitTransmitBuffers(buffers, 1);
++    assert(shared == 1 && level == 0);
++    std::printf("early release: pending %d/20, second sender %d/50, controls 20/20, shared dispatch 1/1\n", single,
++                pair);
++    return single || pair;
++}

@@ -14,6 +14,10 @@ For a performance change, compare the same workload before and after. For a Game
 
 For a filter change, compare the count displayed before selection with the number of games shown afterward. Include a case that combines two values in one field with a value in another. For a launcher change, check the path from selecting a cover to reaching gameplay. [Design principles](../README.md#design-principles)
 
+## Upstream SDK patches
+
+Use the [SDK review standard and examples](sdk-review/README.md) for both [NXDK](NXDK-UPSTREAM-CANDIDATES.md) and [XODK](XODK-UPSTREAM-CANDIDATES.md). Add the ledger row and evidence in the same change. Run `python xbox/sdk-review/check.py` from the repository root. Include the exact reviewer command and limitations in the PR.
+
 ## Credit sources and record progress
 
 When adapting code, name the author or project, link to the source revision, and preserve its license and copyright notices. For artwork, record the creator, source, and license or permission alongside the existing asset credits. [Project credits](../README.md#project-credits) · [Console logo credits](GAME-LOGO-CREDITS.md)

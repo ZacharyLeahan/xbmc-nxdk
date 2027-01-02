@@ -1,0 +1,46 @@
+name: SDK evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: SDK review records
+    if: github.repository == 'ZacharyLeahan/kodi-omega-xbox'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check pin and overlay changes against the PR base
+        if: github.event_name == 'pull_request'
+        run: python3 xbox/sdk-review/check.py --base HEAD^1
+      - name: Check both ledgers and test the review rules
+        run: |
+          python3 xbox/sdk-review/check.py
+          python3 xbox/sdk-review/test_check.py
+      - name: Get the pinned XODK CLI, fixture and NIC driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: kooscode/xodk
+          ref: 7c1e57e22536b136230200f2727bd28aff652ad1
+          path: .sdk-xodk
+          persist-credentials: false
+          sparse-checkout: |
+            tools/xodk
+            tests/xodk_tool_host
+            src/network/nic
+      - name: Reproduce the stock failure and check the patch
+        working-directory: .sdk-xodk
+        run: python3 -I ../xbox/sdk-review/profiler/check.py
+      - name: Check transmit publication with one and two senders
+        working-directory: .sdk-xodk
+        run: python3 -I ../xbox/sdk-review/tx/check.py

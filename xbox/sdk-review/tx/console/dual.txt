@@ -1,0 +1,4 @@
+start dual
+ready frames=1536 descriptors=3840 ring=16
+sent=768,768 overlap=429 doneBeforeStop=3840 after=3840 bad=0 errors=0
+final PASS
