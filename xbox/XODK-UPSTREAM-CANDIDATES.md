@@ -12,12 +12,7 @@
 | --- | --- | --- | --- |
 | 1 | [Submitted](sdk-review/xodk-profiler.md) | [Single-snapshot text report](#profile-reports-with-one-memory-snapshot) | [XODK PR #20](https://github.com/kooscode/xodk/pull/20) awaits review. Stock plus the test passed 237/238. With the [fix](sdk-review/profiler/profiler.patch) all 238 passed. |
 | 2 | [Submitted](sdk-review/xodk-tx.md) | [NIC transmit publication](#transmit-descriptor-ownership) | [XODK PR #21](https://github.com/kooscode/xodk/pull/21) awaits review. Forced two-sender early releases fell from 50/50 to 0/50. [Console checks](sdk-review/tx/console/README.md) covered concurrent sends, mock debugger sharing and dispatch timing. |
-
-### Ready for submission
-
-| Priority | Review | Candidate and status | Proposed change and evidence needed |
-| --- | --- | --- | --- |
-| 3 | [Ready](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | Two forced schedules reproduced overlapping owners on the Xbox. Both queued correctly with the retry. Uninstrumented workloads passed on both builds. |
+| 3 | [Submitted](sdk-review/xodk-mutex.md) | [C++ mutex ownership](#mutex-ownership-across-preemption) | [XODK PR #22](https://github.com/kooscode/xodk/pull/22) awaits review. Two forced schedules reproduced overlapping owners on the Xbox. Both queued correctly with the retry. Uninstrumented workloads passed on both builds. |
 
 ### Research backlog
 
