@@ -1,0 +1,342 @@
+diff --git a/sdk/docs/networking.md b/sdk/docs/networking.md
+index b61a7cd..86b3723 100644
+--- a/sdk/docs/networking.md
++++ b/sdk/docs/networking.md
+@@ -6,6 +6,22 @@ IPv4 over the console's NIC, with DHCP or the dashboard's settings, DNS and `loc
+ 2. Winsock's names, for Windows and XDK-era code;
+ 3. `xodk::network` (`sockets.hpp`): move-only socket objects with timeouts on every call, and `WaitForSockets`.
+ 
++## A virtual subnet
++
++A title with its own IPv4 transport can use the existing stack alongside the LAN. After Initialize, call
++`AttachVirtualInterface(address, prefix, mtu, output, context)` with a disjoint unicast subnet. For example,
++192.0.2.2 with prefix 24 and MTU 1280 leaves the LAN as the default route. There is one carried interface.
++Attach fails if another client, including online play, already has it.
++
++The output callback runs with the stack locked. Copy the packet to a bounded queue and return promptly.
++Return false when full. Never wait, call sockets or change the interface inside the callback. From a title thread,
++pass complete IPv4 packets from that subnet to the local address to `InputVirtualPacket`. The caller owns the
++bytes. The stack copies and processes them before returning. True means submitted, not socket delivery.
++
++Stop both directions and close the interface's sockets before `DetachVirtualInterface`. Keep the context valid
++through detach. Shutdown also detaches the title's interface. The C functions in `xodk/network/network.h` follow
++the same rules. The shared-card test exercises attach, local UDP echo, detach, reattach and ordinary LAN traffic.
++
+ ## POSIX sockets
+ 
+ POSIX and Windows code builds without changes.
+diff --git a/src/network/c_api.cpp b/src/network/c_api.cpp
+index 2e93335..825f409 100644
+--- a/src/network/c_api.cpp
++++ b/src/network/c_api.cpp
+@@ -122,6 +122,22 @@ extern "C" void xodk_network_get_addresses(xodk_network_interface_addresses *add
+     *reinterpret_cast<InterfaceAddresses *>(addresses) = GetAddresses();
+ }
+ 
++extern "C" bool xodk_network_attach_virtual_interface(xodk_ipv4_address address, uint8_t prefix, uint16_t mtu,
++                                                      xodk_network_virtual_output output, void *context)
++{
++    return AttachVirtualInterface(std::bit_cast<Ipv4Address>(address), prefix, mtu, output, context);
++}
++
++extern "C" bool xodk_network_input_virtual_packet(const uint8_t *packet, size_t bytes)
++{
++    return InputVirtualPacket(packet, bytes);
++}
++
++extern "C" void xodk_network_detach_virtual_interface(void)
++{
++    DetachVirtualInterface();
++}
++
+ extern "C" bool xodk_network_set_dns_servers(xodk_ipv4_address primary, xodk_ipv4_address secondary)
+ {
+     return SetDnsServers(*reinterpret_cast<Ipv4Address *>(&primary), *reinterpret_cast<Ipv4Address *>(&secondary));
+diff --git a/src/network/network.h b/src/network/network.h
+index 0aad113..a2e4111 100644
+--- a/src/network/network.h
++++ b/src/network/network.h
+@@ -6,6 +6,7 @@
+ 
+ #pragma once
+ 
++#include <stddef.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #ifndef __cplusplus
+@@ -77,6 +78,13 @@ typedef struct xodk_network_interface_addresses {
+ 
+ void xodk_network_get_addresses(xodk_network_interface_addresses *addresses);
+ 
++// One additional IPv4 subnet. Output must copy the packet before returning, never block or reenter the stack.
++// Keep context valid until detach. Use a prefix of 1 to 30, MTU 576 to 1500. Close the interface's sockets first.
++typedef bool (*xodk_network_virtual_output)(void *context, const uint8_t *packet, size_t bytes);
++bool xodk_network_attach_virtual_interface(xodk_ipv4_address address, uint8_t prefix, uint16_t mtu, xodk_network_virtual_output output, void *context);
++bool xodk_network_input_virtual_packet(const uint8_t *packet, size_t bytes);
++void xodk_network_detach_virtual_interface(void);
++
+ // --- The DNS servers while the network runs
+ 
+ // Looks names up with these servers from now on; all zeros for one goes back to the server the network started with
+diff --git a/src/network/network.hpp b/src/network/network.hpp
+index 10005cc..06211e7 100644
+--- a/src/network/network.hpp
++++ b/src/network/network.hpp
+@@ -13,6 +13,7 @@
+ #pragma once
+ 
+ #include <array>
++#include <cstddef>
+ #include <cstdint>
+ #include <optional>
+ #include <string>
+@@ -98,6 +99,23 @@ struct InterfaceAddresses {
+ 
+ [[nodiscard]] InterfaceAddresses GetAddresses();
+ 
++// --- One additional IPv4 interface
++
++// Output runs under the stack lock. Copy the packet before returning, never block or call the network from
++// output, and return false if the title cannot queue the packet. The context stays valid until detach.
++using VirtualOutput = bool (*)(void *context, const uint8_t *packet, size_t bytes);
++
++// After Initialize, attach a subnet distinct from the LAN. Shares the single carried interface with online play.
++// Use a unicast host address, prefix length 1 to 30, and an MTU of 576 to 1500 bytes.
++[[nodiscard]] bool AttachVirtualInterface(Ipv4Address address, uint8_t prefix, uint16_t mtu, VirtualOutput output, void *context);
++
++// From a title thread outside any stack callback, submit a complete IPv4 packet to the local interface.
++// The stack copies the bytes during the call. Success means accepted for processing, not delivery to a socket.
++[[nodiscard]] bool InputVirtualPacket(const uint8_t *packet, size_t bytes);
++
++// Stop input and close the interface's sockets first. Detach waits for any output call in progress.
++void DetachVirtualInterface();
++
+ // --- The DNS servers while the network runs
+ 
+ // Looks names up with these servers from now on, without a Shutdown and Initialize: for a title that is pointed at
+diff --git a/src/network/network_setup.cpp b/src/network/network_setup.cpp
+index f9b3c3a..1ce51c2 100644
+--- a/src/network/network_setup.cpp
++++ b/src/network/network_setup.cpp
+@@ -6,6 +6,7 @@
+ // added and made the default, then DHCP (waiting for an address) and the DNS servers; and the addresses it runs with.
+ 
+ #include "network/network_start.h"
++#include "network/stack_thread.h"
+ #include "network/nic/lwip_interface.h"
+ 
+ #include <array>
+@@ -286,9 +287,118 @@ InitializeResult Initialize(const Ipv4Settings *settings)
+     return InitializeResult::SUCCESS;
+ }
+ 
++// --- A title's virtual interface
++
++namespace {
++
++class TitleCarrier final : public PacketCarrier {
++public:
++    VirtualOutput output = nullptr;
++    void *context = nullptr;
++    uint16_t mtu = 0;
++    Ipv4Address address{};
++    uint32_t mask = 0;
++
++    CarryResult CarryPacket(std::span<const std::byte> packet) override
++    {
++        if (output(context, reinterpret_cast<const uint8_t *>(packet.data()), packet.size()))
++            return CarryResult::CARRIED;
++        return CarryResult::WOULD_BLOCK;
++    }
++
++    bool HasDestination(Ipv4Address) override
++    {
++        // The title handles the entire subnet.
++        return true;
++    }
++};
++
++TitleCarrier titleCarrier;
++CarriedInterface titleInterface;
++
++uint32_t AddressNumber(Ipv4Address address)
++{
++    uint32_t value = 0;
++    for (uint8_t octet : address.octets)
++        value = value * 256 + octet;
++    return value;
++}
++
++// With startLock held. Remove only the interface the title attached.
++void RemoveTitleInterface()
++{
++    if (!networkStarted)
++        return;
++    StackLock lock;
++    titleInterface.Remove();
++    titleCarrier.output = nullptr;
++    titleCarrier.context = nullptr;
++    titleCarrier.mtu = 0;
++}
++
++}  // namespace
++
++bool AttachVirtualInterface(Ipv4Address address, uint8_t prefix, uint16_t mtu, VirtualOutput output, void *context)
++{
++    if (output == nullptr || prefix == 0 || prefix > 30 || mtu < 576 || mtu > 1500 || IsStackLockHeld())
++        return false;
++    uint32_t mask = UINT32_MAX << (32 - prefix);
++    uint32_t number = AddressNumber(address);
++    uint32_t host = number & ~mask;
++    if (host == 0 || host == ~mask || address.octets[0] == 0 || address.octets[0] == 127 || address.octets[0] >= 224)
++        return false;
++    std::lock_guard<std::mutex> locked(startLock);
++    if (!networkStarted)
++        return false;
++    StackLock lock;
++    Ipv4Address lan = AddressOf(netif_ip4_addr(&interface));
++    Ipv4Address lanMask = AddressOf(netif_ip4_netmask(&interface));
++    if (((number ^ AddressNumber(lan)) & mask & AddressNumber(lanMask)) == 0)
++        return false;
++    Ipv4Address subnet{};
++    for (size_t i = 0; i < subnet.octets.size(); ++i)
++        subnet.octets[i] = static_cast<uint8_t>(mask >> (24 - 8 * i));
++    constexpr size_t UDP_HEADER_BYTES = 28;  // IPv4 and UDP
++    if (!titleInterface.Add({address, subnet, mtu, mtu - UDP_HEADER_BYTES}, &titleCarrier))
++        return false;
++    titleCarrier.output = output;
++    titleCarrier.context = context;
++    titleCarrier.mtu = mtu;
++    titleCarrier.address = address;
++    titleCarrier.mask = mask;
++    return true;
++}
++
++bool InputVirtualPacket(const uint8_t *packet, size_t bytes)
++{
++    if (packet == nullptr || bytes < 20 || packet[0] >> 4 != 4 || (packet[0] & 15) < 5 ||
++        (packet[0] & 15) * 4u > bytes || packet[2] * 256u + packet[3] != bytes || IsStackLockHeld())
++        return false;
++    std::lock_guard<std::mutex> locked(startLock);
++    if (!networkStarted || bytes > titleCarrier.mtu)
++        return false;
++    Ipv4Address source{};
++    std::memcpy(source.octets.data(), packet + 12, 4);
++    if (std::memcmp(packet + 16, titleCarrier.address.octets.data(), 4) != 0 ||
++        ((AddressNumber(source) ^ AddressNumber(titleCarrier.address)) & titleCarrier.mask) != 0 || source == titleCarrier.address)
++        return false;
++    // No input left queued against a later owner of the same netif after detach.
++    StackLock lock;
++    return titleInterface.DeliverPacketAtOnce(std::as_bytes(std::span(packet, bytes)));
++}
++
++void DetachVirtualInterface()
++{
++    if (IsStackLockHeld())
++        return;
++    std::lock_guard<std::mutex> locked(startLock);
++    RemoveTitleInterface();
++}
++
+ void Shutdown(bool releaseLease)
+ {
+     std::lock_guard<std::mutex> locked(startLock);
++    RemoveTitleInterface();
+     StopInterface(releaseLease);
+     networkStarted = false;
+ }
+diff --git a/src/network/stack_thread.h b/src/network/stack_thread.h
+index 0f2d27d..32b6028 100644
+--- a/src/network/stack_thread.h
++++ b/src/network/stack_thread.h
+@@ -191,7 +191,7 @@ public:
+     // carrier. False when the interface is not added or the stack has no memory or no room in its queue.
+     [[nodiscard]] bool DeliverPacket(std::span<const std::byte> ipPacket);
+ 
+-    // The same, handled before the call returns: from a periodic call only, where the stack is inside no packet's
++    // The same, handled before the call returns: outside stack callbacks or from a periodic call, never inside a packet's
+     // handling.
+     [[nodiscard]] bool DeliverPacketAtOnce(std::span<const std::byte> ipPacket);
+ 
+diff --git a/tests/nic_shared_card/main.cpp b/tests/nic_shared_card/main.cpp
+index 8cf83fa..d7eee1e 100644
+--- a/tests/nic_shared_card/main.cpp
++++ b/tests/nic_shared_card/main.cpp
+@@ -10,6 +10,8 @@
+ // Each check prints "nic_shared_card: PASS ..." or "FAIL ..."; the last line is "nic_shared_card: done". Runs in xemu
+ // with its network card (the fall-backs program it).
+ 
++#include <algorithm>
++#include <array>
+ #include <arpa/inet.h>
+ #include <atomic>
+ #include <chrono>
+@@ -242,6 +244,60 @@ void CheckFallBacks()
+     Remove();
+ }
+ 
++// The title carries a local UDP echo beside the mock's LAN, without a second ethernet device.
++struct EchoLink {
++    std::array<uint8_t, 128> data{};
++    size_t length = 0;
++};
++
++bool SaveEcho(void *context, const uint8_t *packet, size_t bytes)
++{
++    auto &link = *static_cast<EchoLink *>(context);
++    if (bytes > link.data.size() || bytes < 28 || packet[0] != 0x45 || packet[9] != 17)
++        return false;
++    std::memcpy(link.data.data(), packet, bytes);
++    link.length = bytes;
++    return true;
++}
++
++void CheckVirtualInterface()
++{
++    EchoLink link;
++    constexpr network::Ipv4Address ADDRESS{{192, 0, 2, 2}};
++    Check(!network::AttachVirtualInterface({{10, 9, 0, 3}}, 24, 1280, SaveEcho, &link), "refuse the LAN subnet");
++    Check(!network::AttachVirtualInterface(ADDRESS, 24, 0, SaveEcho, &link), "refuse a zero MTU");
++    bool attached = network::AttachVirtualInterface(ADDRESS, 24, 1280, SaveEcho, &link);
++    Check(attached, "attach a virtual subnet");
++    if (!attached)
++        return;
++    Check(!network::AttachVirtualInterface(ADDRESS, 24, 1280, SaveEcho, &link), "only one virtual interface");
++    Check(!network::InputVirtualPacket(link.data.data(), 0), "refuse empty input");
++    int handle = socket(AF_INET, SOCK_DGRAM, 0);
++    timeval timeout{2, 0};
++    setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
++    sockaddr_in peer{};
++    peer.sin_family = AF_INET;
++    peer.sin_port = htons(7);
++    peer.sin_addr.s_addr = inet_addr("192.0.2.1");
++    constexpr char MESSAGE[] = "local echo";
++    ssize_t sent = sendto(handle, MESSAGE, sizeof(MESSAGE), 0, reinterpret_cast<sockaddr *>(&peer), sizeof(peer));
++    Check(sent == sizeof(MESSAGE) && link.length == 28 + sizeof(MESSAGE), "the title receives the outgoing datagram");
++    if (link.length == 28 + sizeof(MESSAGE)) {
++        // Swapping endpoint pairs preserves both checksums in this fixed IPv4/UDP fixture.
++        std::swap_ranges(link.data.begin() + 12, link.data.begin() + 16, link.data.begin() + 16);
++        std::swap_ranges(link.data.begin() + 20, link.data.begin() + 22, link.data.begin() + 22);
++        Check(network::InputVirtualPacket(link.data.data(), link.length), "deliver the echo");
++        char reply[sizeof(MESSAGE)]{};
++        ssize_t got = recv(handle, reply, sizeof(reply), 0);
++        Check(got == sizeof(MESSAGE) && std::memcmp(reply, MESSAGE, sizeof(MESSAGE)) == 0, "the socket receives its echo");
++    }
++    close(handle);
++    network::DetachVirtualInterface();
++    Check(!network::InputVirtualPacket(link.data.data(), link.length), "reject input after detach");
++    Check(network::AttachVirtualInterface(ADDRESS, 24, 1280, SaveEcho, &link), "reattach after detach");
++    network::DetachVirtualInterface();
++}
++
+ // lwIP over the interface: ARP for the mock's address, a UDP datagram echoed back.
+ void CheckLwip()
+ {
+@@ -257,6 +313,7 @@ void CheckLwip()
+     network::InterfaceAddresses addresses = network::GetAddresses();
+     Check(std::memcmp(addresses.macAddress.data(), MOCK_TITLE_MAC.data(), 6) == 0, "lwIP has the title's MAC address");
+ 
++    CheckVirtualInterface();
+     int socketHandle = socket(AF_INET, SOCK_DGRAM, 0);
+     timeval timeout{3, 0};
+     setsockopt(socketHandle, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));

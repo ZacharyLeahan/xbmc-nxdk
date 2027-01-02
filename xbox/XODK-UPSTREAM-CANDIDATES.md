@@ -2,7 +2,9 @@
 
 [Review standard](sdk-review/README.md) · [NXDK ledger](NXDK-UPSTREAM-CANDIDATES.md) · [Ethernet test results](sdk-review/tx/console/README.md)
 
-**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #21. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
+**January 2, 2027** · Reviewed [XODK v0.1.16](https://github.com/kooscode/xodk/releases/tag/v0.1.16) and dev-main at [7c1e57e2](https://github.com/kooscode/xodk/commit/7c1e57e22536b136230200f2727bd28aff652ad1), including public issues and PRs through #26. [Changes since the beta](https://github.com/kooscode/xodk/compare/95f3df3fa0dda94e9c685883062b5909cacb977c...7c1e57e22536b136230200f2727bd28aff652ad1)
+
+Submitted means an open upstream pull request. Track merge, release and adoption in Kodi separately. The numbers below preserve the original priorities.
 
 ## Active proposals
 
@@ -16,18 +18,13 @@
 | 4 | [Submitted](sdk-review/xodk-heap.md) | Optional periodic heap sampling | [XODK PR #23](https://github.com/kooscode/xodk/pull/23) awaits review. [Eight console captures](sdk-review/xodk-heap.md) retained both snapshots. The opt-out removed only the periodic heap count in the tested series. |
 | 5 | [Submitted](sdk-review/xodk-reader.md) | Seekable MPEG program stream reader | [XODK PR #24](https://github.com/kooscode/xodk/pull/24) awaits review. Host byte and timestamp parity. Three fragmented sources each matched 249 decoded pictures on the Xbox. [Protocol and results](sdk-review/xodk-reader.md). |
 | 6 | [Submitted](sdk-review/xodk-rx.md) | Physical receive diagnostics | [XODK PR #25](https://github.com/kooscode/xodk/pull/25) awaits review. [Idle and yielding checks](sdk-review/xodk-rx.md) passed. Sustained load failed on both builds. B observed 148 no-buffer events. Transfer recovery remains open. |
+| 7 | [Submitted](sdk-review/xodk-unwind.md) | Compacted unwind preload extents | [XODK PR #26](https://github.com/kooscode/xodk/pull/26) awaits review. [Original Xbox exception probe](sdk-review/xodk-unwind.md) saved 14 pages. Four title pairs and 71 sample pairs preserved the payloads. Omega header savings remain a separate estimate. |
 
 ### Ready for submission
 
 | Priority | Review | Candidate and status | Proposed change and evidence needed |
 | --- | --- | --- | --- |
-| 7 | [Ready](sdk-review/xodk-unwind.md) | Compacted unwind preload extents | [Original Xbox exception probe](sdk-review/xodk-unwind.md) saved 14 pages. Four matched converter pairs preserved the payloads. Omega header savings remain a separate estimate. |
-
-### Research backlog
-
-| Priority | Review | Candidate and status | Proposed change and evidence needed |
-| --- | --- | --- | --- |
-| 9 | Explore | **Public virtual network interface lifecycle.** | Expose attach, input, output and detach through the public SDK. See the physical Ethernet probe below. |
+| 9 | [Ready](sdk-review/xodk-virtual.md) | Title-supplied IPv4 interface | [Shared-card test](sdk-review/xodk-virtual.md) passed 32 stock checks and 46 with the extension on a physical Xbox. Both peers were local fixtures. One slot shared with online play. |
 
 ## Downstream example
 
@@ -92,7 +89,7 @@ The [XODK lwIP adapter](https://github.com/kooscode/xodk/blob/95f3df3fa0dda94e9c
 
 A [standalone reproduction](xodk/tests/network/README.md) on a physical 128 MiB Xbox isolated a pressure condition outside the media player. The initial diagnostic observed zero receive-no-buffer events for 48 paired requests without CPU load, then 364 events for only 16 pairs with two busy workers. All buffers returned after the test. In the application the old 720p path reached zero free buffers and 178 events. A 128-buffer trial also reached zero free buffers and recorded 36 events. Changing the application to serialize range transfers and prioritize short-lived prefetch workers recorded zero events on the same 720p opening with 64 buffers. [Hardware retest and limitations](YOUTUBE-RESOLUTION-TRIALS.md#network-retest-on-hardware)
 
-Propose read-only counters for no-buffer interrupts, receive occupancy and link changes, plus a regression with multiple TCP connections under load. Evaluate a configurable receive budget or a bounded copy fallback when few descriptors remain. An extra 64 buffers alone cost 128 KiB of contiguous payload memory and did not eliminate pressure. No global increase is proposed. Revisit the Omega workaround if the stock SDK can keep two concurrent range readers and LAN control responsive under the same load without starving the ring.
+The [read-only diagnostics](sdk-review/xodk-rx.md) expose sampled no-buffer and link events and receive availability. Both builds still failed under sustained load. A multi-connection recovery test remains open. Evaluate a configurable receive budget or a bounded copy fallback when few descriptors remain. An extra 64 buffers alone cost 128 KiB of contiguous payload memory and did not eliminate pressure. No global increase is proposed. Revisit the Omega workaround if the stock SDK can keep two concurrent range readers and LAN control responsive under the same load without starving the ring.
 
 On December 31 the public XODK issue and PR title search found no matching Ethernet, network, TCP, TLS or disconnect report. The relevant [driver history](https://github.com/kooscode/xodk/commits/dev-main/src/network/nic/nic.cpp) includes [a transmit wait bound](https://github.com/kooscode/xodk/commit/a1d19cde97). This test concerns receive pressure. The earlier hard disconnects had no driver trace, so their exact failure mechanism remains unconfirmed.
 
@@ -120,7 +117,7 @@ Some xemu boots failed to initialize randomness for HTTPS. Subsequent boots with
 
 ## Virtual network interface integration
 
-Kodi's WireGuard interface uses lwIP source headers. On physical Ethernet, a standalone v0.1.11 title added a virtual interface, received and answered an echo, removed the interface and continued serving LAN requests. The v0.1.13 release omits the lwIP interface header, and its public networking API has no equivalent lifecycle operations. A public interface for attach, input, output and detach remains an upstream candidate. [Probe and hardware results](tools/xodk-hardware/RESULTS.md#virtual-interface-and-ethernet) · [Chorus2 over Tailscale](OMEGA-PARITY.md#chorus2-over-tailscale)
+Kodi's WireGuard interface uses lwIP source headers. On physical Ethernet, a standalone v0.1.11 title added a virtual interface, received and answered an echo, removed the interface and continued serving LAN requests. The v0.1.13 release omits the lwIP interface header, and its public networking API has no equivalent lifecycle operations. In v0.1.16 the SDK has a single internal carried interface. The [public wrapper test](sdk-review/xodk-virtual.md) exercises that slot with mock peers. The earlier physical Ethernet run used a different integration. [Probe and hardware results](tools/xodk-hardware/RESULTS.md#virtual-interface-and-ethernet) · [Chorus2 over Tailscale](OMEGA-PARITY.md#chorus2-over-tailscale)
 
 ## 1. Fix incomplete memory release across kernel reservations
 
