@@ -4,6 +4,10 @@
 
 Sunshine-client prioritizes the newest picture during interactive streaming. Omega should play a movie at its original pace, preserve pictures and keep sound in sync. Compare the work each player does between receiving a packet and showing a picture. A live stream and a local file need separate scores.
 
+## PC game streaming experiment
+
+January 2, 2027. The [standalone XODK test](xodk/tests/sunshine/README.md) reached a real unpaired Sunshine host in xemu. A separate H.264 packet fixture displayed 60 pictures and recovered on the next keyframe after deliberate packet loss. The next check is authenticated pairing and application listing. Live game video, audio and controller input remain open.
+
 ## What we compared
 
 January 1, 2027. Source review of [Sunshine-client](https://github.com/SunshineStream/Sunshine-client/tree/37603f1ebbd7ed3935b59fc14f94898a629b6e8e) (formerly Moonlight-XboxOG, GPL-3.0) and [XbFoundry XBDK](https://github.com/XbFoundry/xbdk/tree/f080f1997d7832a8c7190efd3e1a7f9e5ea6c783). Credit ReenigneArcher and the Sunshine and XbFoundry contributors. [Review notes and attribution](VIDEO-OPTIMIZATION-LEDGER.md) · [Omega caller audit](REDUX-UPSTREAM-CANDIDATES.md)
