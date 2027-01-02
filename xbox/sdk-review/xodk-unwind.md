@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/26 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | f9da9f16ad21cb875df0b994af6cf18141eab113 |
 | Tested | f9da9f16ad21cb875df0b994af6cf18141eab113 |
@@ -24,7 +25,7 @@
 | After | [Candidate](unwind/uncb.txt) committed 53, saving 14 pages or 56 KiB. |
 | Controls | Both caught 100 integers and 100 standard exceptions with 200 destructor calls. [MPEG title](unwind/unmpeg.txt) also matched all 249 pictures per reader. |
 | Limits | One physical pair on the exception title. Current large Omega result is a header comparison only. No 64 MiB hardware result or playback speed claim. |
-| Next | Submit the converter-only change and host regression. |
+| Next | Await upstream review and CI. Track merge, release and adoption separately. |
 
 ## Why the file does not shrink
 
@@ -50,3 +51,7 @@ An initial comparison without automatic initialization differed at two additiona
 * Large local Omega build, 363 pages in the headers. This is a different build from the [older 364-page xemu pair](../xodk/tests/playback/limited/SDK.md). No private binary is required for the test.
 
 All replays used stock unwind compaction. All hardware images were read back before launch. Active and fallback dashboard hashes were verified after each title.
+
+## Sample coverage
+
+After `make samples VERSION=0.1.16` on B, [repeat the same check](unwind/samples.py) with `python samples.py /path/to/build/sdk/xodk/samples ./stock.exe ./patched.exe`. All [71 pairs](unwind/samples.txt) differed only in the predicted lengths, covering 11 to 32 pages per title. Each line gives the sample, section count, page difference and A and B SHA-256 hashes. These comparisons repackaged stripped executables without embedded assets. Only the exception test above measured committed pages.

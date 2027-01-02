@@ -1,0 +1,49 @@
+start shared
+nic_shared_card: PASS start on the interface started
+nic_shared_card: PASS methods 1 then 2 1 2
+nic_shared_card: PASS the title's MAC address from method 1
+nic_shared_card: PASS queue lengths given to method 1 8 4
+nic_shared_card: PASS the callback object given to method 2
+nic_shared_card: PASS a packet of two buffers goes out as one frame 1 frames
+nic_shared_card: PASS the frame's bytes are the packet's
+nic_shared_card: PASS method 5 gets a context
+nic_shared_card: PASS the buffers' callbacks ran 2
+nic_shared_card: PASS frames wait while method 6 answers 0 and go in order after callback 2 0 then 4
+nic_shared_card: PASS with every frame taken and none completed, a send fails after the driver's wait not sent after 1000 ms, 4 frames with the debugger
+nic_shared_card: PASS and a send goes out again once the debugger has completed them
+nic_shared_card: PASS frames completed from inside method 5 12
+nic_shared_card: PASS a frame for the title arrives with its header 1
+nic_shared_card: PASS its destination is the title's address
+nic_shared_card: PASS its EtherType bytes are the frame's (08 00)
+nic_shared_card: PASS its payload follows the header
+nic_shared_card: PASS a broadcast arrives to the broadcast address
+nic_shared_card: PASS frames beyond the free buffers are dropped 8
+nic_shared_card: PASS released buffers take frames again
+nic_shared_card: PASS frames are dropped while paused
+nic_shared_card: PASS every method got the interface object in ECX
+nic_shared_card: PASS the stop calls method 8 then 3 1 2 8 3
+nic_shared_card: PASS no callbacks after the stop
+nic_shared_card: PASS without the version field: no method 8 1 2 3
+nic_shared_card: PASS a refused start gives the card back (method 0) 1 0
+nic_shared_card: PASS then the driver programs the card started
+nic_shared_card: PASS a slot without the signature: the driver programs the card
+nic_shared_card: PASS the network starts on the interface network started
+nic_shared_card: PASS lwIP has the title's MAC address
+nic_shared_card: PASS refuse the LAN subnet
+nic_shared_card: PASS refuse a zero MTU
+nic_shared_card: PASS attach a virtual subnet
+nic_shared_card: PASS only one virtual interface
+nic_shared_card: PASS refuse empty input
+nic_shared_card: PASS the title receives the outgoing datagram
+nic_shared_card: PASS deliver the echo
+nic_shared_card: PASS the socket receives its echo
+nic_shared_card: PASS reject input after detach
+nic_shared_card: PASS reattach after detach
+nic_shared_card: PASS a UDP datagram echoed through the mock 28 sent, 28 back
+nic_shared_card: PASS C attach
+nic_shared_card: PASS C refuses null
+nic_shared_card: PASS C attach for shutdown
+nic_shared_card: PASS C refuses stopped stack
+nic_shared_card: PASS the network's shutdown ends the interface 1 2 8 3
+shared failures=0
+final PASS
