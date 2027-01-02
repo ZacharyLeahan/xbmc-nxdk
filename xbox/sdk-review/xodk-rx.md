@@ -6,6 +6,7 @@
 | --- | --- |
 | Checked | 2027-01-02 |
 | Owner | kooscode/xodk |
+| PR | https://github.com/kooscode/xodk/pull/25 |
 | Base | 7c1e57e22536b136230200f2727bd28aff652ad1 |
 | Candidate | 13dd1c4f06614428f81acd1510f1cffa48e0752f |
 | Tested | 13dd1c4f06614428f81acd1510f1cffa48e0752f |
@@ -24,7 +25,7 @@
 | After | [Diagnostic](rx/rxb.txt) also failed both busy reads. Available fell to 0 and stayed there at the 300 ms check. 148 no-buffer observations. |
 | Controls | Idle and yielding pairs completed with no byte errors. All 64 slots returned on B in those controls. [35 mock and direct checks](rx/rxshare.txt) passed. |
 | Limits | Busy workload failed on both. Counts represent sampled status bits, not loss totals. No throughput, root cause or recovery claim. No live debugger or physical cable changes. |
-| Next | Request review of read-only diagnostics. Keep transfer recovery separate. |
+| Next | Await upstream review and CI. Track merge, release and adoption separately. |
 
 Each XBE ran once. Both first-pair receipts end in **FAIL**. Both host sends in the second phase did not finish, and the sender reported a connection abort. The two receiver threads exited and recorded errors. The test does not distinguish a receive timeout from a short stream or byte mismatch. A zero final sample after 300 ms cannot establish a leak. Normal fresh launches and dashboard networking recovered.
 
