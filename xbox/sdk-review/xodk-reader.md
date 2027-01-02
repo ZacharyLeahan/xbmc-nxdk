@@ -41,6 +41,12 @@ The parallel fixture build collided on SDK staging files. The serial run complet
 * Both missed the 20 and 59 second MPEG-2 720×480 sync comparisons with the same 12.9 dB luma PSNR and largest difference of 231. This comparison does not identify the cause. GStreamer extensions and the OXOS boot clip were unavailable.
 * The adjustment stays outside the patch. The SDK and samples built on Windows.
 
+### Hosted CI
+
+The [fork Linux job](https://github.com/ZacharyLeahan/xodk/actions/runs/53335393368/job/165175349098) passed all five new reader checks unchanged. The workflow runs video_decoder_host as a known failing suite. Comparing its full log to the [v0.1.16 Linux job](https://github.com/kooscode/xodk/actions/runs/53238595088/job/164879426277), the same two seeks failed in both runs. The 720×480 MPEG-2 clip at 20 s measured 12.9 dB and the 320×240 clip at 299 s measured 14.6 dB. Those are the Linux results. The local Windows comparison above was run separately.
+
+The [fork Windows job](https://github.com/ZacharyLeahan/xodk/actions/runs/53335393368/job/165175348800) and [v0.1.16 Windows job](https://github.com/kooscode/xodk/actions/runs/53238595088/job/164879425506) both lacked FFmpeg for clip generation and could not exercise the reader in that suite.
+
 ## Console replay
 
 Build B from the patched tree with GNU Make. A used the v0.1.16 Windows release zip. In [the test folder](reader), run `python prepare.py /path/to/ffmpeg` with FFmpeg 9.0.2. This generates three seconds of 160×112 test patterns and silent MP2. The MPEG stream was 258,048 bytes, SHA-256 `70a15e2df1f30ac1b9a612481423228badabef461c685891b3516b31af9d2344`. Use SOURCE_DATE_EPOCH=1798801147 and absolute SDK paths.
