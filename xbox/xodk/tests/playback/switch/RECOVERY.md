@@ -29,6 +29,6 @@ The AVI index puts the last complete video frame before the pause and drop at ap
 
 A new 128 MiB guest repeated the delay and pause first. Again there were zero and one reported underruns respectively. For the third open, leave FTP enabled and idle, waiting 34.641, 18.906 and 30.094 s between observations to match the transfer windows. At the same 85.027 s checkpoint the idle run had reached 85.034 s of media with zero underruns. The transfer run had reached 83.261 s with two underruns, first visible near 30 and 45 s. This single pair warrants a repeat with uploads and downloads separated before attributing the difference to a particular operation.
 
-[Player observations](http-recovery.csv) ? [Decoder checkpoints](http-checkpoints.csv) ? [Local evidence hashes](recovery-hashes.csv)
+[Player observations](http-recovery.csv) | [Decoder checkpoints](http-checkpoints.csv) | [Local evidence hashes](recovery-hashes.csv)
 
 Keep the playback and memory issues open. These short emulator checks cover control response, recovery and reported decoder progress. Physical LAN behavior, audible continuity, sustained performance and release readiness remain unverified.
